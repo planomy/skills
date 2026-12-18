@@ -7,6 +7,10 @@ const {APP_URL,DB_PATH,ADMIN_PASSWORD,JOIN_CODE,MAIL_FROM,RESEND_API_KEY,PORT=80
 if(!APP_URL || !DB_PATH || !ADMIN_PASSWORD || !JOIN_CODE) throw Error('Missing service configuration')
 const local=APP_URL==='http://127.0.0.1:'+PORT
 if(!local && !APP_URL.startsWith('https://'))throw Error('HTTPS required')
+const permittedOrigins=new Set([APP_URL])
+if(APP_URL==='https://skills-lab-production.up.railway.app'){
+ permittedOrigins.add('https://skills.scribblers.au')
+}
 const mailReady=!!(RESEND_API_KEY && MAIL_FROM)
 const db=new DatabaseSync(DB_PATH)
 db.exec(`
@@ -83,10 +87,10 @@ if(!setting('simple_logins_v1')){
  }catch(error){db.exec('ROLLBACK');throw error}
 }
 const code=()=>setting('code')||JOIN_CODE
-async function send(u,kind){
+async function send(u,kind,origin){
  const token=issue(u.id,kind,kind==='activate'?day:hour)
  const title=kind==='activate'?'Activate your account':'Reset your password'
- const link=APP_URL+'/#'+kind+'='+token
+ const link=origin+'/#'+kind+'='+token
  const data={from:'Skills Lab <'+MAIL_FROM+'>',to:[u.email],subject:'Mr C’s Skills Lab — '+title,
  text:'Your Skills Lab username is '+u.username+'.\n\n'+title+' within '+(kind==='activate'?'24 hours':'one hour')+':\n'+link+'\n\nIf you did not request this, ignore this email.'}
  try{
@@ -154,7 +158,8 @@ const server=http.createServer(async(req,res)=>{
    return reply(app.replace('<script>',()=>'<script>window.LAB='+safe(info)+';'),200,true)
   }
   check(req.method==='POST'&&path.startsWith('/api/'),'Not found',404)
-  check(req.headers.origin===APP_URL&&req.headers['content-type']==='application/json','Invalid origin',403)
+  const origin=req.headers.origin
+  check(permittedOrigins.has(origin)&&new URL(origin).host===req.headers.host&&req.headers['content-type']==='application/json','Invalid origin',403)
   let body=''
   req.setEncoding('utf8')
   for await(const chunk of req){body+=chunk;check(body.length<3000000,'Storage limit reached',413)}
@@ -230,12 +235,12 @@ const server=http.createServer(async(req,res)=>{
    // Allocate and insert synchronously so concurrent joins cannot pick the same name.
    const uname=availableLogin(b.first)
    const id=sql('INSERT INTO students(username,name,email,year,password,created) VALUES(?,?,?,?,?,?)').run(uname,name,email,+b.year,pass,now()).lastInsertRowid
-   try{await send(getUser(id),'activate')}catch(e){sql('DELETE FROM students WHERE id=?').run(id);throw e}
+   try{await send(getUser(id),'activate',origin)}catch(e){sql('DELETE FROM students WHERE id=?').run(id);throw e}
    return reply({message:'Your username is '+uname+'. Check your email to activate your account.'})
   }
   check(['/api/resend','/api/forgot'].includes(path))
   const u=studentByLogin(username)
-  if(u&&u.email===email&&!u.paused&&!!u.verified===(path==='/api/forgot'))await send(u,u.verified?'reset':'activate')
+  if(u&&u.email===email&&!u.paused&&!!u.verified===(path==='/api/forgot'))await send(u,u.verified?'reset':'activate',origin)
   reply({message:'If the details match, check your inbox.'})
  }catch(e){reply({error:e.status?e.message:'Could not complete that request.'},e.status||500)}
 })
