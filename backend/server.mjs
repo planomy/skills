@@ -55,6 +55,33 @@ function issue(id,kind,ttl){
 const cookie=local?'lab':'__Host-lab'
 const cookieValue=(id,seconds)=>cookie+'='+id+'; HttpOnly; SameSite=Lax; Path=/; Max-Age='+seconds+(local?'':'; Secure')
 const setting=k=>sql('SELECT value FROM settings WHERE key=?').get(k)?.value
+// Keep previously emailed usernames valid for sign-in and recovery.
+db.exec(`CREATE TABLE IF NOT EXISTS login_aliases(
+ username TEXT PRIMARY KEY, student INTEGER UNIQUE REFERENCES students(id) ON DELETE CASCADE
+)`)
+function studentByLogin(login){
+ return sql('SELECT * FROM students WHERE username=? OR id=(SELECT student FROM login_aliases WHERE username=?)').get(login,login)
+}
+function availableLogin(first){
+ const base=first.normalize('NFKD').toLowerCase().replace(/[^a-z]/g,'').slice(0,12)||'student'
+ const taken=sql('SELECT 1 FROM students WHERE username=? UNION ALL SELECT 1 FROM login_aliases WHERE username=? LIMIT 1')
+ for(let n=0;;n++){
+  const candidate=base+(n||'')
+  if(candidate!=='admin'&&!taken.get(candidate,candidate))return candidate
+ }
+}
+if(!setting('simple_logins_v1')){
+ db.exec('BEGIN IMMEDIATE')
+ try{
+  for(const u of sql('SELECT id,username,name FROM students ORDER BY id').all()){
+   const login=availableLogin(u.name.split(' ')[0])
+   sql('INSERT INTO login_aliases VALUES(?,?)').run(u.username,u.id)
+   sql('UPDATE students SET username=? WHERE id=?').run(login,u.id)
+  }
+  sql("INSERT INTO settings VALUES('simple_logins_v1','done')").run()
+  db.exec('COMMIT')
+ }catch(error){db.exec('ROLLBACK');throw error}
+}
 const code=()=>setting('code')||JOIN_CODE
 async function send(u,kind){
  const token=issue(u.id,kind,kind==='activate'?day:hour)
@@ -166,7 +193,7 @@ const server=http.createServer(async(req,res)=>{
   if(path==='/api/login'){
    check(typeof p==='string'&&p.length<=128)
    limit('login:'+username,12)
-   const u=sql('SELECT * FROM students WHERE username=?').get(username)
+   const u=studentByLogin(username)
    const ok=username==='admin'?equal(p,ADMIN_PASSWORD):equal(await password(p,u?.password.split(':')[0]),u?.password||'')
    check(ok,'Check your username and password.',401)
    if(u)check(u.verified&&!u.paused,'Account pending activation or paused.',403)
@@ -199,15 +226,16 @@ const server=http.createServer(async(req,res)=>{
    check(isName(b.first)&&isName(b.last)&&Number.isInteger(+b.year)&&+b.year>=3&&+b.year<=12,'Check your name and school year.')
    check(strong(p),'Use 8–128 characters.')
    const name=b.first.trim()+' '+b.last.trim()
-   const uname=(b.first.toLowerCase().replace(/[^a-z]/g,'').slice(0,12)||'student')+randomBytes(3).toString('hex')
    const pass=await password(p)
+   // Allocate and insert synchronously so concurrent joins cannot pick the same name.
+   const uname=availableLogin(b.first)
    const id=sql('INSERT INTO students(username,name,email,year,password,created) VALUES(?,?,?,?,?,?)').run(uname,name,email,+b.year,pass,now()).lastInsertRowid
    try{await send(getUser(id),'activate')}catch(e){sql('DELETE FROM students WHERE id=?').run(id);throw e}
    return reply({message:'Your username is '+uname+'. Check your email to activate your account.'})
   }
   check(['/api/resend','/api/forgot'].includes(path))
-  const u=sql('SELECT * FROM students WHERE email=? AND username=?').get(email,username)
-  if(u&&!u.paused&&!!u.verified===(path==='/api/forgot'))await send(u,u.verified?'reset':'activate')
+  const u=studentByLogin(username)
+  if(u&&u.email===email&&!u.paused&&!!u.verified===(path==='/api/forgot'))await send(u,u.verified?'reset':'activate')
   reply({message:'If the details match, check your inbox.'})
  }catch(e){reply({error:e.status?e.message:'Could not complete that request.'},e.status||500)}
 })
