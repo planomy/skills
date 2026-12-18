@@ -17,9 +17,9 @@ function show(key,message=''){
  form.innerHTML=list.split(' ').filter(Boolean).map(k=>{
  const secret=k==='password'||k==='confirm'
  const input=k==='year'?'<select required name=year><option value="">Choose year</option>'+Array.from({length:10},(_,i)=>'<option value="'+(3+i)+'">Year '+(3+i)+'</option>').join('')+'</select>':
- '<input required name="'+k+'" type="'+(secret?'password':k==='email'?'email':'text')+'" '+(secret?'maxlength=128 autocomplete="'+(page==='login'?'current-password':'new-password')+'" '+(page==='login'?'':'minlength=12'):'')+'>'
+ '<input required name="'+k+'" type="'+(secret?'password':k==='email'?'email':'text')+'" '+(secret?'maxlength=128 autocomplete="'+(page==='login'?'current-password':'new-password')+'" '+(page==='login'?'':'minlength=8'):'')+'>'
  return '<label>'+fields[k]+input+'</label>'
- }).join('')+(list.includes('confirm')?'<p>Use at least 12 characters.</p>':'')+(key==='join'?'<p>We’ll email your username and a link to activate your account. Practice currently covers Years 5–6.</p>':'')+'<button>'+title+'</button>'
+ }).join('')+(list.includes('confirm')?'<p>Use at least 8 characters.</p>':'')+(key==='join'?'<p>We’ll email your username and a link to activate your account. Practice currently covers Years 5–6.</p>':'')+'<button>'+title+'</button>'
  msg.textContent=message||(!ready?'Email setup is pending. Registration and password recovery are closed.':'')
  nav.innerHTML=''
  for(const k of key==='login'?['join','forgot','resend']:['login']){

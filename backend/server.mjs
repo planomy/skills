@@ -75,7 +75,7 @@ const app=readFileSync('index.html','utf8')
 const safe=o=>JSON.stringify(o).replaceAll('<','\\u003c')
 const getUser=id=>sql('SELECT * FROM students WHERE id=?').get(id)
 const isName=s=>typeof s==='string'&&/^[\p{L}\p{M} ’'.-]{1,45}$/u.test(s)&&/\p{L}/u.test(s)
-const strong=p=>typeof p==='string'&&p.length>=12&&p.length<=128
+const strong=p=>typeof p==='string'&&p.length>=8&&p.length<=128
 const validNumber=n=>Number.isSafeInteger(n)&&n>=0
 function validateState(s){
  check(s && Array.isArray(s.log)&&Array.isArray(s.miss)&&s.miss.every(validNumber))
@@ -183,7 +183,7 @@ const server=http.createServer(async(req,res)=>{
    const t=lookup()
    check(t&&getUser(t.user),'Link expired or already used.')
    if(kind==='reset'){
-    check(strong(p),'Use 12–128 characters.')
+    check(strong(p),'Use 8–128 characters.')
     const next=await password(p)
     check(lookup(),'Link expired or already used.')
     sql('UPDATE students SET password=? WHERE id=?').run(next,t.user)
@@ -197,7 +197,7 @@ const server=http.createServer(async(req,res)=>{
   if(path==='/api/join'){
    check(typeof b.code==='string'&&equal(b.code.trim(),code()),'Check your registration code.')
    check(isName(b.first)&&isName(b.last)&&Number.isInteger(+b.year)&&+b.year>=3&&+b.year<=12,'Check your name and school year.')
-   check(strong(p),'Use 12–128 characters.')
+   check(strong(p),'Use 8–128 characters.')
    const name=b.first.trim()+' '+b.last.trim()
    const uname=(b.first.toLowerCase().replace(/[^a-z]/g,'').slice(0,12)||'student')+randomBytes(3).toString('hex')
    const pass=await password(p)
