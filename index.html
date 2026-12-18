@@ -1,0 +1,391 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Scribble Ink • Skills Lab</title>
+<style>html,body,header,main{background:#fff;color-scheme:light}mark.solved{background:#baffd8;color:#06462c}
+*{box-sizing:border-box}body{margin:auto;max-width:1550px;color:#081949;font:16px ui-rounded,'Avenir Next',system-ui}main,header{padding:1.5vw}header,.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{box-shadow:0 3px 12px #19366014}strong{font-size:clamp(18px,2vw,30px);letter-spacing:-1px;margin-right:auto}em,b{color:#095cef;font-style:normal}button,input{background:white;color:inherit;border:1px solid #bad2fb;border-radius:14px;padding:11px;font:inherit;font-weight:650;cursor:pointer}button:hover{border-color:#145fff;background:#eff6ff}button:disabled{opacity:.45;cursor:default}.bar{margin-bottom:18px}h2{margin:0 auto 0 0;font-size:clamp(21px,2vw,32px)}small{font-size:13px;color:#52658a;font-weight:500}.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:clamp(6px,1vw,16px)}.grid button{border-radius:22px;padding:7px 3px;box-shadow:0 3px 7px #1050b414;min-height:clamp(96px,15vh,150px);font-size:clamp(13px,1.17vw,19px)}.grid span{display:grid;place-items:center;height:2.6em;line-height:1.15}.grid b{display:block;font-size:1.6em}.blue,.blue:hover,.q{background:#0858df;color:white}.line{display:grid;grid-template-columns:1.25fr 1fr;gap:14px;margin:12px 0}.q,.choices{display:flex;align-items:center;gap:7px}.q{padding:18px;border-radius:20px;font-size:1.16em;font-weight:600;min-height:11vh}.choices>*{flex:1;min-width:0;overflow-wrap:anywhere;padding:15px 5px}.good{background:#def9eb;color:#076344}.bad{background:#fff0eb;color:#942a17}mark{border-radius:5px;background:#e2e5eb;color:#091e46;padding:0 4px}table{width:100%;text-align:left;border-collapse:collapse}td,th{padding:10px;border-bottom:1px solid #dae5fa}th{background:#eef5ff} @media(max-width:900px){.grid{grid-template-columns:repeat(4,1fr)}.line{display:block}.choices{margin-top:6px}main{padding:14px}}@media(max-width:540px){.grid{grid-template-columns:repeat(2,1fr)}header{font-size:13px;padding:10px}main{overflow:auto}}
+
+body{font-family:"Avenir Next",system-ui,sans-serif}header{padding:14px 2%;font-size:15px}main{padding:18px 2%}.bar{margin-bottom:10px}.line{align-items:center;margin:10px 0;gap:8px 16px}.q,.q:hover{display:block;text-align:left;width:100%;background:#245dcc;padding:17px 20px;border:none;border-radius:19px;line-height:1.45;font-size:clamp(16px,1.28vw,21px);min-height:0;font-weight:570}.hint{display:block;font-size:13px;color:white;opacity:.94;margin:3px 0}.choices button{position:relative;font-size:clamp(14px,1.15vw,18px)}.choices .good,.choices .bad{opacity:1}.good{border-color:#8adbb2}.bad{border-color:#fccbb9}aside{grid-column:1/-1;color:#79340f;background:#fff6e9;padding:10px 16px;border-radius:12px}dialog{color:#091e46;border:0;padding:26px;border-radius:22px;width:min(480px,92%);line-height:1.65}dialog::backdrop{background:#061e5266}dialog p{margin-bottom:0;clear:both}.meter{display:flex;gap:5px}.meter span{height:8px;width:26px;background:#dce7fa;border-radius:8px}.meter .fill{background:#1460e8}.teach{color:#094cc2;background:#eff6ff}.choices i{position:absolute;right:5%;top:0;color:#075c36;font-style:normal;animation:lift 1.4s forwards;background:white;padding:3px;border-radius:6px}@keyframes lift{70%{opacity:1}100%{transform:translateY(-24px);opacity:0}}@media(prefers-reduced-motion:reduce){.choices i{animation:none;position:static}}@media(max-width:900px){.choices{margin-bottom:6px}.line{margin:18px 0}}
+
+.completion{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:16px;padding:14px 18px;border:1px solid #cee0fb;border-radius:16px;background:#f4f8ff}
+.completion p{margin:0}
+.completion-actions{display:flex;gap:8px;flex-wrap:wrap}
+.completion-actions button{min-height:44px}
+.completion-actions button:focus-visible{outline:3px solid #143e8b;outline-offset:3px}
+body:has(.dashboard){max-width:1660px}
+.dashboard{display:grid;gap:16px}
+.dashboard-head{margin:0;align-items:center}
+.dashboard-head h1{font-size:clamp(23px,2.45vw,36px);letter-spacing:-.045em;margin:0 auto 0 0}
+.dashboard-head p{font-size:13px;color:#52658a;margin:0}
+.dashboard-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.dashboard-charts{display:grid;grid-template-columns:1.18fr 1fr;gap:12px}
+.stat-card{border:1px solid #dce6f7;border-radius:16px;padding:12px 16px;min-width:0}
+.stat-card h2{font-size:15px;letter-spacing:0;margin:0 0 4px}
+.stat-number{font-size:clamp(26px,3.25vw,48px);font-weight:780;line-height:1.07;letter-spacing:-.055em;font-variant-numeric:tabular-nums}
+.stat-card small{display:block;margin-top:3px}
+.points-card{background:#104bd0;color:#fff;border-color:#104bd0}
+.points-card small{color:#e0ebff}
+.accuracy-card{display:flex;align-items:center;justify-content:space-between;gap:5px}
+.accuracy-ring{width:58px;aspect-ratio:1;border-radius:50%;background:conic-gradient(#007e78 var(--accuracy),#e5eef4 0);display:grid;place-items:center;flex:none}
+.accuracy-ring::after{content:"";width:74%;aspect-ratio:1;border-radius:50%;background:white}
+.coverage-track{display:block;background:#e8eef9;border-radius:6px;overflow:hidden;height:7px}
+.coverage-track span{display:block;background:var(--bar,#1b5cdb);height:100%;width:var(--fill)}
+.skill-count-track{margin-top:7px}
+.chart-heading{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.chart-heading small{margin:0;text-align:right}
+.daily-chart{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px;list-style:none;margin:9px 0 0;padding:0}
+.daily-chart li{text-align:center;display:grid;grid-template-rows:53px auto;gap:4px;min-width:0}
+.daily-well{display:flex;justify-content:flex-end;flex-direction:column;align-items:center;border-bottom:1px solid #d9e4f6;gap:1px}
+.daily-well span{font-size:10px;font-variant-numeric:tabular-nums}
+.daily-bar{display:block;width:61%;height:var(--fill);border-radius:5px 5px 0 0;background:#407bf2}
+.daily-chart li:last-child .daily-bar{background:#104bd0}
+.daily-chart small{margin:0;font-size:10px}
+.coverage-list{display:grid;gap:5px;list-style:none;padding:0;margin:9px 0 0}
+.coverage-list li{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(24px,1fr) 34px;align-items:center;gap:6px;font-size:11px}
+.coverage-list .coverage-track{height:5px}
+.coverage-list b{text-align:right;font-size:10px;color:#10254d}
+@media(max-width:760px){.dashboard-charts{grid-template-columns:1fr}.dashboard-head p{order:2;width:100%}.accuracy-ring{width:35px}}
+@media(max-width:480px){.stat-card{padding:10px}.stat-card h2{font-size:12px}.stat-card small{font-size:10px}.accuracy-ring{display:none}.dashboard-kpis{gap:6px}}
+.dashboard-tools{margin:0;gap:8px}
+.dashboard-tools button{padding:7px 12px}
+.dashboard-groups{display:grid;gap:8px}
+.skill-group{display:grid;grid-template-columns:minmax(118px,1.06fr) repeat(7,minmax(0,1fr));gap:7px}
+.skill-group h3{background:var(--tint);color:var(--ink);border-inline-start:4px solid var(--ink);border-radius:12px;margin:0;padding:9px 11px;display:flex;align-items:center;font-size:14px;line-height:1.2}
+.skill-tile{border:1px solid #dae4f2;box-shadow:0 2px 3px #112b6a08;border-radius:12px;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:4px;min-height:62px;text-align:left;padding:7px 9px;font-size:clamp(12px,1vw,15px);line-height:1.2}
+.skill-tile:hover{background:var(--tint);border-color:var(--ink)}
+.skill-tile small{font-size:11px;line-height:1.2}
+.skill-tile .rounds{width:100%;margin-top:auto;display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#50668a}
+.rounds strong{color:var(--ink);font-size:14px}
+.round-track{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;width:100%}
+.round-track i{height:4px;border-radius:4px;background:#e5ecf8}
+.round-track .filled{background:var(--ink)}
+.skill-tile.mastered{border-color:#36a894}
+.skill-tile.mastered strong{color:#007665}
+.dashboard button:focus-visible{outline:3px solid #1455c5;outline-offset:2px}
+@media(max-width:1050px){.skill-group{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:640px){.skill-group{grid-template-columns:repeat(2,minmax(0,1fr))}.skill-group h3{grid-column:1/-1}.dashboard-tools h2{width:100%}}
+</style><header></header><main><h1>Skills Lab</h1><p>This activity needs JavaScript. If you’re viewing a file preview, download this HTML file and open it in Safari or Chrome.</p></main><dialog></dialog><script>
+const bank=`Powerful Verbs|Replace the highlighted words with one precise verb.|High above the gorge, an eagle [flew round and round] until it spotted a rabbit.:circled:dived:hovered|Without waking the cat, a field mouse [moved slowly and quietly] across the kitchen tiles.:crept:bounded:scampered|As the storm broke, rain [fell in heavy sheets] across the oval.:poured:drizzled:sprinkled|Spotting a gap between the defenders, Mia [ran at full speed] towards the try line.:sprinted:jogged:trotted|After three days without food, the wolf [ate every scrap of] its meal in seconds.:devoured:nibbled:sampled
+Adjectives|Choose the adjective that fits.|A window you can see through:transparent|A towel soaked in water:sodden|A path covered in ice:slippery|A vase that breaks easily:fragile|A room without light:dark
+Fancy Colours|Match the shade to its colour.|Cerulean:blue|Crimson:red|Emerald:green|Ivory:white|Amber:golden yellow
+Eliminate VERY|Replace both words.|Very tired:exhausted|Very big:enormous|Very scared:terrified|Very hungry:starving|Very small:tiny
+Synonyms|Find the closest meaning.|Brave:courageous|Silent:quiet|Rapid:fast|Cheerful:happy|Difficult:hard
+Sensory Language|Which sense is strongest?|A sharp whistle:hearing|A bitter flavour:taste|A rough blanket:touch|A flash of silver:sight|A whiff of smoke:smell
+Word Choice|Choose the correct word.|The boat raised its __.:sail|The shop held a __.:sale|We picked a ripe __.:pear|I bought a __ of socks.:pair|The dog wagged its __.:tail
+Quadruple Verbs|Choose the last action that fits.|Diving in, Max kicked, surfaced and __ for air.:gasped|Taking aim, Liv steadied her bow, drew the string and __ the arrow.:released|Opening the book, Ben found his page, sat down and __ aloud.:read|Grabbing a bowl, Jo added flour, cracked an egg and __ the batter.:whisked|Reaching the door, Ali found his key, unlocked the door and __ inside.:stepped
+Triple Descriptors|Choose the third descriptive group.|With its steep cliffs, icy peaks and __, the mountain loomed.:rocky slopes|With its soft fur, pointed ears and __, the kitten purred.:tiny paws|With its brass bell, shiny handlebars and __, the bike gleamed.:silver spokes|With its salty waves, white sand and __, the beach beckoned.:tidal pools|With its tall mast, white sails and __, the yacht glided past.:wooden deck
+Information Adders|Choose WHO for people, WHICH for objects or WHERE for places in these sentences.|My aunt, __ sings opera, waved.:who|The vase, __ had cracked, leaked.:which|The park, __ we met, closed.:where|Sam, __ lives nearby, called.:who|The jetty, __ we fish, collapsed.:where
+Phrase Injectors|Choose the phrase that explains the detail.|She checked the lock again, __.:wondering if the door was secure|He whispered, __.:for fear of waking the baby|The dam burst, __.:thus flooding the valley|She won the race, __.:which earned her a medal|He wrapped the vase, __.:with a layer of bubble wrap
+Double Hand|Choose the missing object.|A bow in one hand, __ in the other, she aimed.:an arrow|A bucket in one hand, __ in the other, he built a sandcastle.:a spade|A palette in one hand, __ in the other, she painted.:a brush|A bat in one hand, __ in the other, he walked to the cricket nets.:a helmet|A bowl in one hand, __ in the other, he whisked eggs.:a whisk
+A / And / Name|Match the two roles to the action.|A pilot and flight instructor, Jo __.:landed the plane|A baker and pastry chef, Kim __.:iced the cake|A vet and animal rescuer, Ted __.:treated the injured koala|A poet and novelist, Lea __.:signed her new book|A sailor and navigator, Max __.:plotted a sea route
+Em Dash Descriptors|Choose the pair between the dashes.|The ice — __ — cracked.:thin and brittle|The soup — __ — steamed.:hot and spicy|The puppy — __ — barked.:fluffy and playful|The cave — __ — echoed.:deep and rocky|The trumpet — __ — gleamed.:brass and polished
+PREP Starts|Choose the opening that expresses the clue.|Absence • __ a sound, she slipped away.:Without|Contrast • __ the rain, we played outside.:Despite|Alternative • __ driving, we walked.:Instead of|Source • __ the forecast, rain was due.:According to|Purpose • __ saving water, we installed a tank.:With a view to
+WHERE Starts|Complete the location.|__ the bridge, fish swam between the pylons.:Beneath|__ the summit, a flag flew from the highest point.:At|__ the two houses, a narrow lane ran.:Between|__ the clouds, the jet flew in clear sky.:Above|__ the locked chest, a jewel lay hidden.:Inside
+WHEN Starts|Choose the opening that matches the time clue.|Earlier • __ the race began, we warmed up.:Before|Later • __ crossing the finish line, we collected medals.:After|Throughout • __ the entire concert, we stayed silent.:During|Simultaneous • __ Dad cooked, I set the table.:While|Starting point • __ last July, we have lived here.:Since
+WHY Starts|Choose the cause.|Because of __, the river flooded.:heavy rain|Due to __, the plane could not land safely.:thick fog|Because of __, the cake burnt.:the extra hour in the oven|Due to __, my bike needed a new tube.:a puncture|Because of __, we needed candles indoors.:a blackout
+ING Starts|Match the opening action.|__ through the pool, I practised freestyle.:Swimming|__ the dough, I dusted my hands with flour.:Kneading|__ down the slope, I gripped my ski poles.:Skiing|__ the guitar, I broke a string.:Strumming|__ a hole, I struck rock with my shovel.:Digging
+Feeling Starts|Choose the feeling suggested.|__ by the joke, she burst out laughing.:Amused|__ by the unfair decision, he shook with rage.:Enraged|__ by the sudden crash, I jumped in fright.:Startled|__ by the good news, she danced for joy.:Delighted|__ by the puzzle, he scratched his head in confusion.:Baffled
+Other Starts|Identify the opening.|Like a rocket, she shot away.:Simile|Perhaps he forgot.:Probability|Silently, she crept away.:Adverb of manner|The ocean roared.:Noun group|Probably, we will win.:Probability
+Small Words|Replace the phrase with one past-tense verb.|was waiting:waited|got a prize for winning:won|had a discussion about:discussed|gave a loud shout:shouted|was running:ran
+Stop Words|Which word can go without changing the fact?|The dog actually barked.:actually|I basically finished my homework.:basically|She simply smiled. Remove the filler.:simply|We literally walked home. Remove the emphasis.:literally|The film was really funny. Remove the intensifier.:really
+Tight Writing|Choose the shorter equivalent.|At this point in time:now|In the event that:if|Due to the fact that:because|Prior to:before|In order to:to
+Figurative Language|Identify the technique.|Her smile was like sunshine.:Simile|The classroom was a zoo.:Metaphor|The wind whispered my name.:Personification|Six slippery snakes slid south.:Alliteration|Pop! Bang! Hiss!:Onomatopoeia
+Story Sentences|Identify the main job of the sentence.|Ben slammed the gate.:Action|His coat was long and grey.:Description|Could the map be wrong, he wondered.:Thinking|He felt utterly alone.:Feeling|An uneasy silence hung over the town.:Atmosphere
+Show, Don’t Tell|Choose the detail that best shows the feeling.|Nervous:Her knees trembled before the speech.|Angry:He clenched his fists and slammed the door.|Exhausted:His eyelids kept drooping.|Excited:She bounced as the tickets arrived.|Embarrassed:His cheeks burned as everyone laughed.
+Super Dooper|Choose the next paragraph in the six-part story.|After WHO:WHERE|After WHERE:WHAT|After WHAT:TENSION|After TENSION:COMPLICATION|After COMPLICATION:RESOLUTION
+Powerful Hooks|Match the opening to its topic.|School starting later:Why does learning begin before we are awake?|Plastic waste:That bottle could outlive us all.|Free reading:One library card unlocks a thousand worlds.|Road safety:One speeding car. One school crossing.|Playgrounds:Where did all the swings go?
+Persuasive Starts|Choose a starter for the stated purpose.|Introduce the first reason:Firstly|Add another reason:Furthermore|Introduce a contrast:However|Introduce an example:For instance|Wrap up the argument:In conclusion
+Persuasive Devices|Name the device.|Who would want a polluted beach?:Rhetorical question|Together we can protect our coast.:Inclusive language|Cleaner, greener, safer.:Rule of three|We must act. We must care. We must change.:Repetition|A defenceless puppy whimpered in pain.:Emotive language
+Powerful Opinions|Choose the expression matching the clue.|Obligation • Schools __ provide water.:must|Possibility • The idea __ work.:might|Advice • You __ consider both sides.:should|Certainty • This __ happen tomorrow.:will definitely|Prohibition • Visitors __ enter this area.:must not
+Supporting Arguments|Which evidence directly supports the claim?|Shade cools playgrounds.:The shaded bench measured 8°C cooler.|Students want a library club.:Most pupils voted to join the club.|The new bus saves time.:The trip now takes ten fewer minutes.|Our garden attracts wildlife.:We counted twice as many butterflies.|The refill station cuts waste.:Fewer bottles appeared in the bins.
+Punctuation|Choose the missing mark.|Where is my hat__:question mark|I packed apples__ pears and plums.:comma|The dog__s collar is red.:apostrophe|I need three things__ glue, paper and string.:colon|The sun has set__ (plain statement):full stop
+Sentence Repair|Choose the missing word.|Yesterday we __ to the pool.:went|The dogs __ barking now.:are|My sister __ a new bike.:has|I __ ready now.:am|Tomorrow we __ visit Gran.:will`.split('\n').map(r=>{let [name,h,...a]=r.split('|');return {name,h,a:a.map(v=>v.split(':'))}})
+let d = {log: [], miss: [], run: null}
+let local = true
+try {
+  const savedProgress = localStorage.getItem('lab56v5') ?? localStorage.getItem('lab56')
+  if (savedProgress) d = JSON.parse(savedProgress) ?? d
+} catch {
+  local = false
+}
+let m=document.querySelector('main'),mode='home',stats=a=>[a.length,a.length?Math.round(100*a.filter(x=>x.ok).length/a.length)+'%':'–',a.reduce((s,x)=>s+x.p,0)],mix=a=>a.map(x=>[Math.random(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]),ids=bank.flatMap((_,i)=>[0,1,2,3,4].map(j=>i*5+j)),skill=id=>bank[Math.floor(id/5)],pair=id=>skill(id).a[id%5],btn=(t,f,c='')=>'<button class="'+c+'" onclick="'+f+'">'+t+'</button>'
+const tips=`Replace the whole phrase. Keep the speed, direction and manner of movement. A kite flew round and round → A kite circled.
+Find a property you can picture. A brittle twig snaps easily.
+Picture the colour first. Scarlet is a vivid shade of red.
+Choose one word that carries the extra strength of very. Very cold → freezing.
+Swap the words and check the meaning stays the same. A swift reply is a quick reply.
+Imagine how you would notice the detail. A scent reaches your nose. A crunch reaches your ears.
+Read past the gap. A clue like ocean helps you choose sea instead of see.
+Count four actions by the same character. Grabbing her bag, Ella ran, stumbled and fell.
+Build three groups that describe the same thing. With its tall mast, white sails and narrow hull, the boat looked fast.
+Use who for a person, which for a thing and where for a place something happens. The hall, where we practise, is empty.
+Add a phrase that explains why, how or what happened next. Jo tiptoed past, hoping to escape unseen.
+Picture both hands. A map in one hand, a compass in the other, Mo led the way.
+Give two roles, then name the person and show what they do. A singer and dancer, Ava took the stage.
+Read the sentence without the dashes first. Then add two details that fit. The path — steep and slippery — twisted downhill.
+Read the clue for the relationship. Without shows absence. Despite introduces an obstacle. Instead of gives an alternative. With a view to introduces a goal.
+Picture where one thing sits in relation to another. Beyond the fence, a horse grazed.
+Put the events on a timeline. Before comes earlier, after comes later and while links overlapping actions.
+Find the cause of the result. Because of the snow, the road closed.
+The person after the comma must perform the opening action. Gripping the rope, Finn climbed.
+Use the reaction as evidence. Relieved by the news, she let out a long breath.
+Look at the job of the opening. Perhaps signals uncertainty. Like a fox compares. Carefully tells how.
+Find the action hidden in the phrase. Gave a reply → replied. Keep the tense.
+Remove the word and reread. Does the basic fact survive? We actually finished → We finished.
+Keep the meaning in fewer words. At a later date → later.
+Like or as can signal comparison. A metaphor says one thing is another. Personification gives human qualities to something else.
+Ask what the line adds. A movement shows action. A private question reveals thought. A mood across the scene creates atmosphere.
+Look for actions that reveal the emotion. Instead of saying he felt nervous, show him twisting his sleeve.
+WHO → WHERE → WHAT → TENSION → COMPLICATION → RESOLUTION. Start with action, add description or atmosphere, then move the story along.
+Find the hook that raises a question about this specific issue. A ticking clock might introduce a speech about time.
+Decide what the next sentence does. Furthermore adds a point. However changes direction. For instance gives an example.
+Look for the main device. Together includes the reader. Repeated openings emphasise an idea. A rhetorical question invites thought.
+Match the strength to the purpose. Might suggests a possibility. Should recommends. Must requires.
+Choose evidence that measures the exact claim. To show a route is shorter, compare distances.
+Read the whole sentence. A direct question needs a question mark. A colon can introduce a list after a complete clause.
+Check the subject and the time clue together. Yesterday she walked. Tomorrow she will walk.`.split('\n')
+const packs=d.packs??=[],baseCount=bank.length,group=i=>i<baseCount?i:bank.findIndex(s=>s.name===packs[i-baseCount].skill)
+function attach(s){
+let i=bank.length
+bank.push({name:s.skill,h:s.instruction,a:s.items.map(q=>[q.prompt,q.answer,...q.options.filter(x=>x!==q.answer)])})
+tips.push(s.teachMe)
+s.items.forEach((_,j)=>ids.push(i*5+j))
+}
+packs.forEach(attach)
+if (d.run) {
+  const validRows = Array.isArray(d.run.rows) && d.run.rows.length > 0 &&
+    d.run.rows.every(row => row && ids.includes(row.id) && Array.isArray(row.opts) &&
+      row.opts.includes(pair(row.id)[1]) &&
+      (pair(row.id).length !== 4 || row.opts.every(option => pair(row.id).slice(1).includes(option))))
+  if (!validRows) d.run = null
+}
+function validate(a){
+if(!Array.isArray(a)||!a.length)throw Error('Expected a JSON array of sets.')
+let keys=new Set(packs.map(s=>s.setId)),qid=new Set(packs.flatMap(s=>s.items.map(q=>q.id)))
+let valid=x=>typeof x==='string'&&x.trim()&&!/[<>\u0000-\u0008]/.test(x)
+function check(test,msg){if(!test)throw Error(msg)}
+for(let s of a){
+check(s?.schemaVersion===1&&Number.isInteger(s.revision)&&s.revision>0&&s.band==='5–6','Use schema v1, Years 5–6 and a positive revision.')
+check(valid(s.setId)&&!keys.has(s.setId),'Missing or duplicate set ID. No changes made.');keys.add(s.setId)
+check(bank.some(b=>b.name===s.skill)&&valid(s.instruction)&&valid(s.teachMe)&&Array.isArray(s.items)&&s.items.length===5,'Check skill, instruction, Teach Me and five items.')
+for(let q of s.items){
+check([q?.id,q?.prompt,q?.opening,q?.topic,q?.answer].every(valid)&&!qid.has(q.id),'Missing text, unsafe characters or duplicate question ID.');qid.add(q.id)
+check(q.type==='select'&&Number.isInteger(q.stage)&&q.stage>=1&&q.stage<=5&&Array.isArray(q.options)&&q.options.length===3&&q.options.every(valid)&&new Set(q.options.map(x=>x.trim().toLowerCase())).size===3&&q.options.includes(q.answer),'Check stage, three distinct choices and answer for '+q.id)
+check(q.feedback&&q.options.every(x=>x===q.answer||valid(q.feedback[x])),'Missing distractor feedback for '+q.id)
+let t=q.prompt.match(/\[[^\[\]]+\]|__/g)||[]
+check(t.length<=1&&!/[\[\]_]/.test(q.prompt.replace(/\[[^\[\]]+\]|__/g,''))&&!/\[\s*\]/.test(q.prompt)&&(!/highlight/i.test(s.instruction)||t.length===1),'Check target in '+q.id)
+}}
+return a}
+function panel(){
+m.insertAdjacentHTML('afterbegin','<section style="padding:18px;background:#eff6ff;border-radius:18px;margin-bottom:22px"><div class=bar><h2>Question packs</h2><input type=file accept=".json" aria-label="Choose JSON pack" onchange="previewPack(this)"></div><small>Years 5–6 · Multiple choice · '+(local?'Saved in this browser':'Session only')+'</small><div id=preview role=status></div>'+packs.map((s,i)=>'<p>'+btn('Try set →','start('+(baseCount+i)+')','blue')+'　'+s.skill+' · '+s.setId+' · revision '+s.revision+'</p>').join('')+'</section>')
+}
+async function previewPack(input){
+let f=input.files[0],box=document.getElementById('preview');box.replaceChildren();if(!f)return
+try{
+let a=validate(JSON.parse(await f.text()))
+if(input.files[0]!==f)return
+let seen=new Set(bank.flatMap(b=>b.a.map(q=>q[0].trim().toLowerCase()))),n=0
+for(let s of a){let el=document.createElement('details');el.open=a.length===1
+el.innerHTML='<summary>'+s.skill+' · '+s.setId+'</summary><p>'+s.instruction+'</p>'+s.items.map(q=>{let k=q.prompt.trim().toLowerCase();if(seen.has(k))n++;seen.add(k);return '<p>'+q.prompt+' → <b>'+q.answer+'</b></p>'}).join('');box.append(el)}
+let p=document.createElement('p');p.textContent=a.length+(a.length===1?' set · ':' sets · ')+a.length*5+' questions · '+n+' repeated prompts. Existing sets will remain available.';box.append(p)
+let b=document.createElement('button');b.className='blue';b.textContent=local?'Import into this browser':'Import for this session'
+b.onclick=()=>{validate(a);packs.push(...a);a.forEach(attach);draw(2);document.getElementById('preview').textContent='Imported '+a.length+(a.length===1?' set. ':' sets. ')+(local?'Saved locally.':'Session only.')}
+box.append(b)
+}catch(err){box.textContent=err.message}
+}
+function choose(i){
+let matches=packs.map((s,j)=>j+baseCount).filter(j=>group(j)===i)
+if(!matches.length)return start(i)
+let el=document.querySelector('dialog')
+el.innerHTML='<form method=dialog><button>Close</button></form><h2>'+bank[i].name+'</h2>'+[...matches.reverse(),i].map(j=>'<p>'+btn(j===i?'Original practice':packs[j-baseCount].setId,'this.closest(\'dialog\').close();start('+j+')')+'</p>').join('')
+el.showModal()
+}
+function help(i){
+let el=document.querySelector('dialog')
+el.innerHTML='<form method=dialog><button style="float:right">Close</button></form><h2>'+bank[i].name+'</h2><p>'+tips[i]+'</p>'
+el.showModal()
+}
+function clue(r){
+let x=r.opts[r.tried.at(-1)],i=Math.floor(r.id/5)
+let hints={dived:'Dived means dropped rapidly. What shape did the eagle trace?',hovered:'Hovering keeps the bird in one spot. This eagle kept moving.',bounded:'Bounding means taking big leaps. Look at the speed of the mouse.',scampered:'Scampering is quick. The mouse moved slowly.',drizzled:'Drizzle is light rain. Look at the words “heavy sheets”.',sprinkled:'Sprinkles are tiny drops. How heavy was this rain?',jogged:'Jogging is steady running below top speed.',trotted:'Trotting is a moderate pace. Mia was moving flat out.',sampled:'Sampling means trying a little. How much did the wolf eat?',nibbled:'Nibbling means taking tiny bites. Look at the time and quantity.'}
+if(i===0)return hints[x]
+if(i>=baseCount)return packs[i-baseCount].items[r.id%5].feedback[x];let other=bank[i].a.find(a=>a[1]===x)[0].replace('__','…')
+return '“'+x+'” fits “'+other+'” instead. '+tips[i].split('. ')[0]+'.'
+}
+function toggle(j){let r=d.run.rows[j];r.before=!r.before;draw(1)}
+function row(r,j,mixed,gain){
+let [q,a]=pair(r.id),after=r.done&&!r.before
+let text=q.replace(/\[([^\]]+)\]/,(_,w)=>after?'<mark class=solved>'+a+'</mark>':'<mark>'+w+'</mark>').replace('__',after?'<mark class=solved>'+a+'</mark>':'<mark>　?　</mark>')
+if(after&&!q.includes('__')&&!q.includes('['))text+=' → <mark class=solved>'+a+'</mark>'
+let title=mixed?'<span class=hint>'+skill(r.id).h+'</span>':''
+let card=r.done?btn(title+text+'<span class=hint>↔ Show '+(after?'original':'answer')+'</span>','toggle('+j+')','q'): '<div class=q>'+title+text+'</div>'
+let opts=r.opts.map((x,k)=>r.done&&x===a?'<button class=good disabled>✓ '+x+(gain?'<i>+'+gain+'</i>':'')+'</button>':r.tried?.includes(k)?'<button class=bad disabled>✕ '+x+'</button>':r.done?'<button disabled>'+x+'</button>':btn(x,'answer('+j+','+k+')')).join('')
+return '<div class=line>'+card+'<div class=choices>'+opts+'</div>'+(!r.done&&r.tried?.length?'<aside role=status>'+clue(r)+'</aside>':'')+'</div>'
+}
+let flash
+function questionKey(id) {
+  return pair(id)[0].trim().replace(/\s+/g, ' ').toLowerCase()
+}
+function mixedQuestions() {
+  const previous = new Set((d.run?.rows ?? []).map(r => questionKey(r.id)))
+  const attempted = new Set(d.log.map(entry => questionKey(entry.id)))
+  const shuffled = mix(ids).filter(id => !previous.has(questionKey(id)))
+  const candidates = [...shuffled.filter(id => !attempted.has(questionKey(id))),
+    ...shuffled.filter(id => attempted.has(questionKey(id)))]
+  const selected = new Set()
+  return candidates.filter(id => {
+    const key = questionKey(id)
+    if (selected.has(key)) return false
+    selected.add(key)
+    return true
+  }).slice(0, 5)
+}
+function start(i, replay = null) {
+  const list = replay ? mix(replay) : i === -1 ? mixedQuestions() :
+    i === -2 ? mix(d.miss).slice(0,5) : mix(ids.slice(i*5,i*5+5))
+  if (!list.length) return draw('home')
+  d.run = {i, rows:list.map(id => {
+    const [prompt, answer, ...distractors] = pair(id)
+    const options = distractors.length === 2 ? distractors :
+      mix([...new Set(skill(id).a.map(q => q[1]))].filter(choice => choice !== answer)).slice(0,2)
+    return {id, opts:mix([answer, ...options])}
+  })}
+  draw('play')
+  focusScreen()
+}
+function focusScreen() {
+  window.scrollTo(0,0)
+  const heading = m.querySelector('h1, h2')
+  if (heading) {
+    heading.tabIndex = -1
+    heading.focus({preventScroll:true})
+  }
+}
+function unseenSkillSet(run) {
+  if (run.i < 0) return -1
+  const attempted = new Set(d.log.map(entry => questionKey(entry.id)))
+  const current = new Set(run.rows.map(r => questionKey(r.id)))
+  return bank.findIndex((_, i) => group(i) === group(run.i) && i !== run.i &&
+    ids.slice(i*5,i*5+5).every(id => !current.has(questionKey(id)) && !attempted.has(questionKey(id))))
+}
+function nextPractice() {
+  start(unseenSkillSet(d.run))
+}
+function completionBar(run) {
+  const first = run.rows.filter(row => !row.tried.length).length
+  const points = run.rows.reduce((sum,row) => sum + ([10,5,0][row.tried.length] ?? 0),0)
+  const nextLabel = unseenSkillSet(run) >= 0 ? 'Next set: ' + bank[run.i].name : 'Next set: Mixed practice'
+  return '<section class=completion aria-label="Set complete"><p><strong>Set complete</strong><br>'+
+    first+' of '+run.rows.length+' right first try · '+points+' points earned</p>'+
+    '<div class=completion-actions>'+btn('Home','draw(0);focusScreen()')+
+    '<button class=blue title="'+nextLabel+'" onclick="nextPractice()">Move on →</button></div></section>'
+}
+d.rounds ??= {}
+function recordRound(run){
+  if(run.counted || run.i<0 || run.rows.length!==5 || !run.rows.every(row=>row.done)) return
+  const item=d.rounds[group(run.i)] ??= {count:0,recent:[]}
+  item.count++
+  item.recent.push(run.rows.filter(row=>!row.tried.length).length)
+  item.recent=item.recent.slice(-5)
+  run.counted=true
+}
+function tileStats(i){
+  const {count,recent}=d.rounds[i] || {count:0,recent:[]}
+  const percent=recent.length ? Math.round(20*recent.reduce((a,b)=>a+b,0)/recent.length) : null
+  const mastered=count>=5 && percent>=90
+  const goal=count<=5?5:count<=10?10:15
+  const medal=count>=15?'🥇':count>=10?'🥈':count>=5?'🥉':''
+  const label=count>15?count+' ✓':count+'/'+goal
+  const description=count+(count===1?' completed round. ':' completed rounds. ')+(count?'First-try accuracy over the latest '+recent.length+' completed '+(recent.length===1?'round':'rounds')+'. ':'')+(mastered?'Mastered. ':'')+(count>=15?'Gold':count>=10?'Silver':count>=5?'Bronze':'')
+  const bars=Array.from({length:goal},(_,j)=>'<i class="'+(count>j?'filled':'')+'"></i>').join('')
+  return {mastered,html:'<small class="rounds" title="'+description+'"><span>'+medal+label+'</span><strong>'+(mastered?'✓ ':'')+(percent===null?'—':percent+'%')+'</strong></small><span class="round-track" style="grid-template-columns:repeat(' + goal + ',1fr)" aria-hidden="true">'+bars+'</span>'}
+}
+function answer(j,k){let r=d.run.rows[j];if(r.done||r.tried?.includes(k))return;let ok=r.opts[k]==pair(r.id)[1];if(!r.tried){d.log.push({id:r.id,ok,p:ok?10:0,time:Date.now()});d.miss=d.miss.filter(x=>x!=r.id);if(!ok)d.miss.push(r.id);r.tried=[]}if(ok){flash=[j,[10,5,0][r.tried.length]];r.done=true;if(r.tried.length==1)d.log.slice().reverse().find(x=>x.id==r.id).p=5}else r.tried.push(k);recordRound(d.run);draw('play')
+  if (d.run.rows.every(row => row.done)) m.querySelector('.completion .blue')?.focus()}
+const dashboardGroups = [
+  ['Word Choice', '#eef6ff', '#245a96'],
+  ['Professional Sentences', '#e5efff', '#204eaa'],
+  ['Sentence Starts', '#dce9ff', '#1648ad'],
+  ['Story & Editing', '#d3e4ff', '#163d88'],
+  ['Persuasion & Punctuation', '#c9ddff', '#193671']
+]
+
+function dashboardCharts(summary, points, accuracy, now = new Date()) {
+  const attempts = summary.reduce((total, skill) => total + skill.attempted, 0)
+  const tried = summary.filter(skill => skill.attempted > 0).length
+  const days = Array.from({length: 7}, (_, i) => {
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6 + i)
+    return {day, count: 0}
+  })
+  const dayCounts = new Map(days.map(record => [record.day.toDateString(), record]))
+  for (const {time} of d.log) {
+    if (!Number.isFinite(time) || time > +now) continue
+    const record = dayCounts.get(new Date(time).toDateString())
+    if (record) record.count++
+  }
+  const weeklyTotal = days.reduce((total, day) => total + day.count, 0)
+  const peak = Math.max(1, ...days.map(day => day.count))
+  const daily = days.map(({day, count}, i) => {
+    const label = i === 6 ? 'Today' : day.toLocaleDateString('en-AU', {weekday: 'short'})
+    const date = day.toLocaleDateString('en-AU', {weekday:'long', day:'numeric', month:'short'})
+    return '<li title="' + date + ' · ' + count + ' attempts"><div class=daily-well><span>' + count +
+      '</span><i class=daily-bar aria-hidden=true style="--fill:' + Math.round(count / peak * 35) +
+      'px"></i></div><small>' + label + '</small></li>'
+  }).join('')
+  const coverage = dashboardGroups.map(([title, tint, ink], row) => {
+    const count = summary.slice(row * 7, row * 7 + 7).filter(skill => skill.attempted > 0).length
+    return '<li><span>' + title + '</span><span class=coverage-track aria-hidden=true style="--bar:' + ink +
+      ';--fill:' + (count / 7 * 100) + '%"><span></span></span><b>' + count + '/7</b></li>'
+  }).join('')
+  return '<div class=dashboard-kpis><section class="stat-card points-card"><h2>POINTS</h2><div class=stat-number>' +
+    points.toLocaleString('en-AU') + '</div></section>' +
+    '<section class="stat-card accuracy-card"><div><h2>ACCURACY</h2><div class=stat-number>' + accuracy +
+    '</div></div><div class=accuracy-ring aria-hidden=true style="--accuracy:' + (parseInt(accuracy, 10) || 0) +
+    '%"></div></section><section class=stat-card><h2>Skills tried</h2><div class=stat-number>' + tried +
+    ' <small style="display:inline;font-size:.43em;letter-spacing:0">of ' + baseCount +
+    '</small></div><div class="coverage-track skill-count-track" aria-hidden=true style="--fill:' +
+    (tried / baseCount * 100) + '%"><span></span></div></section></div>' +
+    '<div class=dashboard-charts><section class=stat-card><div class=chart-heading><h2>Practice activity</h2><small>' +
+    weeklyTotal + (weeklyTotal === 1 ? ' attempt' : ' attempts') + ' in the last 7 days</small></div><ul class=daily-chart>' +
+    daily + '</ul></section><section class=stat-card><h2>Skills explored by group</h2><ul class=coverage-list>' +
+    coverage + '</ul></section></div>'
+}
+
+function renderDashboard(run, done, points, accuracy) {
+  const summary = Array.from({length: baseCount}, () => ({attempted: 0, correct: 0}))
+  for (const entry of d.log) {
+    const i = group(Math.floor(entry.id / 5))
+    if (!summary[i]) continue
+    summary[i].attempted++
+    if (entry.ok) summary[i].correct++
+  }
+  const resume = run && !done
+  const suggested = summary.findIndex(skill => !skill.attempted)
+  const detail = resume ? '' :
+    suggested >= 0 ? bank[suggested].name : 'Five questions across your skills'
+  const action = resume ? btn('Resume practice →', 'draw(1);focusScreen()', 'blue') :
+    btn('Try 5 questions →', 'start(' + suggested + ')', 'blue')
+  const tiles = dashboardGroups.map(([title, tint, ink], row) => {
+    const startIndex = row * 7
+    const buttons = bank.slice(startIndex, startIndex + 7).map((skill, column) => {
+      const i = startIndex + column
+      const score=tileStats(i)
+      return btn('<span>'+skill.name+'</span>'+score.html,'choose('+i+')',score.mastered?'skill-tile mastered':'skill-tile')
+    }).join('')
+    return '<section class=skill-group style="--tint:' + tint + ';--ink:' + ink + '"><h3>' + title + '</h3>' + buttons + '</section>'
+  }).join('')
+  return '<div class=dashboard><div class="bar dashboard-head"><h1>My dashboard</h1>' +
+    (resume ? '' : '<p>' + detail + '</p>') + action + '</div>' + dashboardCharts(summary, points, accuracy) +
+    '<div class="bar dashboard-tools"><h2>Explore skills <small>Years 5–6</small></h2>' +
+    btn('Mixed practice','start(-1)') +
+    (d.miss.length ? btn('Review mistakes · ' + d.miss.length,'start(-2)') : '<button disabled>Review mistakes</button>') +
+    btn('Surprise me','start(Math.floor(Math.random()*baseCount))') +
+    '</div><div class=dashboard-groups>' + tiles + '</div></div>'
+}
+
+function draw(v){mode=v;try{localStorage.setItem('lab56v5', JSON.stringify(d));local=true}catch{local=false}
+let [n,a,p]=stats(d.log),run=d.run,done=run?.rows.every(r=>r.done),per=i=>stats(d.log.filter(x=>group(Math.floor(x.id/5))==i))
+document.querySelector('header').innerHTML='<strong><em>✒</em> Scribble Ink　| <em>Skills Lab</em></strong>'+(v==='home'?'':'<span><b>'+p+'</b> all-time points</span><span><b>'+a+'</b> all-time accuracy</span>')+' Oliver '+(v=='play'?'':btn(v=='admin'?'Student':'Admin',v=='admin'?'draw(0)':'draw(2)'))+(local?'':'<small>Session only</small>')
+if(v=='home')m.innerHTML=renderDashboard(run,done,p,a)
+if(v=='play'){let s=bank[run.i];m.innerHTML='<div class=bar>'+(done?'':btn('← Skills','draw(0)'))+'<h2>'+(s?.name||(run.i==-1?'Mixed practice':'Review mistakes'))+'</h2>'+btn('Teach Me','help('+(s?run.i:Math.floor((run.rows.find(r=>!r.done)||run.rows[0]).id/5))+')','teach')+'<div class=meter>'+run.rows.map(r=>'<span class="'+(r.done?'fill':'')+'"></span>').join('')+'</div>'+run.rows.filter(r=>r.done).length+' of '+run.rows.length+' complete</div>'+(s?.h||'Teach Me covers the first unfinished question.')+run.rows.map((r,j)=>row(r,j,!s,flash?.[0]===j?flash[1]:0)).join('')+(done?completionBar(run):'')}
+flash=null;if(v=='admin')m.innerHTML='<div class=bar><h2>Student activity · Oliver</h2>Years 5–6 · Local demo</div><p>'+n+' attempts · '+d.miss.length+' for review · Last answer '+(n?new Date(d.log.at(-1).time).toLocaleString('en-AU'):'—')+'</p><p>Last activity: '+(run?bank[run.i]?.name||(run.i==-1?'Mixed practice':'Review mistakes'):'—')+'</p><table><tr><th>Skill<th>Attempts<th>First try<th>Points</tr>'+bank.slice(0,baseCount).map((s,i)=>'<tr><td>'+s.name+'<td>'+per(i).join('<td>')+'</tr>').join('')+'</table>';if(v=='admin')panel()
+}
+const render=draw;draw=v=>render(['home','play','admin'][v]||v);draw(0)
+</script>
