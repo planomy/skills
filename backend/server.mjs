@@ -1,0 +1,214 @@
+import http from 'node:http'
+import { DatabaseSync } from 'node:sqlite'
+import { randomBytes, createHash, scrypt, timingSafeEqual } from 'node:crypto'
+import { promisify } from 'node:util'
+import { readFileSync } from 'node:fs'
+const {APP_URL,DB_PATH,ADMIN_PASSWORD,JOIN_CODE,MAIL_FROM,RESEND_API_KEY,PORT=8080}=process.env
+if(!APP_URL || !DB_PATH || !ADMIN_PASSWORD || !JOIN_CODE) throw Error('Missing service configuration')
+const local=APP_URL==='http://127.0.0.1:'+PORT
+if(!local && !APP_URL.startsWith('https://'))throw Error('HTTPS required')
+const mailReady=!!(RESEND_API_KEY && MAIL_FROM)
+const db=new DatabaseSync(DB_PATH)
+db.exec(`
+PRAGMA journal_mode=WAL;
+CREATE TABLE IF NOT EXISTS students(
+ id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT UNIQUE, name TEXT, email TEXT, year INTEGER,
+ password TEXT, verified INTEGER DEFAULT 0, paused INTEGER DEFAULT 0, created INTEGER,
+ state TEXT, revision INTEGER DEFAULT 0, seen INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS tokens(hash TEXT PRIMARY KEY,user INTEGER,kind TEXT,expires INTEGER);
+CREATE INDEX IF NOT EXISTS user_tokens ON tokens(user,kind);
+CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT);
+`)
+const sql=q=>db.prepare(q)
+const now=Date.now, hour=3600000, day=24*hour
+const random=()=>randomBytes(32).toString('hex')
+const digest=s=>createHash('sha256').update(String(s)).digest()
+const equal=(a,b)=>timingSafeEqual(digest(a),digest(b))
+const hash=s=>digest(s).toString('hex')
+let hashing=0
+async function password(p,salt=random()){
+ check(hashing<2,'Please try again in a moment.',503)
+ hashing++
+ try{
+ const key=await promisify(scrypt)(p,salt,64,{N:131072,r:8,p:1,maxmem:160*1024*1024})
+ return salt+':'+key.toString('hex')
+ }finally{hashing--}
+}
+function check(ok,message='Invalid request',status=400){if(!ok)throw Object.assign(Error(message),{status})}
+const limits=new Map()
+function limit(key,max){
+ const a=limits.get(key)||{n:0,end:now()+600000}
+ check(++a.n<=max,'Too many attempts. Try again in ten minutes.',429)
+ limits.set(key,a)
+}
+function clean(){
+ sql('DELETE FROM tokens WHERE expires<?').run(now())
+ sql('DELETE FROM students WHERE verified=0 AND created<?').run(now()-7*day)
+ for(const [k,v] of limits)if(v.end<now())limits.delete(k)
+}
+clean();setInterval(clean,60000).unref()
+function issue(id,kind,ttl){
+ const raw=random()
+ sql('INSERT INTO tokens VALUES(?,?,?,?)').run(hash(raw),id,kind,now()+ttl)
+ return raw
+}
+const cookie=local?'lab':'__Host-lab'
+const cookieValue=(id,seconds)=>cookie+'='+id+'; HttpOnly; SameSite=Lax; Path=/; Max-Age='+seconds+(local?'':'; Secure')
+const setting=k=>sql('SELECT value FROM settings WHERE key=?').get(k)?.value
+const code=()=>setting('code')||JOIN_CODE
+async function send(u,kind){
+ const token=issue(u.id,kind,kind==='activate'?day:hour)
+ const title=kind==='activate'?'Activate your account':'Reset your password'
+ const link=APP_URL+'/#'+kind+'='+token
+ const data={from:'Skills Lab <'+MAIL_FROM+'>',to:[u.email],subject:'Mr C’s Skills Lab — '+title,
+ text:'Your Skills Lab username is '+u.username+'.\n\n'+title+' within '+(kind==='activate'?'24 hours':'one hour')+':\n'+link+'\n\nIf you did not request this, ignore this email.'}
+ try{
+  const r=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+RESEND_API_KEY,'Content-Type':'application/json'},body:JSON.stringify(data),signal:AbortSignal.timeout(10000)})
+  if(!r.ok)throw Error()
+ }catch{
+  sql('DELETE FROM tokens WHERE hash=?').run(hash(token))
+  check(false,'Email delivery failed. Please try again later.',503)
+ }
+}
+const authPage=readFileSync('backend/login.html','utf8').replace('MAIL_READY',String(mailReady))
+const app=readFileSync('index.html','utf8')
+const safe=o=>JSON.stringify(o).replaceAll('<','\\u003c')
+const getUser=id=>sql('SELECT * FROM students WHERE id=?').get(id)
+const isName=s=>typeof s==='string'&&/^[\p{L}\p{M} ’'.-]{1,45}$/u.test(s)&&/\p{L}/u.test(s)
+const strong=p=>typeof p==='string'&&p.length>=12&&p.length<=128
+const validNumber=n=>Number.isSafeInteger(n)&&n>=0
+function validateState(s){
+ check(s && Array.isArray(s.log)&&Array.isArray(s.miss)&&s.miss.every(validNumber))
+ check(s.log.every(e=>e&&validNumber(e.id)&&validNumber(e.time)&&typeof e.ok==='boolean'&&[0,5,10].includes(e.p)))
+ check(Object.entries(s.rounds||{}).every(([k,r])=>/^\d+$/.test(k)&&validNumber(r.count)&&r.recent.every(validNumber)))
+ if(s.run)check(Number.isInteger(s.run.i)&&Array.isArray(s.run.rows)&&s.run.rows.length<=5&&s.run.rows.every(r=>validNumber(r.id)&&Array.isArray(r.opts)&&r.opts.every(x=>typeof x==='string'&&!/[<>]/.test(x))&&(!r.tried||r.tried.every(validNumber))))
+ return JSON.stringify({log:s.log,miss:s.miss,run:s.run,rounds:s.rounds})
+}
+const bankNames=app.split("const bank=`")[1].split("`.split")[0].split("\n").map(line=>line.split("|")[0])
+function report(){
+ const extra=JSON.parse(setting("packs")||"[]")
+ return sql('SELECT id,name,username,year,verified,paused,state,seen FROM students ORDER BY name').all().map((p,id)=>{
+  const log=JSON.parse(p.state)?.log||[], rounds=[]
+  const date=t=>Math.floor((t+10*hour)/day)
+  let previous=0
+  for(const x of log){
+   const elapsed=date(now())-date(x.time)
+   if(elapsed<0||elapsed>=56)continue
+   let skill=Math.floor(x.id/5)
+   if(skill>=35)skill=bankNames.indexOf(extra[skill-35]?.skill)
+   const delta=x.time-previous
+   previous=x.time
+   rounds.push({day:elapsed,skill,correct:Number(x.ok),minutes:delta>0&&delta<=120000?delta/60000:0,completed:x.completed===true})
+  }
+  return {lastDay:log.length?date(now())-date(log.at(-1).time):null,id,uid:p.id,name:p.name,username:p.username,band:Math.floor((p.year-3)/2),verified:p.verified,paused:p.paused,online:p.seen>now()-300000,rounds}
+ })
+}
+const server=http.createServer(async(req,res)=>{
+ res.setHeader('Cache-Control','no-store')
+ res.setHeader('X-Content-Type-Options','nosniff')
+ res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+ res.setHeader('Referrer-Policy','no-referrer')
+ function reply(data,status=200,html=false){
+  res.writeHead(status,{'Content-Type':html?'text/html; charset=utf-8':'application/json'})
+  res.end(html?data:JSON.stringify(data))
+ }
+ try{
+  const path=req.url.split('?')[0]
+  if(path==='/health')return reply({ok:sql('SELECT 1 AS n').get().n===1})
+  const sid=hash((req.headers.cookie||'').split('; ').find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1)||'')
+  const session=sql("SELECT user FROM tokens WHERE hash=? AND kind='session' AND expires>?").get(sid,now())
+  const admin=session?.user===0
+  const user=session&&!admin?getUser(session.user):null
+  const active=user?.verified&&!user.paused
+  if(req.method==='GET'&&path==='/'){
+   if(!admin&&!active)return reply(authPage,200,true)
+   const info=admin?{admin:true,roster:report(),code:code(),ready:mailReady}:{name:user.name,uid:user.id,state:JSON.parse(user.state),rev:user.revision}
+   info.packs=JSON.parse(setting('packs')||'[]')
+   return reply(app.replace('<script>',()=>'<script>window.LAB='+safe(info)+';'),200,true)
+  }
+  check(req.method==='POST'&&path.startsWith('/api/'),'Not found',404)
+  check(req.headers.origin===APP_URL&&req.headers['content-type']==='application/json','Invalid origin',403)
+  let body=''
+  req.setEncoding('utf8')
+  for await(const chunk of req){body+=chunk;check(body.length<3000000,'Storage limit reached',413)}
+  let b
+  try{b=JSON.parse(body)}catch{}
+  check(b&&typeof b==='object')
+  if(path==='/api/logout'){
+   sql('DELETE FROM tokens WHERE hash=?').run(sid)
+   res.setHeader('Set-Cookie',cookieValue('',0));return reply({})
+  }
+  if(path==='/api/save'){
+   check(active&&user.id===b.uid,'Session ended. Please log in again.',401)
+   const state=validateState(b.state)
+   check(sql('UPDATE students SET state=?,revision=revision+1,seen=? WHERE id=? AND revision=?').run(state,now(),user.id,b.rev).changes,'Progress changed elsewhere. Reload this page.',409)
+   return reply({})
+  }
+  if(path==='/api/manage'){
+   check(admin,'Teacher access required',403)
+   if(b.code!==undefined){
+    check(typeof b.code==='string'&&/^[a-zA-Z0-9-]{6,32}$/.test(b.code),'Use 6–32 letters, numbers or hyphens.')
+    sql("INSERT OR REPLACE INTO settings VALUES('code',?)").run(b.code)
+   }else if(b.packs){
+    check(Array.isArray(b.packs)&&!/[<>]/.test(JSON.stringify(b.packs)))
+    sql("INSERT OR REPLACE INTO settings VALUES('packs',?)").run(JSON.stringify(b.packs))
+   }else{
+    check(validNumber(b.uid)&&typeof b.paused==='boolean')
+    sql('UPDATE students SET paused=? WHERE id=?').run(Number(b.paused),b.uid)
+    sql('DELETE FROM tokens WHERE user=? AND kind=?').run(b.uid,'session')
+   }
+   return reply({})
+  }
+  limit('ip:'+(req.headers['x-real-ip']||req.socket.remoteAddress),150)
+  const username=String(b.username||'').trim().toLowerCase()
+  const email=String(b.email||'').trim().toLowerCase()
+  const p=b.password
+  if(path==='/api/login'){
+   check(typeof p==='string'&&p.length<=128)
+   limit('login:'+username,12)
+   const u=sql('SELECT * FROM students WHERE username=?').get(username)
+   const ok=username==='admin'?equal(p,ADMIN_PASSWORD):equal(await password(p,u?.password.split(':')[0]),u?.password||'')
+   check(ok,'Check your username and password.',401)
+   if(u)check(u.verified&&!u.paused,'Account pending activation or paused.',403)
+   const id=u?.id||0
+   sql('DELETE FROM tokens WHERE hash=?').run(sid)
+   res.setHeader('Set-Cookie',cookieValue(issue(id,'session',12*hour),43200))
+   if(id)sql('UPDATE students SET seen=? WHERE id=?').run(now(),id)
+   return reply({})
+  }
+  if(path==='/api/activate'||path==='/api/reset'){
+   const kind=path.slice(5)
+   const key=hash(b.token)
+   const lookup=()=>sql('SELECT user FROM tokens WHERE hash=? AND kind=? AND expires>?').get(key,kind,now())
+   const t=lookup()
+   check(t&&getUser(t.user),'Link expired or already used.')
+   if(kind==='reset'){
+    check(strong(p),'Use 12–128 characters.')
+    const next=await password(p)
+    check(lookup(),'Link expired or already used.')
+    sql('UPDATE students SET password=? WHERE id=?').run(next,t.user)
+   }else sql('UPDATE students SET verified=1 WHERE id=?').run(t.user)
+   sql('DELETE FROM tokens WHERE user=?').run(t.user)
+   return reply({message:kind==='activate'?'Account activated. You can now log in.':'Password changed. Please log in.'})
+  }
+  check(mailReady,'Email setup is pending. Registration and recovery are closed.',503)
+  check(/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(email)&&email.length<255,'Check your email address.')
+  limit('mail:'+email,6)
+  if(path==='/api/join'){
+   check(typeof b.code==='string'&&equal(b.code.trim(),code()),'Check your registration code.')
+   check(isName(b.first)&&isName(b.last)&&Number.isInteger(+b.year)&&+b.year>=3&&+b.year<=12,'Check your name and school year.')
+   check(strong(p),'Use 12–128 characters.')
+   const name=b.first.trim()+' '+b.last.trim()
+   const uname=(b.first.toLowerCase().replace(/[^a-z]/g,'').slice(0,12)||'student')+randomBytes(3).toString('hex')
+   const pass=await password(p)
+   const id=sql('INSERT INTO students(username,name,email,year,password,created) VALUES(?,?,?,?,?,?)').run(uname,name,email,+b.year,pass,now()).lastInsertRowid
+   try{await send(getUser(id),'activate')}catch(e){sql('DELETE FROM students WHERE id=?').run(id);throw e}
+   return reply({message:'Your username is '+uname+'. Check your email to activate your account.'})
+  }
+  check(['/api/resend','/api/forgot'].includes(path))
+  const u=sql('SELECT * FROM students WHERE email=? AND username=?').get(email,username)
+  if(u&&!u.paused&&!!u.verified===(path==='/api/forgot'))await send(u,u.verified?'reset':'activate')
+  reply({message:'If the details match, check your inbox.'})
+ }catch(e){reply({error:e.status?e.message:'Could not complete that request.'},e.status||500)}
+})
+server.listen(Number(PORT),local?'127.0.0.1':'0.0.0.0',()=>console.log('Skills Lab ready'))

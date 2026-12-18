@@ -103,6 +103,40 @@ body:has(.dashboard){max-width:1660px}
 @media(max-width:1080px){.teacher{grid-template-columns:minmax(0,1fr);gap:12px}.teacher nav{display:flex;flex-wrap:wrap;padding:5px}.teacher nav button{width:auto;gap:6px}.teacher nav small{display:none}}
 @media(max-width:800px){.teacher .cards{grid-template-columns:repeat(2,1fr)}.teacher .split{grid-template-columns:minmax(0,1fr)}.teacher .ring{display:none}.teacher .box{padding:11px}.teacher .cards{gap:8px}.teacher nav button{font-size:13px;padding:7px}.teacher nav svg{display:none}.teacher h1{font-size:24px}}
 </style><header></header><main><h1>Skills Lab</h1><p>This activity needs JavaScript. If you’re viewing a file preview, download this HTML file and open it in Safari or Chrome.</p></main><dialog></dialog><script>
+const live=window.LAB
+let saving=Promise.resolve(),lastSaved='',saveError=false,pending=0
+async function request(action,data={}){
+ const response=await fetch('/api/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+ const out=await response.json()
+ if(!response.ok)throw Error(out.error)
+ return out
+}
+function syncProgress(){
+ const state=JSON.stringify({run:d.run,miss:d.miss,log:d.log,rounds:d.rounds})
+ if(lastSaved===state||saveError)return
+ lastSaved=state
+ pending++
+ saving=saving.then(async()=>{
+  if(saveError)return
+  await request('save',{uid:live.uid,rev:live.rev,state:JSON.parse(state)})
+  live.rev++
+ }).catch(err=>{saveError=true;alert('Progress could not be saved. '+err.message)}).finally(()=>{pending--})
+}
+if(live){
+ window.addEventListener('beforeunload',e=>{if(pending){e.preventDefault();e.returnValue=''}})
+ window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
+}
+async function logout(){
+ try{await saving;await request('logout');location.replace('/')}catch(e){alert(e.message)}
+}
+async function manage(data){
+ try{await request('manage',data);location.replace('/?accounts')}catch(e){alert(e.message)}
+}
+function liveAccounts(people){
+ return '<div class="box"><form class=bar onsubmit="event.preventDefault();manage({code:this.elements.join.value})"><label>Registration code <input required name=join value="'+live.code+'"></label><button class=blue>Change code</button></form><small>'+(live.ready?'Email enabled':'Email setup pending · registration closed')+' · Practice bank covers Years 5–6</small></div>'+
+ table(['Student','Username','Years','Email','Access','Action'],people.map(p=>[p.name,p.username,bands[p.band],p.verified?'Verified':'Pending',p.paused?'Paused':p.verified?'Active':'Awaiting activation',btn(p.paused?'Restore':'Pause','manage({uid:'+p.uid+',paused:'+!p.paused+'})')]))
+}
+
 const bank=`Powerful Verbs|Replace the highlighted words with one precise verb.|High above the gorge, an eagle [flew round and round] until it spotted a rabbit.:circled:dived:hovered|Without waking the cat, a field mouse [moved slowly and quietly] across the kitchen tiles.:crept:bounded:scampered|As the storm broke, rain [fell in heavy sheets] across the oval.:poured:drizzled:sprinkled|Spotting a gap between the defenders, Mia [ran at full speed] towards the try line.:sprinted:jogged:trotted|After three days without food, the wolf [ate every scrap of] its meal in seconds.:devoured:nibbled:sampled
 Adjectives|Choose the adjective that fits.|A window you can see through:transparent|A towel soaked in water:sodden|A path covered in ice:slippery|A vase that breaks easily:fragile|A room without light:dark
 Fancy Colours|Match the shade to its colour.|Cerulean:blue|Crimson:red|Emerald:green|Ivory:white|Amber:golden yellow
@@ -141,11 +175,12 @@ Sentence Repair|Choose the missing word.|Yesterday we __ to the pool.:went|The d
 let d = {log: [], miss: [], run: null}
 let local = true
 try {
-  const savedProgress = localStorage.getItem('lab56v5') ?? localStorage.getItem('lab56')
+  const savedProgress = live ? null : localStorage.getItem('lab56v5') ?? localStorage.getItem('lab56')
   if (savedProgress) d = JSON.parse(savedProgress) ?? d
 } catch {
   local = false
 }
+if(live){if(live.state)d=live.state;d.packs=live.packs}
 let m=document.querySelector('main'),mode='home',stats=a=>[a.length,a.length?Math.round(100*a.filter(x=>x.ok).length/a.length)+'%':'–',a.reduce((s,x)=>s+x.p,0)],mix=a=>a.map(x=>[Math.random(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]),ids=bank.flatMap((_,i)=>[0,1,2,3,4].map(j=>i*5+j)),skill=id=>bank[Math.floor(id/5)],pair=id=>skill(id).a[id%5],btn=(t,f,c='')=>'<button class="'+c+'" onclick="'+f+'">'+t+'</button>'
 const tips=`Replace the whole phrase. Keep the speed, direction and manner of movement. A kite flew round and round → A kite circled.
 Find a property you can picture. A brittle twig snaps easily.
@@ -215,7 +250,7 @@ check(t.length<=1&&!/[\[\]_]/.test(q.prompt.replace(/\[[^\[\]]+\]|__/g,''))&&!/\
 }}
 return a}
 function panel(){
-document.getElementById('imports').insertAdjacentHTML('afterbegin','<section style="padding:18px;background:#eff6ff;border-radius:18px;margin-bottom:22px"><div class=bar><h2>Question packs</h2><input type=file accept=".json" aria-label="Choose JSON pack" onchange="previewPack(this)"></div><small>Years 5–6 · Multiple choice · '+(local?'Saved in this browser':'Session only')+'</small><div id=preview role=status></div>'+'</section>')
+document.getElementById('imports').insertAdjacentHTML('afterbegin','<section style="padding:18px;background:#eff6ff;border-radius:18px;margin-bottom:22px"><div class=bar><h2>Question packs</h2><input type=file accept=".json" aria-label="Choose JSON pack" onchange="previewPack(this)"></div><small>Years 5–6 · Multiple choice · '+(live?'Shared with students':local?'Saved in this browser':'Session only')+'</small><div id=preview role=status></div>'+'</section>')
 }
 async function previewPack(input){
 let f=input.files[0],box=document.getElementById('preview');box.replaceChildren();if(!f)return
@@ -226,8 +261,8 @@ let seen=new Set(bank.flatMap(b=>b.a.map(q=>q[0].trim().toLowerCase()))),n=0
 for(let s of a){let el=document.createElement('details');el.open=a.length===1
 el.innerHTML='<summary>'+s.skill+' · '+s.setId+'</summary><p>'+s.instruction+'</p>'+s.items.map(q=>{let k=q.prompt.trim().toLowerCase();if(seen.has(k))n++;seen.add(k);return '<p>'+q.prompt+' → <b>'+q.answer+'</b></p>'}).join('');box.append(el)}
 let p=document.createElement('p');p.textContent=a.length+(a.length===1?' set · ':' sets · ')+a.length*5+' questions · '+n+' repeated prompts. Existing sets will remain available.';box.append(p)
-let b=document.createElement('button');b.className='blue';b.textContent=local?'Import into this browser':'Import for this session'
-b.onclick=()=>{validate(a);packs.push(...a);a.forEach(attach);draw(2);document.getElementById('preview').textContent='Imported '+a.length+(a.length===1?' set. ':' sets. ')+(local?'Saved locally.':'Session only.')}
+let b=document.createElement('button');b.className='blue';b.textContent=live?'Import for class':local?'Import into this browser':'Import for this session'
+b.onclick=async()=>{validate(a);if(live){try{b.disabled=true;await request('manage',{packs:[...packs,...a]})}catch(e){box.textContent=e.message;return}}packs.push(...a);a.forEach(attach);draw(2);document.getElementById('preview').textContent='Imported '+a.length+(a.length===1?' set. ':' sets. ')+(live?'Saved for class.':local?'Saved locally.':'Session only.')}
 box.append(b)
 }catch(err){box.textContent=err.message}
 }
@@ -322,6 +357,7 @@ d.rounds ??= {}
 function recordRound(run){
   if(run.counted || run.i<0 || run.rows.length!==5 || !run.rows.every(row=>row.done)) return
   const item=d.rounds[group(run.i)] ??= {count:0,recent:[]}
+  if(live&&d.log.length)d.log.at(-1).completed=true
   item.count++
   item.recent.push(run.rows.filter(row=>!row.tried.length).length)
   item.recent=item.recent.slice(-5)
@@ -428,7 +464,7 @@ const bands=['3–4','5–6','7–8','9–10','11–12']
 const names='Amelia Kai Mia Noah Isla Leo Ava Jack Chloe Lucas Sienna Ruby Ethan Maya Zara Thomas Sophie Henry Ella Oscar Grace Aria Theo Max Lily Evie Hugo Finn Alice Mason'.split(' ')
 let seed=872
 function randomInt(n){seed=seed*16807%2147483647;return Math.floor(seed*n/2147483647)}
-const roster=names.map((name,id)=>{
+const roster=live ? (live.roster||[]) : names.map((name,id)=>{
   const rounds=[]
   const last=id<4?0:id<23?1+id%6:id<28?id-16:60
   for(let day=last;day<56;day+=1+randomInt(5)){
@@ -450,7 +486,7 @@ function applyProfiles(){
     p.paused=!!info.paused
   }
 }
-applyProfiles()
+if(!live)applyProfiles()
 function updateProfile(id,key,value){
   profiles[id]={...profiles[id],[key]:value}
   applyProfiles()
@@ -460,15 +496,15 @@ function updateProfile(id,key,value){
 let page=0,filterBy='All students',period=7,selected=null,skillOrder='Lowest accuracy'
 const allRounds=roster.flatMap(p=>p.rounds.map(r=>({...r,student:p.id})))
 function totals(rows){
-  const n=rows.length*5
+  const n=rows.length*(live?1:5)
   const rate=n?Math.round(100*rows.reduce((v,r)=>v+r.correct,0)/n):null
-  return {n,rate,accuracy:n?rate+'%':'—',minutes:rows.reduce((v,r)=>v+r.minutes,0),skills:new Set(rows.map(r=>r.skill)).size}
+  return {n,rate,accuracy:n?rate+'%':'—',completed:rows.filter(r=>r.completed).length,minutes:Math.round(rows.reduce((v,r)=>v+r.minutes,0)),skills:new Set(rows.map(r=>r.skill)).size}
 }
 function studentData(p){
   const current=totals(p.rounds.filter(r=>r.day<period))
   const previous=totals(p.rounds.filter(r=>r.day>=period&&r.day<2*period))
   const change=current.n&&previous.n?current.rate-previous.rate:null
-  const day=p.rounds[0]?.day
+  const day=live?p.lastDay:p.rounds[0]?.day
   return {...p,...current,change,active:p.online&&!p.paused,last:day==null?'Never':day===0?'Today':day===1?'Yesterday':day+' days ago'}
 }
 function skillData(rows){
@@ -495,7 +531,7 @@ function plot(rows){
     const end=i*step,date=new Date()
     date.setDate(date.getDate()-end)
     labels.push(step===1?(i?date.toLocaleDateString('en-AU',{weekday:'short'}):'Today'):(date.getDate()+''))
-    values.push(rows.filter(r=>r.day>=end&&r.day<end+step).length*5)
+    values.push(rows.filter(r=>r.day>=end&&r.day<end+step).length*(live?1:5))
   }
   return '<div class=plot>'+values.map(v=>'<div>'+v+'<i style="height:'+Math.round(145*v/Math.max(1,...values))+'px"></i></div>').join('')+'</div><div class=axis>'+labels.map(l=>'<small>'+l+'</small>').join('')+'</div>'
 }
@@ -510,7 +546,7 @@ function overview(people,rows){
   const groups=dashboardGroups.map(([name],i)=>({name,...totals(rows.filter(r=>Math.floor(r.skill/7)===i))}))
   return `<div class=cards>
     ${card('Participation',active+' / '+people.length,'Students who practised')}
-    ${card('Questions',t.n.toLocaleString('en-AU'),rows.length+' rounds')}
+    ${card('Questions',t.n.toLocaleString('en-AU'),(live?t.completed:rows.length)+' rounds')}
     ${card('Accuracy',t.accuracy,'First attempts',ring(t.rate))}
     ${card('Online now',online.length,online.map(p=>p.name).join(' · ')||'Nobody online')}
   </div>
@@ -528,10 +564,10 @@ function students(people){
   }
   if(selected!==null){
     const p=people[selected],skills=skillData(p.rounds.filter(r=>r.day<period))
-    return link('← Students','navigate(1,filterBy)')+'<h2>'+p.name+' · Years '+bands[p.band]+'</h2><div class=cards>'+card('Questions',p.n,p.n/5+' rounds')+card('Accuracy',p.accuracy,'First attempts')+card('Skills tried',p.skills+'/35','Distinct skills')+card('Minutes',p.minutes,'Practice time')+'</div><div class=box><h2>Questions answered</h2>'+plot(p.rounds)+'</div>'+table(['Skill','Rounds','Questions','Accuracy'],skills.sort(lowFirst).map(s=>[s.name,s.n/5,s.n,s.accuracy]))
+    return link('← Students','navigate(1,filterBy)')+'<h2>'+p.name+' · Years '+bands[p.band]+'</h2><div class=cards>'+card('Questions',p.n,(live?p.completed:p.n/5)+' rounds')+card('Accuracy',p.accuracy,'First attempts')+card('Skills tried',p.skills+'/35','Distinct skills')+card('Minutes',p.minutes,live?'Estimated practice':'Practice time')+'</div><div class=box><h2>Questions answered</h2>'+plot(p.rounds)+'</div>'+table(['Skill','Rounds','Questions','Accuracy'],skills.sort(lowFirst).map(s=>[s.name,live?s.completed:s.n/5,s.n,s.accuracy]))
   }
-  return '<div class=bar>'+selectMenu('Filter students',Object.keys(filters),filterBy,'filterBy=this.value;teacherView()')+'<input type=search placeholder="Find a student" aria-label="Find a student" oninput="searchRows(this.value)">'+link('Oliver · local results','navigate(1,filterBy,-1)')+'</div><small>Change compares first-try accuracy with the previous '+period+' days in percentage points. A dash means there is too little data.</small>'+
-    table(['Student','Years','Last practice','Questions','Minutes','Skills','Accuracy','Change'],people.filter(filters[filterBy]).sort((a,b)=>a.name.localeCompare(b.name)).map(p=>[studentLink(p),bands[p.band],p.active?badge('Online','on'):p.last,p.n,p.minutes,p.skills+'/35',p.accuracy,p.change===null?'—':badge((p.change>0?'+':'')+p.change,p.change>0?'on':p.change<0?'warn':'')]))
+  return '<div class=bar>'+selectMenu('Filter students',Object.keys(filters),filterBy,'filterBy=this.value;teacherView()')+'<input type=search placeholder="Find a student" aria-label="Find a student" oninput="searchRows(this.value)">'+(live?'':link('Oliver · local results','navigate(1,filterBy,-1)'))+'</div><small>Change compares first-try accuracy with the previous '+period+' days in percentage points. A dash means there is too little data.</small>'+
+    table(['Student','Years','Last practice','Questions',live?'Est. minutes':'Minutes','Skills','Accuracy','Change'],people.filter(filters[filterBy]).sort((a,b)=>a.name.localeCompare(b.name)).map(p=>[studentLink(p),bands[p.band],p.active?badge('Online','on'):p.last,p.n,p.minutes,p.skills+'/35',p.accuracy,p.change===null?'—':badge((p.change>0?'+':'')+p.change,p.change>0?'on':p.change<0?'warn':'')]))
 }
 function searchRows(value){
   m.querySelectorAll('tbody tr').forEach(row=>row.hidden=!row.cells[0].textContent.toLowerCase().includes(value.trim().toLowerCase()))
@@ -539,14 +575,15 @@ function searchRows(value){
 function skillsReport(people,rows){
   if(selected!==null){
     const list=people.map(p=>({...p,...totals(p.rounds.filter(r=>r.day<period&&r.skill===selected))}))
-    return link('← Skills','navigate(2)')+'<h2>'+bank[selected].name+'</h2>'+table(['Student','Rounds','Accuracy'],list.sort(lowFirst).map(p=>[studentLink(p),p.n/5,p.accuracy]))
+    return link('← Skills','navigate(2)')+'<h2>'+bank[selected].name+'</h2>'+table(['Student',live?'Questions':'Rounds','Accuracy'],list.sort(lowFirst).map(p=>[studentLink(p),live?p.n:p.n/5,p.accuracy]))
   }
   const list=skillData(rows)
   const orders={'Lowest accuracy':lowFirst,'Least practised':(a,b)=>a.students-b.students||a.n-b.n,'Skill name':(a,b)=>a.name.localeCompare(b.name)}
   return '<div class=bar>'+selectMenu('Sort skills',Object.keys(orders),skillOrder,'skillOrder=this.value;teacherView()')+'<input type=search aria-label="Find a skill" placeholder="Find a skill" oninput="searchRows(this.value)"></div>'+
-    table(['Skill','Group','Students','Questions','Accuracy'],list.sort(orders[skillOrder]).map(s=>[link(s.name,'navigate(2,filterBy,'+s.i+')'),dashboardGroups[Math.floor(s.i/7)][0],s.students+'/30',s.n,s.n?badge(s.accuracy,s.rate<70?'warn':''):s.accuracy]))
+    table(['Skill','Group','Students','Questions','Accuracy'],list.sort(orders[skillOrder]).map(s=>[link(s.name,'navigate(2,filterBy,'+s.i+')'),dashboardGroups[Math.floor(s.i/7)][0],s.students+'/'+roster.length,s.n,s.n?badge(s.accuracy,s.rate<70?'warn':''):s.accuracy]))
 }
 function accounts(people){
+  if(live)return liveAccounts(people)
   return '<p>Try changing a year band or pausing a fictional account. Changes apply to the demo roster only. No student logins are connected.</p>'+
     table(['Student','Year band','Demo status','Action'],people.map(p=>[p.name,selectMenu('Years for '+p.name,bands,bands[p.band],"updateProfile("+p.id+",'band',this.selectedIndex)"),badge(p.paused?'Paused':'Active',p.paused?'warn':'on'),btn(p.paused?'Restore':'Pause',"updateProfile("+p.id+",'paused',"+!p.paused+")")]))
 }
@@ -558,19 +595,21 @@ function teacherView(){
   const view=[overview,students,skillsReport,activities,accounts][page]
   const nav=sections.map((title,i)=>btn('<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons[i]+'"/></svg>'+title,'navigate('+i+')',i===page?'selected':'')).join('')
   m.innerHTML=`<div class=teacher><nav aria-label="Teacher menu"><small>TEACHER MENU</small>${nav}</nav><div style="min-width:0">
-  <div class=bar><h1>${sections[page]}</h1>${page===3||selected===-1?badge('Local data'):badge('Demo · 30 fictional students')}${page<3&&selected!==-1?selectMenu('Reporting period',['Last 7 days','Last 28 days'],'Last '+period+' days','period=this.selectedIndex?28:7;teacherView()'):''}</div>
+  <div class=bar><h1>${sections[page]}</h1>${page===3||selected===-1?(live?badge('Shared question bank'):badge('Local data')):live?badge(roster.length+' accounts · Refresh for updates'):badge('Demo · 30 fictional students')}${page<3&&selected!==-1?selectMenu('Reporting period',['Last 7 days','Last 28 days'],'Last '+period+' days','period=this.selectedIndex?28:7;teacherView()'):''}</div>
   ${view(people,rows)}</div></div>`
   if(page===3)panel()
+  if(live&&page<3)m.querySelector('.teacher>div').insertAdjacentHTML('beforeend','<p><small>Online means activity within five minutes of loading this report. Minutes count gaps of up to two minutes between answers. Rounds count completed single-skill sets.</small></p>')
 }
 
-function draw(v){mode=v;try{localStorage.setItem('lab56v5', JSON.stringify(d));local=true}catch{local=false}
+function draw(v){mode=v;if(live){if(!live.admin){if(v==='admin')return;syncProgress()}}else try{localStorage.setItem('lab56v5', JSON.stringify(d));local=true}catch{local=false}
 let [n,a,p]=stats(d.log),run=d.run,done=run?.rows.every(r=>r.done),per=i=>stats(d.log.filter(x=>group(Math.floor(x.id/5))==i))
 document.querySelector('header').innerHTML='<strong><em>✒</em> Mr C’s　| <em>Skills Lab</em></strong>'+(v==='home'?'':'<span><b>'+p+'</b> all-time points</span><span><b>'+a+'</b> all-time accuracy</span>')+' Oliver '+(v=='play'?'':btn(v=='admin'?'Student':'Admin',v=='admin'?'draw(0)':'draw(2)'))+(local?'':'<small>Session only</small>')
 if(v==='admin')document.querySelector('header').innerHTML='<strong><em>✒</em> Mr C’s　| <em>Skills Lab</em></strong> Teacher demo '+btn('Student view','draw(0)')+(local?'':'<small>Session only</small>')
+if(live)document.querySelector('header').innerHTML='<strong>Mr C’s　| <em>Skills Lab</em></strong>'+(live.admin?'Teacher':live.name)+(saveError?' · Unsaved':'')+btn('Log out','logout()')
 if(v=='home')m.innerHTML=renderDashboard(run,done,p,a)
 if(v=='play'){let s=bank[run.i];m.innerHTML='<div class=bar>'+(done?'':btn('← Skills','draw(0)'))+'<h2>'+(s?.name||(run.i==-1?'Mixed practice':'Review mistakes'))+'</h2>'+btn('Teach Me','help('+(s?run.i:Math.floor((run.rows.find(r=>!r.done)||run.rows[0]).id/5))+')','teach')+'<div class=meter>'+run.rows.map(r=>'<span class="'+(r.done?'fill':'')+'"></span>').join('')+'</div>'+run.rows.filter(r=>r.done).length+' of '+run.rows.length+' complete</div>'+(s?.h||'Teach Me covers the first unfinished question.')+run.rows.map((r,j)=>row(r,j,!s,flash?.[0]===j?flash[1]:0)).join('')+(done?completionBar(run):'')}
 flash=null;if(v==='admin')teacherView()
 }
-const render=draw;draw=v=>render(['home','play','admin'][v]||v);draw(0)
+const render=draw;draw=v=>render(['home','play','admin'][v]||v);if(live?.admin&&location.search==='?accounts')page=4;draw(live?.admin?2:0)
 </script>
 
