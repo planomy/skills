@@ -1,0 +1,33 @@
+# SkillsLab educational content standards
+
+## Purpose
+Teach transferable writing micro-skills through deliberate practice. Every item must have a clear learning purpose. The question format serves the skill, not the reverse.
+
+## Mandatory quality rules
+1. Model accomplished, natural, age-appropriate Australian English. Even when testing a single word, use a well-crafted sentence where context benefits the skill. Vary sentence openings, rhythm, structure and subject matter. Avoid formulaic or pedestrian examples, unnecessary repetition and weak filler.
+2. Isolate the intended skill. Do not substitute spelling, word scrambling, tense conversion or terminology recognition for practising a writing technique. Recognition may scaffold learning but must not be mistaken for application.
+3. Increase linguistic and conceptual sophistication across Years 3–4, 5–6, 7–8, 9–10 and 11–12. Do not merely reuse the same prompt with harder input mechanics. Keep junior language accessible without making it childish.
+4. Mix narrative, persuasive, informative and analytical contexts as appropriate. In the first three bands, include English, science and humanities contexts to demonstrate transferability. In Years 9–10 and 11–12, focus on English (including literary, film, imaginative, persuasive and critical writing), not assumed elective subjects. Maintain factual accuracy.
+5. Distractors must be plausible, grammatically compatible where appropriate, and diagnostically useful. Avoid absurd alternatives, obvious opposites and clues that give away the answer. Do not make an item ambiguous merely to increase difficulty.
+6. Accept all defensible alternatives for open responses. Check tense, word class, meaning, register and fit in the complete sentence. Never reject a valid answer simply because it differs from the preferred example. If exhaustive validation is impractical, use a bounded choice task or clearly constrained prompt.
+7. Provide concise instructional feedback explaining why choices work or fail; for vocabulary exploration, explain the nuances of alternatives. Do not invent factual claims or quotations.
+8. Check every answer against its actual prompt, including punctuation, capitalisation, Australian spelling, grammatical agreement and the reconstructed sentence. Avoid automatic word transformations unless verified.
+9. Avoid redundant ideas (e.g. circling in circles). Adjective groups must add distinct information; do not default to size and colour. Use single and double adjectives naturally; triple adjective groups sparingly. Distinguish three adjectives modifying one noun from three parallel adjective–noun groups.
+10. Keep practice focused and concise: one question at a time, no unnecessary free-writing tasks. Preserve the current ten-question set per skill and band unless the owner directs otherwise.
+
+## Skill-specific rules
+- Fancy Colours: present a well-crafted sentence containing a highlighted ordinary colour. Offer three sophisticated, contextually suitable alternatives, all valid. Teach the differences in shade and connotation. Do not use anagrams or basic colour-family identification as the main exercise. All valid selections must receive credit; do not fabricate incorrect attempts or penalise exploration.
+- Strong verbs, precise adjectives, synonyms and replacing VERY: use meaningful context; preserve meaning, tense and grammatical fit. Prefer vocabulary enrichment over trivial substitutions. Do not treat near-synonyms as universally interchangeable.
+- Sentence starts (PREP, WHERE, WHEN, WHY, ING, feeling and other starts): model complete, varied sentences and practise selecting or constructing meaningful openings. Check modifier attachment and avoid dangling modifiers. Do not reduce ING starts to spelling.
+- Information adders: cover WHO, WHICH, THAT and WHERE in appropriate contexts; distinguish restrictive and non-restrictive clauses and their punctuation.
+- Sentence types: include action, thinking, feeling, description, atmosphere, story and dialogue. Where categories overlap, supply context or ask for the dominant function rather than asserting false exclusivity.
+- Parallel groups and dual-role openings: each element must contribute distinct information. Avoid overlapping roles and redundant adjectives.
+- Show, don't tell: use revealing, specific actions and details, not only stock gestures. Increase subtlety with age. Recognise that telling can also be appropriate in real writing.
+- Building tension: teach pacing, withholding information, uncertainty, disrupted patterns and atmosphere; not simply choosing danger over safety.
+- Persuasive hooks and devices: model memorable, varied techniques and practise their use, not just naming them. Avoid unsupported statistics.
+- Connectives: supply both ideas so the learner can judge the relationship. Modality: use authentic contexts that establish intended certainty or obligation.
+- Evidence: distinguish relevant evidence from merely related information; distinguish support from proof. Label invented data as fictional.
+- Word economy, grammar and punctuation: ensure the proposed edit actually exists, preserves intended meaning and produces a correct sentence. Accept legitimate variants.
+
+## Audit procedure
+For each skill and band, inspect the rendered prompts, all choices, accepted responses and feedback. Classify each item KEEP, REFINE or REPLACE. Check skill alignment, model quality, age, genre, factual accuracy, answer validity, distractors and duplication. Review all ten items, not just a sample. Record unresolved ambiguities and any necessary scoring changes. Preserve stable IDs and existing progress. Do not declare an audit complete until every affected item has been checked.
