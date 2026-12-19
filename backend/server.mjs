@@ -101,7 +101,8 @@ async function send(u,kind,origin){
   check(false,'Email delivery failed. Please try again later.',503)
  }
 }
-const authPage=readFileSync('backend/login.html','utf8').replace('MAIL_READY',String(mailReady))
+const authPage=readFileSync('backend/login.html','utf8').replace('Years 5–6','Years 3–12').replace('MAIL_READY',String(mailReady))
+const sets=readFileSync('backend/sets.js','utf8')
 const app=readFileSync('index.html','utf8')
 const safe=o=>JSON.stringify(o).replaceAll('<','\\u003c')
 const getUser=id=>sql('SELECT * FROM students WHERE id=?').get(id)
@@ -111,8 +112,8 @@ const validNumber=n=>Number.isSafeInteger(n)&&n>=0
 function validateState(s){
  check(s && Array.isArray(s.log)&&Array.isArray(s.miss)&&s.miss.every(validNumber))
  check(s.log.every(e=>e&&validNumber(e.id)&&validNumber(e.time)&&typeof e.ok==='boolean'&&[0,5,10].includes(e.p)))
- check(Object.entries(s.rounds||{}).every(([k,r])=>/^\d+$/.test(k)&&validNumber(r.count)&&r.recent.every(validNumber)))
- if(s.run)check(Number.isInteger(s.run.i)&&Array.isArray(s.run.rows)&&s.run.rows.length<=5&&s.run.rows.every(r=>validNumber(r.id)&&Array.isArray(r.opts)&&r.opts.every(x=>typeof x==='string'&&!/[<>]/.test(x))&&(!r.tried||r.tried.every(validNumber))))
+ check(Object.entries(s.rounds||{}).every(([k,r])=>/^\d+$/.test(k)&&validNumber(r.count)&&r.recent.every(v=>validNumber(v)||(v&&[5,10].includes(v.total)&&validNumber(v.correct)&&v.correct<=v.total))))
+ if(s.run)check(Number.isInteger(s.run.i)&&Array.isArray(s.run.rows)&&s.run.rows.length<=10&&s.run.rows.every(r=>validNumber(r.id)&&Array.isArray(r.opts)&&r.opts.every(x=>typeof x==='string'&&!/[<>]/.test(x))&&(!r.tried||r.tried.every(validNumber))))
  return JSON.stringify({log:s.log,miss:s.miss,run:s.run,rounds:s.rounds})
 }
 const bankNames=app.split("const bank=`")[1].split("`.split")[0].split("\n").map(line=>line.split("|")[0])
@@ -125,8 +126,8 @@ function report(){
   for(const x of log){
    const elapsed=date(now())-date(x.time)
    if(elapsed<0||elapsed>=56)continue
-   let skill=Math.floor(x.id/5)
-   if(skill>=35)skill=bankNames.indexOf(extra[skill-35]?.skill)
+   let skill=x.id>=1000000?Math.floor((x.id-1000000)%350/10):Math.floor(x.id/5)
+   if(skill>=35){const name=extra[skill-35]?.skill;skill=name==='Building Tension'?27:bankNames.indexOf(name)}
    const delta=x.time-previous
    previous=x.time
    rounds.push({day:elapsed,skill,correct:Number(x.ok),minutes:delta>0&&delta<=120000?delta/60000:0,completed:x.completed===true})
@@ -145,6 +146,7 @@ const server=http.createServer(async(req,res)=>{
  }
  try{
   const path=req.url.split('?')[0]
+  if(path==='/backend/sets.js'){res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8'});return res.end(sets)}
   if(path==='/health')return reply({ok:sql('SELECT 1 AS n').get().n===1})
   const sid=hash((req.headers.cookie||'').split('; ').find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1)||'')
   const session=sql("SELECT user FROM tokens WHERE hash=? AND kind='session' AND expires>?").get(sid,now())
@@ -153,7 +155,7 @@ const server=http.createServer(async(req,res)=>{
   const active=user?.verified&&!user.paused
   if(req.method==='GET'&&path==='/'){
    if(!admin&&!active)return reply(authPage,200,true)
-   const info=admin?{admin:true,roster:report(),code:code(),ready:mailReady}:{name:user.name,uid:user.id,state:JSON.parse(user.state),rev:user.revision}
+   const info=admin?{admin:true,roster:report(),code:code(),ready:mailReady}:{name:user.name,band:Math.floor((user.year-3)/2),uid:user.id,state:JSON.parse(user.state),rev:user.revision}
    info.packs=JSON.parse(setting('packs')||'[]')
    return reply(app.replace('<script>',()=>'<script>window.LAB='+safe(info)+';'),200,true)
   }

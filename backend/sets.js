@@ -1,0 +1,900 @@
+// First practice bank. Stable IDs use band, skill and row. Keep rows in order.
+function practiceBank(level){
+ const jumble=w=>w.split('').sort().join(' ')
+ const senior=level>=3, middle=level===2, sets=[]
+ const lines=s=>s.trim().split('\n').map(x=>x.split('|'))
+ const cap=s=>s[0].toUpperCase()+s.slice(1)
+ function unit(tip,data,build){
+  const rows=lines(data)
+  if(rows.length!==10)throw Error('Check rows for '+tip)
+  sets.push({tip,items:rows.map((r,i)=>build(r,i,rows))})
+ }
+ const select=(prompt,answer,...wrong)=>({prompt,answer,wrong})
+ function type(prompt,key,clue=''){
+  const [answer,...also]=key.split('/')
+  return {prompt,answer,also,clue}
+ }
+ function words(tip,instruction,data){
+  unit(tip,data,(r,i,rows)=>{
+   const [line,key]=r.slice(senior?4:middle?2:0)
+   const answer=key.split('/')[0]
+   const prompt=instruction+' · '+line
+   if(!level)return select(prompt,answer,...[3,6].map(n=>rows[(i+n)%10][1].split('/')[0]))
+   return type(prompt,key,level===1?'Starts with '+answer[0].toUpperCase():'')
+  })
+ }
+ words('Keep the action, manner and tense. A precise verb can carry the whole idea.','Replace the brackets with one verb',`
+The rabbit [jumped on one foot] across the path.|hopped|The waves [slowly wore away] the cliff.|eroded|The final shot [draws attention to] the empty chair.|highlights/foregrounds/emphasises/underscores/accentuates
+Mum [spoke very softly] so the baby could sleep.|whispered/murmured|The graph [makes clear] the link between sleep and attention.|illustrates/shows/demonstrates/reveals|The witness [avoids answering] the reporter’s question.|evades/dodges/sidesteps
+The mouse [ran in quick little steps] under the shed.|scurried/scampered|The class [worked out] the mean score.|calculated/computed|The memoir [calls into question] the myth of the self-made hero.|challenges/questions/contests/interrogates
+The puppy [ate up] its dinner in seconds.|devoured/gobbled/wolfed|Our town [cut down on] waste.|reduced/decreased|Constant comparison [makes worse] the anxiety the speaker describes.|exacerbates/compounds/intensifies/magnifies/aggravates
+The injured player [walked with a sore leg] to the bench.|limped/hobbled|The team [looked closely at] the sample.|examined/inspected/scrutinised/studied|The second account [gives support to] the narrator’s claim.|supports/bolsters/reinforces/substantiates/corroborates
+The owl [flew without flapping] over the field.|glided/soared|The river [split into two branches] near the delta.|forked/bifurcated/divided|The speech [makes light of] the cost of exclusion.|downplays/trivialises/minimises
+The kitten [looked quickly] towards the door.|glanced/peeked|The colony [grew to twice its size] in a week.|doubled|The closing metaphor [makes a connection between] silence and guilt.|links/connects/associates
+The boat [moved with the current] downstream.|drifted/floated|The council [gave the go-ahead to] the plan.|approved/authorised/endorsed|The advertisement [makes normal] relentless self-monitoring.|normalises
+The twins [laughed in little bursts] behind the curtain.|giggled/chuckled|The poet [draws a link between] grief and winter.|links/connects|The interviewer [cuts in on] the guest mid-sentence.|interrupts
+The goalie [held on to] the ball with both hands.|gripped/clutched/held|The coating [kept out] moisture.|repelled/excluded/blocked|The novel [puts side by side] two visions of freedom.|juxtaposes/contrasts/pairs`)
+ function lex(tip,task,data){
+  unit(tip,data,(r,i,rows)=>{
+   let k=level*2, key=r[k+1], word=key.split('/')[0]
+   const prompt=task+' · '+r[k]
+   if(level===0||level===3)return select(prompt,word,...[3,7].map(n=>rows[(i+n)%10][k+1].split('/')[0]))
+   return type(prompt,key,'Target · '+word[0].toUpperCase()+' · '+word.length+' letters')
+  })
+ }
+ lex('Choose one adjective that names the exact quality.','Supply the adjective',`
+easy to break|fragile|letting light through clearly|transparent|able to bend without breaking|flexible|a narrator we cannot trust|unreliable|a narrator who knows every character’s thoughts|omniscient
+covered in mud|muddy|full of small holes|porous|able to recover after hardship|resilient|a speech designed to convince|persuasive|an ending open to several interpretations|ambiguous
+making little noise|quiet|unwilling to act|reluctant|lasting a short time|temporary|a review that takes one side unfairly|biased|a reference that is suggested rather than stated|implicit/indirect
+without teeth|toothless|unable to be seen|invisible|able to dissolve in water|soluble|a scene that suggests danger ahead|ominous|a tone expressing bitter mockery|sardonic/sarcastic
+full of danger|dangerous|certain to happen|inevitable|using few words effectively|concise|an account told in time order|chronological|a portrayal that strips people of human qualities|dehumanising
+covered in dust|dusty|very old|ancient|no longer in use|obsolete|a statement intended literally|literal|a speech that mourns a loss in poetic terms|elegiac
+without a home|homeless|easy to carry|portable|able to conduct electricity|conductive|a comment that makes fun of someone|mocking|a conclusion reached by reasoning from general rules|deductive
+safe to eat|edible|hard to hear|faint/inaudible|able to be heard|audible|a character who changes significantly|dynamic|a text designed primarily to teach a moral|didactic
+full of hope|hopeful|acting without thinking|impulsive|able to decay naturally through microbes|biodegradable|a speech delivered without preparation|impromptu|a speaker looking back on earlier events|retrospective
+free of clouds|clear/cloudless|active mainly at night|nocturnal|likely to change without warning|unpredictable/volatile|a story told using letters|epistolary|a character with conflicting feelings|ambivalent`)
+ unit('Use colour to sharpen a visual detail. Read the surrounding image before choosing.',`
+red|scarlet|crimson|a warning flag|the protest banner|danger
+blue|azure|cerulean|a kingfisher’s wing|the painted sky|freedom
+green|emerald|jade|a glass bead|the glass serpent|envy
+purple|violet|amethyst|a silk scarf|the royal cloak|wealth
+yellow|lemon|canary|a raincoat|the safety vest|visibility
+white|ivory|alabaster|a piano key|the marble statue|purity
+black|jet|ebony|a raven’s feather|the judge’s robes|authority
+orange|tangerine|apricot|a sunset|the evening glow|warmth
+brown|chestnut|umber|a pony’s coat|the faded photograph|age
+pink|rose|blush|a flower petal|the bride’s veil|innocence`,([base,a,b,obj,prop,idea],i,rows)=>{
+  if(!level)return select('Which colour family? · '+cap(a),base,rows[(i+2)%10][0],rows[(i+4)%10][0])
+  if(level===3)return select('The film uses '+base+' to suggest '+idea+'. Which shade fits '+prop+'?',b,rows[(i+1)%10][2],rows[(i+3)%10][2])
+  const shade=level===1?a:b
+  return type((senior?'Film notes · '+prop+' symbolises '+idea:cap(obj))+' · Name a shade of '+base+'.',shade,'Letters · '+jumble(shade.toUpperCase()))
+ })
+ lex('Keep the intensity. Give only the replacement adjective.','Replace VERY + adjective',`
+very big|huge/enormous|very hungry|famished/starving|very important|crucial/vital|very angry speaker|furious|very critical (review)|scathing/damning
+very small|tiny|very cold|freezing/icy|very limited in supply|scarce|very sad ending|tragic/heartbreaking|very brief (reply)|terse/curt
+very wet|soaked/drenched|very tired|exhausted|very hard to understand|incomprehensible/complex|very clear contrast|stark/sharp|very moving tribute|poignant
+very hot|boiling/scorching|very bright|dazzling/brilliant|very harmful|devastating/destructive|very funny dialogue|hilarious|very convincing argument|compelling/persuasive
+very happy|delighted|very angry|furious|very large in area|vast|very frightening scene|terrifying|very harsh lighting|stark
+very dirty|filthy|very scared|terrified|very accurate|precise|very tired expression|weary/exhausted|very detailed description|meticulous/intricate
+very fast|rapid/swift|very beautiful|stunning/gorgeous|very easy to notice|obvious/conspicuous|very large audience|enormous/huge|very unclear wording|vague/obscure
+very loud|deafening|very quiet|silent|very old|ancient|very unusual style|extraordinary/unconventional|very disturbing image|unsettling/harrowing
+very bad|awful/terrible|very good|excellent|very costly|expensive/exorbitant|very brave heroine|fearless/courageous|very widespread theme|pervasive/ubiquitous
+very clean|spotless|very surprising|astonishing|very weak and delicate|frail|very strong emotion|intense|very obvious bias|blatant/flagrant`)
+ lex('Match meaning and word class. For a typed answer, use the initial supplied.','Give a synonym',`
+brave|bold|unwilling|reluctant|reliable|dependable|viewpoint|perspective|emphasise|underscore
+quick|fast|huge|colossal|predict|forecast|depict|portray|weaken an argument|undermine
+start|begin|silent|quiet|change a plan|modify|main character|protagonist|make less important|diminish
+end|finish|angry|furious|result|outcome|disagreement|conflict|hint at indirectly|imply
+glad|happy|strange|unusual|proof|evidence|aim|purpose|make legitimate|legitimise
+gift|present|clever|intelligent|show clearly|demonstrate|convince|persuade|reveal|disclose
+ill|sick|help|assist|prevent progress|hinder|talk|speech|bring to the fore|foreground
+rock|stone|danger|risk|enough|sufficient|feeling|emotion|make last|perpetuate
+yell|shout|choose|select|obtain|acquire|difference|contrast|condemn publicly|denounce
+jump|leap|answer a question|respond/reply|keep safe|protect|spectators|audience|make clear|clarify`)
+ function identify(tip,task,data){
+  unit(tip,data,(r,i,rows)=>{
+   const k=senior?2:0, [text,a]=r.slice(k), labels=[...new Set(rows.map(x=>x[k+1]))].filter(x=>x!==a)
+   const prompt=task+' · '+text
+   if(level===2||level===4)return type(prompt,({anaphora:'anaphora/repetition',hearing:'hearing/sound',sight:'sight/vision',manner:'manner/adverb of manner',imperative:'imperative/command',possibility:'possibility/probability'})[a]||a,'Terms · '+[...new Set(rows.map(x=>x[k+1]))].join(' / '))
+   const j=(i+level)%labels.length
+   return select(prompt,a,labels[j],labels[(j+1)%labels.length])
+  })
+ }
+ identify('Look for the strongest sensory clue.','Which sense dominates?',`
+The bell clanged.|hearing|A siren drowns the closing line.|hearing
+Salt stung my tongue with its sharp flavour.|taste|The bitter aftertaste of burnt coffee lingers.|taste
+The rope felt rough.|touch|A woollen collar scratches his neck.|touch
+Smoke smelt of burnt toast.|smell|The narrator recalls the scent of eucalyptus.|smell
+Sunlight flashed on the lake.|sight|Neon letters flicker across the screen.|sight
+A sweet scent rose from the flowers.|smell|The stench of petrol fills the opening stanza.|smell
+The ice felt slippery.|touch|The memoir describes the sting of icy rain.|touch
+The peach tasted sweet.|taste|She tastes the metallic tang of blood.|taste
+A branch snapped with a crack.|hearing|The soundtrack fades to a low hum.|hearing
+A silver stripe crossed the rock.|sight|A thin line of gold divides the frame.|sight`)
+ function pairSet(tip,task,data,choice=false){
+  unit(tip,data,(r,i,rows)=>{
+   const [text,a,b]=r.slice(senior?3:0)
+   const prompt=task+' · '+text
+   if(choice||level===0||level===3)return select(prompt,a,b)
+   return type(prompt,a,level===1?[a,b].sort().join(' or '):'Target · '+a[0].toUpperCase()+' · '+a.length+' letters')
+  })
+ }
+ pairSet('Check the meaning as well as the sound.','Choose or type the correct word',`
+The boat raised its __.|sail|sale|The speaker cites a moral __.|principle|principal
+Can you __ the drum?|hear|here|The final scene has a lasting __.|effect|affect
+The bird spread __ wings.|its|it’s|The reviewer paid the cast a __.|compliment|complement
+They packed __ bags.|their|there|The red scarf will __ the green coat.|complement|compliment
+The team __ the match.|won|one|The actor remained __ during the scene.|stationary|stationery
+A bee landed on the __.|flower|flour|The poet makes an __ to an ancient myth.|allusion|illusion
+We ate a ripe __.|pear|pair|The audience must __ the motive from clues.|infer|imply
+The horse has a long __.|tail|tale|The novelist uses the storm to __ danger.|imply|infer
+The __ rose over the hills.|sun|son|The camera creates the __ of depth.|illusion|allusion
+Please __ your name.|write|right|The critic offers practical __.|advice|advise`)
+ const scenes=lines(`
+Ava|vaulted the gate|sprinted down the path|dived into the river|the river|the current
+Leo|lifted the lid|peered into the box|pulled out a letter|the box|the letter
+Zoe|grabbed the hose|turned on the tap|sprayed the flames|the garden|the fire
+Finn|slipped past the guard|crossed the yard|climbed the wall|the prison|the guard
+Mia|tied her laces|stepped onto the track|waved to the crowd|the stadium|the race
+Sam|raised the sail|gripped the tiller|steered towards shore|the bay|the storm
+Ella|lit a match|held it to the wick|shielded the flame|the cabin|the wind
+Ben|opened the case|lifted the violin|tightened the strings|the concert hall|the audition
+Isla|unrolled the map|traced the route|marked the campsite|the forest|the journey
+Noah|caught the ball|dodged a defender|scored the winning try|the field|the final`)
+ unit('One subject performs four actions. Begin with an ING phrase and give each past-tense verb its own short phrase.',`
+Taking a deep breath|Opening with a close-up|the director|isolated the child|blurred the crowd|emphasised her loneliness
+Kneeling beside the chest|Drawing on a diary|the biographer|recreated the journey|traced the route|challenged the official account
+Hearing a shout|Addressing the assembly|the speaker|quoted a student|described the problem|proposed a solution
+Waiting for dusk|Revisiting the prison scene|the critic|examined the lighting|identified a motif|questioned the ending
+Ignoring the noise|Reviewing the film|the columnist|praised the cast|criticised the script|recommended the soundtrack
+Watching the clouds|Contrasting two poems|the student|compared the imagery|examined the rhythm|identified a shared theme
+Cupping her hand|Building suspense|the editor|shortened the shots|removed the music|cut to black
+Preparing for the recital|Introducing the villain|the novelist|described his limp|concealed his name|hinted at his past
+Planning the hike|Speaking about online safety|the presenter|shared a story|challenged a myth|offered practical advice
+Breaking through a gap|Concluding the debate|the captain|summarised the evidence|answered an objection|urged a vote`,([intro],i,rows)=>{
+   const open=senior?rows[i][1]:intro
+   const parts=senior?rows[i].slice(2):scenes[i]
+   const [who,x,y,z]=parts
+   const v=z.split(' ')[0],tail=z.slice(v.length)
+   const q=open+', '+who+' '+x+', '+y+' and __'+tail+'.'
+   const root=(senior?'emphasise challenge propose question recommend identify cut offer hint urge':'dive pull spray climb wave steer shield tighten mark score').split(' ')[i]
+   if(level===0||level===3){
+    return select(q,v,root===v?'cutting':root,root+'s')
+   }
+   if(level===4)return type('Complete the fourth action · '+q.replace('__'+tail,'__'),z,'Use '+root+' in the past tense with these words · '+tail.trim().split(' ').reverse().join(' / '))
+   if(level===2)return type('Rebuild the last action · '+q.replace('__'+tail,'__'),z,'Reorder · '+z.split(' ').reverse().join(' / '))
+   return type(q,v,'Use the past tense of '+root)
+ })
+ function buildPhrase(tip,task,data){
+  unit(tip,data,(r,i)=>{
+   const [text,a]=r.slice(senior?2:0)
+   const parts=a.split(' '),n=level===0||level===3?1:level===1?2:parts.length
+   const target=parts.slice(-n).join(' '),lead=parts.slice(0,-n).join(' ')
+   const result=type(task+' · '+text.replace('__',(lead?lead+' ':'')+'__'),target,level===2&&parts.length===2?'Unscramble · '+parts.map(jumble).join(' / '):n===1?'Letters · '+jumble(target):'Reorder · '+parts.slice(-n).reverse().join(' / '))
+   if(target.includes(' and ')){
+    const parts=target.replace(/^An? /,'').split(' and ')
+    result.also.push((/^[aeiou]/i.test(parts[1])?'An ':'A ')+parts[1]+' and '+parts[0])
+   }
+   return result
+  })
+ }
+ buildPhrase('Use three parallel adjective and noun groups. Each adds a different detail.','Complete the third group',`
+With its steep cliffs, narrow trails and __, the island tested us.|hidden caves|The film uses harsh lighting, abrupt cuts and __ to unsettle us.|distorted voices
+The dog had muddy paws, floppy ears and __.|a crooked tail|The poet evokes loss through empty rooms, faded photographs and __.|unanswered letters
+We found smooth stones, broken shells and __.|tiny crabs|Her talk combines personal stories, local evidence and __.|practical advice
+The robot had flashing lights, metal arms and __.|rubber wheels|The villain speaks in clipped phrases, veiled threats and __.|cold commands
+The forest hid tangled roots, deep pools and __.|thorny vines|The memoir contrasts crowded streets, silent homes and __.|deserted schools
+The storm brought heavy rain, fierce winds and __.|huge waves|The campaign relies on bold slogans, vivid images and __.|direct appeals
+Our tent had torn seams, bent poles and __.|missing pegs|The play features mistaken identities, secret meetings and __.|comic reversals
+The lizard had sharp claws, scaly skin and __.|a pointed head|The shot reveals peeling paint, cracked tiles and __.|rusted pipes
+The ship carried fresh fruit, clean water and __.|medical supplies|The review praises subtle acting, inventive staging and __.|precise timing
+The park had tall trees, winding paths and __.|shady benches|The article attacks unfair rules, rising fees and __.|limited access`)
+ pairSet('Who adds information about people. Which adds detail about things. Where introduces a location clause.','Complete the clause',`
+My aunt, __ works at sea, waved.|who|where|The narrator, __ conceals her past, misleads us.|who|which
+The dam, __ was full, overflowed.|which|who|The motif, __ recurs in every chapter, suggests grief.|which|where
+The cave, __ bats sleep, was dark.|where|which|The theatre, __ the play premiered, has closed.|where|who
+Kai, __ won the race, smiled.|who|which|The director, __ also wrote the script, chose silence.|who|where
+The kite, __ was torn, fell.|which|where|The speech, __ opens with a joke, shifts in tone.|which|who
+The library, __ we met, was quiet.|where|who|The village, __ the story begins, represents safety.|where|which
+My coach, __ lives nearby, arrived.|who|where|The poet, __ addresses her younger self, expresses regret.|who|which
+The telescope, __ cost little, worked well.|which|who|The letter, __ remains unopened, symbolises fear.|which|where
+The beach, __ turtles nest, is protected.|where|which|The courtroom, __ truth is contested, dominates the film.|where|who
+The twins, __ love music, sang.|who|which|The witnesses, __ disagree about the ending, complicate the plot.|who|where`)
+ pairSet('Read both endings. Test which one makes sense in the situation.','Complete the thought',`
+The child hid under the bed, __.|for fear of being seen|to get a better view of the stars|The speaker summarises the opposing case, __.|before explaining its flaws|without mentioning the other side
+The creek burst its banks, __.|flooding the lower fields|leaving the riverbed bone dry|The novelist withholds the name, __.|leaving the stranger unidentified|revealing the stranger’s identity at once
+We carried extra water, __.|in case the well was dry|to make our packs lighter|The editor removes all dialogue, __.|forcing us to interpret gestures|allowing the actors’ words to dominate
+The owl flew silently, __.|hoping to surprise its prey|alerting every mouse with its loud calls|The poet repeats the final line, __.|giving it greater emphasis|ensuring it is heard only once
+The runners finished, __.|despite the heat|without reaching the finish line|The speaker cites a local example, __.|bringing the issue closer to home|avoiding any reference to this community
+Mum wrapped the glass in cloth, __.|to protect it from knocks|to let it rattle against the plates|The camera pulls back from the face, __.|revealing the surrounding crowd|excluding everything except the eyes
+The band stopped playing, __.|allowing us to hear the rain|keeping the tune going without a break|The critic quotes both versions, __.|inviting direct comparison|concealing the wording of each
+We took the long route, __.|avoiding the flooded bridge|because it was the shortest route|The memoir opens at the funeral, __.|before returning to the narrator’s childhood|saving the first mention of death for the last page
+The team trained indoors, __.|sheltering from the hail|to feel the rain on their faces|The author writes in the first person, __.|giving us access to the narrator’s thoughts|removing the narrator’s voice entirely
+The duck tucked its head under its wing, __.|settling down to sleep|stretching its neck towards the sky|The presenter ends with a question, __.|leaving the audience to reflect|ending on a firm statement instead`,true)
+ unit('Balance the two hands. Pairing an object with an emotion can reveal an inner conflict.',`
+a vintage compass|a flickering lantern|entered the cave|a wedding invitation|twenty years of regret|estrangement
+a bucket|a plastic spade|dug beside the sea|a medal|the guilt of surviving|the cost of victory
+a paintbrush|a wooden palette|faced the canvas|a scholarship letter|the fear of leaving home|ambivalence about success
+a fishing rod|a small net|approached the jetty|a passport|a longing for home|displacement
+a whisk|a mixing bowl|began making pancakes|a resignation letter|a sudden sense of freedom|release
+a notebook|a sharp pencil|sketched the view|a school report|the weight of family expectations|pressure to succeed
+a hammer|a brass nail|fixed the loose board|a house key|the ache of losing a parent|bereavement
+a map|a return ticket|boarded the ferry|a train ticket|the thrill of independence|new autonomy
+a watering can|a young seedling|knelt by the garden bed|a written apology|a lingering resentment|unfinished conflict
+a microphone|a cue card|addressed the crowd|a petition|the hopes of a neighbourhood|collective responsibility`,([a,b,end,c,d,theme],i,rows)=>{
+  const name=scenes[i][0]
+  if(level<2)return select('With '+a+' in one hand and __ in the other, '+name+' '+end+'.',b,rows[(i+2)%10][1],rows[(i+5)%10][1])
+  const sentence='With '+c+' in one hand and __ in the other, '+name+' paused.'
+  return select((level===2?'Give the second hand an abstract idea':'Which pairing conveys '+theme+'?')+' · '+sentence,d,level===2?b:rows[(i+3)%10][4],level===4?rows[(i+7)%10][4]:rows[(i+1)%10][1])
+ })
+ buildPhrase('Introduce two roles belonging to one person. Put a comma before the name.','Rebuild the opening',`
+__, Mia led the hike.|A guide and climber|__, Ava wrote the score.|A composer and pianist
+__, Ben fixed the gate.|A builder and carpenter|__, Leo adapted the novel.|A director and screenwriter
+__, Zoe rescued the bird.|A vet and volunteer|__, Zoe challenged the verdict.|A journalist and campaigner
+__, Finn coached the team.|A teacher and athlete|__, Finn examined the manuscript.|A historian and critic
+__, Isla baked the cake.|A chef and baker|__, Mia defended the library.|A novelist and librarian
+__, Sam repaired the engine.|A pilot and mechanic|__, Sam translated the poem.|A linguist and poet
+__, Ella painted the mural.|A designer and artist|__, Ella performed the monologue.|A playwright and actor
+__, Kai planted the orchard.|A gardener and farmer|__, Ben shaped the documentary.|A producer and editor
+__, Anna taught us chords.|A singer and guitarist|__, Isla discussed media bias.|A broadcaster and researcher
+__, Noah steered the ship.|A sailor and navigator|__, Noah introduced the anthology.|A publisher and essayist`)
+ pairSet('The words between the dashes unpack the noun group immediately before them. Remove the insertion to check the sentence.','Choose the details that belong between the dashes',`
+Every sound — __ — ceased.|the chatter, the tapping, the scraping of chairs|the desks, the books, the empty bags|The soundscape — __ — creates unease.|a ticking clock and a distant siren|a tilted frame and a grey sky
+The contents of my bag — __ — spilled out.|a book and two pencils|a zip and two straps|The props — __ — suggest poverty.|a chipped cup and a torn blanket|a long pause and a whispered line
+The two colours — __ — faded.|red and blue|silk and cotton|The camera movements — __ — disorient us.|a sudden tilt and a rapid pan|a scream and a slammed door
+The tools — __ — lay nearby.|a saw and a drill|a beam and a plank|The rhetorical devices — __ — rally the crowd.|direct address and repetition|lighting and costume
+The two smells — __ — mixed.|fresh bread and burnt sugar|bells and whistles|The repeated images — __ — signal decay.|rotting fruit and rusted gates|two rising notes and a drumbeat
+The birds — __ — scattered.|finches and parrots|cats and dogs|The two narrators — __ — disagree.|the daughter and her father|the opening and closing chapters
+The ingredients — __ — were ready.|flour, eggs and milk|bowls, spoons and forks|The structural choices — __ — disrupt chronology.|flashbacks and a jump forward in time|red costumes and pale walls
+The planets — __ — came into view.|Mars and Venus|the Sun and the Moon|The sources — __ — lend authority.|a diary and a signed statement|a joke and a rhetorical question
+The passengers — __ — waved.|two children and their father|the wheels and the engine|The colour palette — __ — evokes winter.|slate grey and icy blue|woollen coats and bare trees
+The shapes — __ — filled the page.|circles and squares|ink and chalk|The gestures — __ — reveal anxiety.|clenched fists and a twitching thumb|a sigh and a broken sentence`,true)
+ pairSet('Read the entire opening phrase. Choose a main clause that respects its meaning.','Finish this PREP start',`
+Despite the heavy rain, __.|the match went ahead|the rain forced a cancellation|Despite the speaker’s calm tone, __.|her shaking hands betray alarm|her steady breathing confirms her calm
+Without a moment’s hesitation, __.|Kai jumped in|Kai debated his options for an hour|Without a single spoken word, __.|the actor conveys grief through posture|the actor delivers a long speech
+Instead of walking home, __.|we caught the bus|we went home on foot|Instead of resolving the conflict, __.|the ending raises another question|the ending settles every dispute
+Under the surface of the lake, __.|fish darted among reeds|birds soared above the clouds|Beneath the cheerful dialogue, __.|a bitter rivalry simmers|the subtitles appear above the screen
+Before the whistle blew, __.|the runners waited for the signal|the runners celebrated hearing it|Before revealing the culprit, __.|the author plants a misleading clue|the author describes the aftermath of that revelation
+With only a minute left, __.|I rushed to finish|I had hours to spare|With no evidence to support his claim, __.|the speaker relies on emotion|the speaker cites three supporting trials
+Against all expectations, __.|the weakest team won|the result matched every prediction|Against a backdrop of public distrust, __.|the speech calls for restored confidence|the speaker addresses a society of complete trust
+During the blackout, __.|we lit candles|the power never failed|Throughout the silent sequence, __.|facial expressions carry the story|dialogue dominates the soundtrack
+Beyond the last house, __.|the fields stretched for miles|we were still inside that house|Beyond its literal meaning, __.|the locked door suggests exclusion|the door is discussed solely as a door
+In spite of the steep climb, __.|we reached the summit easily|the slope made climbing difficult|In contrast to the hopeful opening, __.|the final stanza offers no comfort|the ending echoes the same optimism`,true)
+ pairSet('A WHERE start locates the action. Match the spatial clue.','Complete the location',`
+Below · __ the bridge, a platypus surfaced.|Beneath|Above|At the outer limit · __ the edge of the frame, a hand appears.|At|Throughout
+Higher · __ the canopy, an eagle soared.|Above|Under|Behind the actors · In the __, soldiers march.|background|foreground
+Within · __ the tent, we slept.|Inside|Outside|Closest to the lens · In the __, a glass shatters.|foreground|distance
+On the far side · __ the fence, sheep grazed.|Beyond|Inside|Under the title · __ the headline, a photograph dominates the page.|Beneath|Above
+Next to · __ the creek, a gum tree grew.|Beside|Across|Between two lines of verse · In the __ between stanzas, the reader pauses.|gap|margin
+At the back · __ the shed, a dog barked.|Behind|Before|In the middle · At the __ of the composition, a child stands alone.|centre|edge
+Surrounded by · __ the reeds, a frog hid.|Among|Above|At the side of the page · In the __, a note contradicts the text.|margin|centre
+Under · __ the soil, roots spread.|Below|Above|Outside the visible shot · __ the frame, a voice calls.|Beyond|Within
+Opposite bank · __ the river, a campfire glowed.|Across|Under|High on the set · __ the stage, a clock hangs.|Above|Beneath
+In the space separating two · __ the flags, we swam.|Between|Beyond|Separating two portraits · __ the faces, a black line divides the image.|Between|Outside`)
+ pairSet('A WHEN start establishes sequence, duration or simultaneity.','Match the time clue',`
+Earlier · __ the race began, we stretched.|Before|After|Earlier · __ the title appears, a voice breaks the silence.|Before|After
+Later · __ the storm passed, we emerged.|After|Before|Later · __ the credits roll, a final joke appears.|After|Before
+At the same time · __ the band played, we danced.|While|Once|Simultaneous · __ the crowd cheers, the camera follows a lone protester.|While|After
+Up to that point · __ the rain stopped, we stayed indoors.|Until|After|Up to that moment · __ the truth emerges, we trust the narrator.|Until|Once
+Every time · __ the bell rang, the dog barked.|Whenever|Before|Repeated cue · __ the motif returns, the tempo changes.|Whenever|Until
+During the event · __ the concert, I sang.|During|After|Within the scene · __ the debate, the host interrupts twice.|During|Before
+At once · As __ as it opened, we rushed in.|soon|late|Immediate response · As __ as the music stops, the audience laughs.|soon|late
+First light · At __, the birds woke.|dawn|dusk|At the start · In the __ scene, the hero arrives.|opening|final
+End of day · At __, the bats emerged.|dusk|noon|Last · In the __ paragraph, the essay returns to its opening claim.|final|first
+Whole period · __ the night, the wind howled.|Throughout|Before|Entire duration · __ the speech, the speaker maintains eye contact.|Throughout|After`)
+ pairSet('Separate the cause of an action from its purpose.','Complete the WHY start',`
+Cause · __ of the heat, our lesson moved indoors.|Because|Instead|Purpose · __ expose the contradiction, the critic quotes both lines.|To|Despite
+Purpose · __ keep dry, we wore coats.|To|By|Cause · __ of the tight framing, we cannot see the threat.|Because|Instead
+Cause · __ to a power cut, the lights went out.|Due|Prior|Cause · __ to the lack of dialogue, gesture becomes vital.|Due|Prior
+Cause · __ to strong winds, the ferry stayed in port.|Owing|According|Purpose · In __ to build trust, she admits a mistake.|order|response
+Purpose · In __ to escape, the mouse squeezed through a gap.|order|response|Cause · __ the narrator lies, readers doubt his account.|Because|Although
+Fear · For __ of waking Dad, we crept upstairs.|fear|joy|Avoidance · For __ of alienating listeners, he avoids jargon.|fear|love
+Cause · __ the path was blocked, we turned back.|Because|Although|Cause · __ by criticism, the writer revised the ending.|Prompted|Unmoved
+Purpose · __ find food, the birds flew inland.|To|Despite|Motive · __ to win support, the speaker makes a concession.|Hoping|Refusing
+Motive · __ to win, Ella practised daily.|Hoping|Refusing|Cause · __ to public pressure, the editor published a correction.|Responding|Indifferent
+Cause · __ by hunger, the fox hunted.|Driven|Unaffected|Purpose · To __ attention to poverty, the poet describes an empty plate.|draw|divert`)
+ unit('Make the opening action belong to the subject after the comma.','grip|the rope, Ava climbed higher.|frame|the child alone, the director emphasises isolation.\nrun|up the hill, Leo lost a shoe.|contrast|two accounts, the writer exposes bias.\nwrite|in her diary, Zoe recalled the trip.|use|direct address, the speaker involves us.\nswim|across the pool, Finn spotted a coin.|repeat|the refrain, the poet builds urgency.\ncarry|the basket, Mia walked home.|trace|the motif, the critic reveals a pattern.\ntie|a knot, Sam secured the boat.|cut|between scenes, the editor builds tension.\nhide|under the table, Ella held her breath.|challenge|the stereotype, the author gives the outsider a voice.\nskip|along the path, Ben hummed a tune.|begin|with a question, the host invites debate.\nmeasure|the sides, Isla calculated the perimeter.|weave|memories into the plot, the novelist disrupts time.\ndig|in the sand, Noah uncovered a shell.|draw|on experience, the presenter establishes authority.',(r,i)=>{
+  const [v,tail]=r.slice(senior?2:0)
+  const ing=({tie:'tying',grip:'gripping',run:'running',swim:'swimming',skip:'skipping',dig:'digging',cut:'cutting',begin:'beginning'})[v]||v.replace(/e$/,'')+'ing'
+  return type('Change '+v+' to an ING start · __ '+tail,cap(ing))
+ })
+ pairSet('Use the evidence after the comma to infer the emotion.','Choose the feeling',`
+__ by the result, Ava jumped for joy.|Delighted|Disappointed|__ by the verdict, the narrator describes a wave of relief.|Reassured|Appalled
+__ by the roar, Leo hid beneath the seat.|Terrified|Amused|__ by the betrayal, the heroine vows revenge.|Incensed|Grateful
+__ by the long wait, Zoe yawned.|Bored|Thrilled|__ by the crowd’s silence, the speaker nervously checks her notes.|Unsettled|Emboldened
+__ by the gift, Finn thanked his aunt warmly.|Touched|Offended|__ by the apology, the speaker softens her criticism.|Mollified|Provoked
+__ by her mistake, Mia blushed.|Embarrassed|Proud|__ by the praise, the performer bows with a grin.|Elated|Mortified
+__ by the puzzle, Sam asked for help.|Confused|Amused|__ by the conflicting evidence, the detective admits uncertainty.|Perplexed|Convinced
+__ by the joke, Ella giggled.|Amused|Annoyed|__ by the injustice, the columnist demands reform.|Outraged|Content
+__ by the news, Ben sighed with relief.|Reassured|Horrified|__ by the promise of change, the poet imagines a brighter future.|Encouraged|Disillusioned
+__ by the loss, Isla sobbed.|Devastated|Excited|__ by repeated failures, the narrator abandons hope.|Disheartened|Inspired
+__ by the trophy, Noah beamed.|Thrilled|Ashamed|__ by the memory, the speaker struggles to hold back tears of grief.|Distressed|Exhilarated`,true)
+ identify('Look at the opening words. Ask whether they compare, describe manner or express uncertainty.','Classify the opening',`
+Like a rocket, he shot away.|simile|Like a mirror, the second stanza reflects the first.|simile
+Silently, the owl landed.|manner|Deliberately, the author obscures the date.|manner
+Perhaps the dog escaped.|possibility|Perhaps the final scene is a dream.|possibility
+Bang! The lid flew off.|sound|Click! The microphone cuts out.|sound
+Carefully, we lifted the glass.|manner|Gradually, the narrator reveals his motive.|manner
+Like a ribbon, the river twisted.|simile|Like a verdict, the final word hangs in the air.|simile
+Maybe we will win.|possibility|Possibly, the speaker doubts her own claim.|possibility
+Crash! A vase fell.|sound|Tick. The film opens on a clock.|sound
+Boldly, Ava stepped forward.|manner|Quietly, the actor signals her refusal.|manner
+Like an arrow, the bird flew.|simile|Like a refrain, the question keeps returning.|simile`)
+ function edit(tip,task,data){
+  unit(tip,data,(r,i)=>{
+   const [q,a]=r.slice(senior?2:0)
+   return type(task+' · '+q,a,level===0||level===3?'Starts with '+a[0].toUpperCase():'')
+  })
+ }
+ edit('Find the main action hidden in a string of small words. Keep the tense.','Replace the brackets with one verb',`
+We [had a look at] the map.|examined/studied/checked/inspected|The reviewer [makes a distinction between] the two voices.|distinguishes/differentiates
+Mia [gave a loud shout] for help.|shouted/yelled|The speaker [makes an appeal] to parents.|appeals
+The class [had a discussion about] recycling.|discussed/debated|The critic [offers an explanation of] the ending.|explains/interprets
+I [made a decision] to stay.|decided/chose|The author [makes use of] irony.|uses/employs
+Sam [gave a smile] as his friend arrived.|smiled/grinned|The essay [gives a description of] the setting.|describes
+Our team [got a win] at home.|won|The presenter [makes a recommendation for] shorter lessons.|recommends
+The dog [gave a bark] at the cat.|barked|The film [provides a depiction of] rural life.|depicts/portrays
+My brother [took a nap] after lunch.|napped/slept|The director [makes a choice] to omit dialogue.|chooses/decides
+I [gave a nod] to the coach.|nodded|The poet [gives an indication of] her doubt.|indicates/signals/reveals
+The coach [gave a warning to] us about the heat.|warned|The narrator [makes a confession] at the end.|confesses`)
+ edit('Remove one redundant word. Keep the specific information.','Type the word to delete',`
+We returned back to camp.|back|The final conclusion restates the thesis.|final
+The two friends met together at the park.|together|The critic repeats the claim again.|again
+We climbed up to the summit.|up|The film combines two timelines together.|together
+The two boats were both identical.|both|The speaker predicts future problems ahead.|ahead/future
+A tiny little ant crossed the path.|little/tiny|The narrator recalls a past memory.|previous
+The pond was completely frozen solid.|completely|The two speakers collaborate together.|together
+I saw it with my own eyes.|own|The novel opens with an initial description of home.|initial
+The gift was a free bonus.|free|The author combines both accounts together.|together
+Please repeat that again.|again|The writer merges both scenes together.|together
+We gathered together at the gate.|together|The title hints at a possible potential threat.|possible/potential`)
+ edit('Keep the full meaning in fewer words.','Replace the brackets with one word',`
+[At this moment], the gate is closed.|Now/Currently/Presently|[In spite of] the silence, tension grows.|Despite
+We left [prior to] lunch.|before|[In the event that] the narrator lies, the ending changes.|If
+He stayed [for the reason that] it rained.|because/as/since|The speaker pauses [in order to] build suspense.|to
+[In the end], the team won.|Finally/Ultimately/Eventually|The article focuses [for the most part] on prejudice.|mainly/primarily/largely
+She ran [in the direction of] home.|towards/toward|[On the whole], the case is convincing.|Overall/Generally
+The park is [in close proximity to] school.|near/beside|The characters [are in agreement] about the verdict.|agree
+We waited [for a short time].|briefly|The motif occurs [on numerous occasions].|repeatedly/often/frequently
+He visits [every single day].|daily|The film is [without a doubt] ambitious.|undoubtedly/unquestionably/certainly
+[After a while], the tide turned.|Eventually/Later|The contrast is [of great importance].|important/significant/crucial
+The birds sang [at the same time].|together/simultaneously|The closing scene [brings to an end] the feud.|ends/resolves/concludes`)
+ identify('A simile makes an explicit comparison. A metaphor identifies one thing as another. Personification gives something human behaviour.','Name the main device',`
+The moon was a silver coin.|metaphor|The speech calls silence a prison.|metaphor
+The wind begged to come inside.|personification|The city refuses to forgive its children.|personification
+The pond shone like a mirror.|simile|His testimony unravels like a thread.|simile
+I waited a million years for lunch.|hyperbole|A billion objections sprang to mind in a second.|hyperbole
+Six slippery seals slid south.|alliteration|Power protects privileged people.|alliteration
+The stars winked at me.|personification|History knocks politely at the door.|personification
+Her voice was as soft as silk.|simile|The cut lands like a slap.|simile
+My room is a jungle.|metaphor|Her argument is a house of cards.|metaphor
+I could eat a mountain of toast.|hyperbole|The audience could hear his heart from another continent.|hyperbole
+Busy bees buzzed by.|alliteration|Five friends face failure.|alliteration`)
+ identify('Identify the main job of this sentence in its passage.','Name the sentence type',`
+Zoe slammed the gate.|action|The protagonist tears the letter in half.|action
+What if he had missed the bus? Ben wondered.|thinking|Was the confession genuine? she wondered.|thinking
+Leah felt lonely.|feeling|The witness felt ashamed of his silence.|feeling
+The boat had a red sail.|description|The apartment has a single window facing a brick wall.|description
+“Come inside,” called Dad.|dialogue|“We never agreed to this,” the mayor replies.|dialogue
+The dog dug a hole.|action|She crosses the stage and locks the door.|action
+Maybe the key was upstairs, I thought.|thinking|He considered whether the audience believed him.|thinking
+I felt proud of my team.|feeling|The narrator feels relief at the news.|feeling
+Her boots were shiny and black.|description|A faded photograph hangs above the empty fireplace.|description
+“Is it safe?” asked Leo.|dialogue|“Tell them what you saw,” she whispers.|dialogue`)
+ pairSet('Look for a gesture or action that lets the reader infer a feeling.','Choose the detail that shows the feeling',`
+Fear · __|His hands shook as he turned the key.|He felt afraid of the dark.|Concealed grief · __|She folded his coat, then buried her face in it.|She told us how devastated she was.
+Embarrassment · __|Her cheeks burned as the class turned towards her.|She was embarrassed by the mistake.|Resentment · __|He clapped twice, eyes fixed on the prize he had lost.|He resented the winner.
+Impatience · __|He checked the clock for the fifth time.|He felt very impatient.|Anxiety · __|She had rubbed the ink from the edge of her cue card.|She was anxious about speaking.
+Relief · __|Her shoulders dropped when she saw the missing dog.|She was relieved to find the dog.|Alienation · __|At lunch he laid his bag on the empty chair opposite.|He felt alienated from the class.
+Anger · __|His fists tightened beneath the desk.|He was furious.|Guilt · __|He flinched each time the missing money was mentioned.|He was guilty and unhappy.
+Joy · __|She skipped all the way home, singing.|She was extremely happy.|Defiance · __|Ordered to sit, she pulled up a second chair and stood on it.|She felt defiant.
+Sadness · __|A tear rolled down his cheek.|He felt sad.|Hesitation · __|Her thumb hovered over Send until the screen went dark.|She was uncertain.
+Excitement · __|He bounced on his toes as the gates opened.|He was excited.|Shame · __|He turned the newspaper face down when his daughter entered.|He was ashamed of the headline.
+Nervousness · __|She twisted her sleeve before taking the stage.|She felt nervous.|Distrust · __|After shaking hands, she counted the notes again.|She did not trust him.
+Surprise · __|His jaw dropped when the rabbit appeared.|He was surprised.|Loneliness · __|She rang her own number just to hear a voice.|She felt terribly lonely.`,true)
+ pairSet('Delay an answer, disturb a familiar pattern or hint at danger. A short sentence can change the pace.','Which line builds tension?',`
+The bubbles stopped. __|Something brushed his ankle.|He climbed out safely.|Which cut delays the revelation? __|Cut from the opening door to the child’s face.|Cut to a clear shot of the visitor.
+I was home alone. __|A floorboard creaked upstairs.|Mum came home as planned.|Which sound creates uncertainty? __|Footsteps continue after the actor stops walking.|Footsteps match the actor’s movements.
+The dog stopped barking. __|Its eyes fixed on the gap beneath my bed.|It curled up for a nap.|Which line makes the narrator suspect? __|That was the first version I gave the police.|The footage confirms every detail.
+The lights went out. __|A hand closed around mine.|The teacher switched them back on.|Which edit delays the outcome? __|A flashback interrupts the verdict.|The judge announces the verdict immediately.
+The lift stopped. __|The floor numbers began counting backwards.|The doors opened onto our floor.|Which image signals a threat? __|A shadow crosses the locked room.|The last guest leaves in daylight.
+The boat drifted. __|Water seeped between the boards.|We reached the jetty.|Which detail creates dramatic irony? __|We see the trap the hero walks towards.|We learn of the trap when the hero does.
+The phone rang. __|The caller knew my secret.|Dad asked me to buy milk.|Which sound suggests a deadline? __|The ticking grows louder beneath the dialogue.|A soft chord resolves as the speaker leaves.
+The tracks ended. __|A low growl came from the bushes.|Our guide found the path.|Which choice withholds vital information? __|The camera shows the reader’s reaction but hides the letter.|The letter fills the screen in sharp focus.
+The tent shook. __|A claw pierced the canvas.|The breeze died away.|Which line foreshadows danger? __|It was the last time anyone saw her alive.|They met again for breakfast as planned.
+The clock struck twelve. __|Someone tried the handle.|I finished lunch.|Which shift interrupts a reassuring pattern? __|On the fourth night the lighthouse stays dark.|The beam returns on schedule.`,true)
+ pairSet('A hook should create curiosity about the issue. Match the requested technique.','Choose the hook',`
+Playtime · Open with a question.|When did play become a luxury?|Play matters to every child.|Screen time · Open with a paradox.|We have never been more connected or felt more alone.|Many teenagers use several messaging apps.
+Libraries · Address the listener.|Your next adventure is waiting on a shelf.|Books can be exciting.|Online privacy · Address the listener directly.|Your phone knows where you slept last night.|Data collection affects millions of people.
+Waste · Make rubbish speak.|“You used me for a minute,” said the plastic bag.|Plastic bags last for years.|Fast fashion · Personify the product.|Your bargain shirt has a story it would rather keep quiet.|Cheap clothes can carry hidden costs.
+Reading · Use a metaphor.|A book is a passport.|A book is like a passport.|Media bias · Use a metaphor.|A headline is a lens.|A headline can influence our judgement.
+Sleep · Begin with a sound.|Beep! Six o’clock already?|Why are we so tired?|School stress · Begin with a sound.|Tick. Tick. Tick. Thirty seconds remain.|Time pressure changes our performance.
+Trees · Invite the audience to imagine.|Picture a playground without a single patch of shade.|Trees provide shade in summer.|Housing · Place the listener in a situation.|Imagine packing your life into two bags before breakfast.|Rent increases can force families to move.
+Sport · Begin with a command.|Put down the remote and pick up a ball.|Sport helps us stay fit.|Misinformation · Begin with an imperative.|Pause before you share that headline.|Have you ever shared a false story?
+Pets · Begin with a question.|Who rescued whom?|Our rescue dog changed our family.|Loneliness · Open with a rhetorical question.|How many followers does it take to feel known?|Loneliness can hide behind a public profile.
+Water · Repeat the opening words.|Every drop counts. Every drop matters.|Water is precious.|Inequality · Use anaphora.|Some inherit wealth. Some inherit debt.|Wealth and debt can both pass between generations.
+Homework · Contrast two ideas.|School ends at three. My schoolwork ends at eight.|Homework takes time.|Advertising · Use a sharp contrast.|They sell us confidence by teaching us insecurity.|Some advertisements exploit insecurity.`,true)
+ pairSet('A connective signals the relationship between ideas.','Choose the transition',`
+Add a reason · __, gardens give us fresh food.|Furthermore|However|Concede a point · __, the proposed change is costly.|Admittedly|Consequently
+Contrast · __, the plan costs too much.|However|Therefore|Reverse a claim · __, the second account rejects this view.|Conversely|Similarly
+Result · __, less rubbish reaches the sea.|Consequently|Nevertheless|Draw a consequence · __, the audience questions his motives.|Consequently|Conversely
+Example · For __, we could plant herbs.|example|contrast|Illustrate · For __, consider the opening shot.|instance|contrast
+First reason · __, walking is free.|Firstly|Finally|Add evidence · __, the diary confirms the date.|Furthermore|Nonetheless
+Conclusion · In __, we need safer paths.|conclusion|contrast|Summarise · In __, both texts challenge prejudice.|summary|contrast
+Similar idea · __, swimming builds strength.|Similarly|Instead|Draw a parallel · __, the memoir explores belonging.|Similarly|Instead
+Alternative · __, we could cycle.|Instead|Likewise|Propose an alternative · __, we could fund local services.|Alternatively|Likewise
+Unexpected result · __, we won against the odds.|Nevertheless|Therefore|Persist despite an objection · __, the proposal merits a trial.|Nevertheless|Accordingly
+Add another point · __, trees cool the street.|Moreover|Conversely|Rephrase · In other __, silence implies consent.|words|respects`)
+ identify('Identify what the speaker does with language to influence an audience.','Name the device',`
+Who wants dirty drinking water?|rhetorical question|What price would you put on a child’s privacy?|rhetorical question
+We need parks. We need trees.|repetition|We will listen. We will learn. We will act.|anaphora
+Nine out of ten pupils voted yes.|statistic|Seventy per cent of respondents disagreed.|statistic
+Join us today!|command|Question every headline.|imperative
+Our playground is a desert.|metaphor|The algorithm is a gatekeeper.|metaphor
+Save our sunny spaces.|alliteration|Profit protects the powerful.|alliteration
+Our team is like a family.|simile|The rumour spread like wildfire.|simile
+I waited a thousand years for the bus.|hyperbole|This queue stretches to the moon.|hyperbole
+You can help today.|direct address|You decide whose voices matter.|direct address
+We can solve this together.|inclusive language|Our shared future depends on us.|inclusive language`)
+ unit('Modality signals certainty or obligation. Match the strength requested.',`
+wear helmets|protect sources|obligation|must|might
+open on Sundays|invite dissent|possibility|might|must
+collect litter|declare conflicts of interest|advice|should|will
+plant more trees|amplify unheard voices|obligation|must|could
+help our team|change public opinion|certainty|will|may
+save water|challenge bias|advice|should|might
+reduce waste|distort the message|possibility|may|will
+share equipment|acknowledge the evidence|obligation|must|should
+improve safety|influence voters|certainty|will|could
+support the library|question stereotypes|advice|should|must`,([a,b,p,x,y],i)=>{
+  const subject=senior?['Journalists','The forum','Commentators','Editors','The campaign','Readers','Selective editing','Speakers','The debate','Viewers'][i]:['Cyclists','The pool','Volunteers','We','This grant','Families','Recycling','Players','The fence','We'][i]
+  return select(cap(p)+' · '+subject+' __ '+(senior?b:a)+'.',x,y)
+ })
+ pairSet('Choose evidence that directly tests the claim. All examples use fictional data.','Which evidence supports the claim?',`
+Shade cools seats.|The shaded seat was 8°C cooler than the sunny one.|The oval has six trees.|The film isolates its hero visually.|Every long shot places him alone in the frame.|The actor appears in every scene.
+Reading improves fluency.|After practice pupils read more words correctly per minute.|The library added 40 books.|The narrator contradicts herself.|She denies entering the room she earlier described entering.|She describes the room in detail.
+The garden reduces waste.|After composting, bin waste fell from 20 kg to 12 kg.|The school grows five herbs.|The speech includes its audience.|The speaker repeatedly uses “we” and “our”.|The speaker stands beside a lectern.
+The crossing improved safety.|Near misses fell after the crossing opened.|The crossing has white stripes.|The advertisement creates urgency.|A countdown fills the screen beside “Act now”.|The advertisement lasts 30 seconds.
+Lunch queues are shorter.|Average waits fell from ten minutes to four.|The canteen sells fruit.|The poem gives nature human qualities.|The river “refuses to forgive”.|The river appears in every stanza.
+More children ride to school.|Bike arrivals rose from 12 to 30 per day.|A shop sells helmets.|The novel shifts perspective.|Successive chapters retell one incident through different witnesses.|The novel has 28 chapters.
+The hall echoes.|One clap produced a second audible sound.|The hall seats 80.|The soundtrack signals danger.|The same low note precedes each attack.|The orchestra includes cellos.
+The new taps save water.|Water use per wash fell by half.|The taps are silver.|The editorial dismisses opposition.|It labels critics “a handful of cranks”.|It names the editor.
+The club attracts beginners.|Most new members had never played before.|The coach has won medals.|The playwright exposes hypocrisy.|The judge secretly accepts the bribes he condemns.|The judge wears formal robes.
+Children prefer outdoor reading.|In a class vote, 22 of 25 chose the garden.|The garden has three benches.|The ending echoes the opening.|The final shot repeats the first image with one chair empty.|The final scene lasts a minute.`,true)
+ unit('Type the punctuation mark itself. Read the words on both sides.',`
+Where is my bag__|?|The speaker asks, “Who benefits__”|?
+I packed bread__ milk and pears.|,|After the verdict__ the tone shifts.|,
+Mia__s hat is blue.|’|The director__s choice creates distance.|’
+We need three things__ rope, tape and glue.|:|One image dominates__ a locked gate.|:
+The bus arrived__|.|The argument ends here__|.
+Can we go now__|?|Is silence a form of consent__|?
+Yes__ I can swim.|,|Although the crowd cheers__ she looks away.|,
+I can__t reach it.|’|Both actors__ costumes are torn.|’
+At dawn__ we set off.|,|The verdict, however__ remains uncertain.|,
+The box held two things__ a pen and a key.|:|The film offers two choices__ resistance or retreat.|:`,(r,i)=>{
+  const [q,a]=r.slice(senior?2:0)
+  return level===0?select(q,a,...['.',',','?','’',':'].filter(x=>x!==a).slice(0,2)):type('Type the missing mark · '+q,a)
+ })
+ edit('Check agreement, tense and usage. Replace only the word in brackets.','Repair the bracketed word',`
+Yesterday we [go] swimming.|went|The collection of poems [explore] grief.|explores
+The children [was] ready.|were|Neither of the actors [were] available.|was
+She [have] two dogs.|has|Each of the speakers [have] a microphone.|has
+The birds [is] singing.|are|The themes of loss and hope [is] intertwined.|are
+I [seen] him yesterday.|saw|The author has [wrote] three novels.|written
+The puppy [chase] its tail every day.|chases|The opening scene [establish] the conflict.|establishes
+We have [ate] lunch.|eaten|The critics have [chose] a winner.|chosen
+Dad [drive] home last night.|drove|The director [choose] this location last year.|chose
+The girls [has] left.|have|The two accounts [differs] in tone.|differ
+He [do] his homework every day.|does|The director [were] absent yesterday.|was`)
+ specialised(level,sets,type,cap)
+ return sets
+}
+// Additional age-specific choices for the skills that rely on reading context.
+function specialised(level,sets,type,cap){
+ function replace(n,data){
+  const items=data.trim().split('\n').map(line=>{
+   const [prompt,answer,...wrong]=line.split('|')
+   return {prompt,answer,wrong}
+  })
+  if(items.length!==10)throw Error('Expected ten items in '+n)
+  sets[n-1].items=items
+ }
+ if(level===0){
+ replace(11,`
+The kitten curled into a ball, __.|trying to keep warm|stretching out as far as it could
+We put on hats, __.|to shade our faces|to cool our feet
+Kim left the cake to cool, __.|before adding the icing|to keep it piping hot
+Mo closed the window, __.|to keep out the rain|to let in more rain
+The duck dived, __.|searching for food underwater|flying high above the lake
+We tiptoed past the baby, __.|trying to be quiet|stamping as loudly as possible
+Max held the kite string, __.|to stop the kite flying away|to let go of the kite
+We packed a torch, __.|in case it got dark|to keep our lunch cold
+Jess brushed her teeth, __.|using a new toothbrush|using a tennis racket
+The dog wagged its tail, __.|happy to see us|reading the morning paper`)
+ replace(12,`
+With a bat in one hand and __ in the other, I walked to the cricket nets.|a ball|a wheel
+With a fork in one hand and __ in the other, I cut my dinner.|a knife|a book
+With a toothbrush in one hand and __ in the other, I stood by the basin.|toothpaste|a spade
+With a needle in one hand and __ in the other, Dad fixed my shirt.|thread|a fork
+With a brush in one hand and __ in the other, I painted the fence.|a paint tin|a sock
+With a bow in one hand and __ in the other, I aimed at the target.|an arrow|a cup
+With a cup in one hand and __ in the other, I poured a drink.|a jug|a ruler
+With a key in one hand and __ in the other, I unlocked my bike.|a padlock|a pillow
+With a pencil in one hand and __ in the other, I drew a straight line.|a ruler|a banana
+With a towel in one hand and __ in the other, I walked to the pool.|my goggles|a frying pan`)
+ replace(14,`
+My pets — __ — ran to me.|a dog and a cat|a bed and a rug
+The fruits — __ — were ripe.|pears and plums|peas and carrots
+My shoes — __ — were wet.|boots and sandals|gloves and hats
+Two insects — __ — landed nearby.|a bee and a fly|a frog and a lizard
+Our toys — __ — filled the box.|dolls and blocks|milk and eggs
+The drinks — __ — were cold.|water and juice|cake and bread
+The two sounds — __ — woke me.|a bark and a bang|a chair and a lamp
+My sisters — __ — sang.|Ava and Zoe|Mum and Dad
+The vehicles — __ — stopped.|cars and trucks|dogs and cats
+The visitors — __ — waved.|my cousins and aunt|the gate and the path`)
+ replace(15,`
+Under my bed, __.|a sock lay in the dust|a bird flew above the roof
+After lunch, __.|we washed our plates|we waited for lunch to begin
+With both hands full, __.|I nudged the door with my foot|I clapped my empty hands
+Before sunrise, __.|we waited for the sun to rise|the sun was high overhead
+Inside the box, __.|a toy lay hidden|a cloud floated across the sky
+Without a sound, __.|the cat crept closer|the cat yowled loudly
+In the dark, __.|I felt for the light switch|the midday sun shone on my face
+Beside the sea, __.|we built sandcastles|we climbed the highest mountain inland
+During the race, __.|my shoelace came undone|we waited for the race to start
+Behind the curtain, __.|I hid from the audience|I stood in full view of the crowd`)
+ replace(20,`
+__ by the spider, Jo ran away.|Scared|Pleased
+__ about the party, I jumped up and down.|Excited|Bored
+__ after the hike, I fell asleep.|Tired|Lively
+__ by the clown, we laughed.|Amused|Upset
+__ about my lost pet, I cried.|Sad|Glad
+__ of my painting, I showed everyone.|Proud|Ashamed
+__ by the noise, I covered my ears.|Annoyed|Calmed
+__ by the kind note, I smiled.|Pleased|Angry
+__ about the parcel, I peeked inside.|Curious|Uninterested
+__ about the storm, I checked every window twice.|Worried|Relaxed`)
+ replace(27,`
+Show hunger.|My tummy growled.|I was hungry.
+Show cold.|My teeth chattered.|I was cold.
+Show tiredness.|I could hardly keep my eyes open.|I felt tired.
+Show delight.|I grinned from ear to ear.|I felt very happy.
+Show fear.|I hid behind Dad.|I was scared.
+Show sadness.|Tears ran down my cheeks.|I felt sad.
+Show anger.|I slammed the door.|I felt cross.
+Show pain.|I yelped and held my knee.|My knee hurt.
+Show surprise.|My eyes opened wide.|I felt surprised.
+Show shyness.|I whispered my name into my sleeve.|I was shy.`)
+ replace(28,`
+My torch went out.|A twig snapped behind me.|I turned on the spare torch.
+I heard a knock.|Nobody was at the door.|It was Dad with a pizza.
+The box moved.|Something inside scratched the lid.|My kitten popped out safely.
+The gate swung open.|No one had touched it.|Mum walked in with the shopping.
+I looked under the bed.|Two yellow eyes blinked.|I found my missing shoe.
+The path got darker.|A howl broke the silence.|I reached home safely.
+The dog froze.|Its ears turned towards the cupboard.|It settled down to sleep.
+I opened my lunchbox.|Something wriggled.|I ate my apple.
+My boat rocked.|A fin rose beside me.|Dad tied it to the jetty.
+I counted the children.|One was missing.|Everyone was there.`)
+ sets[27].items.forEach(q=>q.prompt='What builds suspense? · '+q.prompt)
+ replace(29,`
+Hook us with a question about pets.|Who could say no to those paws?|A puppy is a young dog.
+Start a talk on storms with a sound.|Boom! The windows shook.|Thunder is loud.
+Ask your audience to picture a beach.|Imagine sand between your toes.|The beach has sand.
+Ask a question about books.|Can a book take you to Mars?|Books have pages.
+Start a talk on school bells with a sound.|Ring! We all raced outside.|Our bell is electric.
+Address the listener about swimming.|You could save a life.|Swimming is useful.
+Give a command about litter.|Pick it up!|Litter looks ugly.
+Repeat a word about kindness.|Kind hands. Kind words.|I like kindness.
+Ask about playgrounds.|Where would we play without our oval?|Our oval is green.
+Start a talk about bicycles with a sound.|Ding! A bike rushed past.|Bikes have bells.`)
+ replace(33,`
+The dog is thirsty.|It drinks two bowls of water.|It has a red collar.
+The bus is late.|It arrived after the bell.|It has blue seats.
+Our tree has grown.|It is taller than the fence now.|It has green leaves.
+The mat is wet.|Water drips from it.|The mat has stripes.
+Our book is popular.|Ten children are waiting to borrow it.|It has a yellow cover.
+The pool is cold.|Swimmers shiver as they get in.|The pool has six lanes.
+Our class likes apples best.|Apples won our fruit vote.|The teacher bought apples.
+The shoes are too small.|My toes curl up inside them.|The laces are white.
+The bin is full.|The lid will not close over the rubbish.|The bin is round.
+The path is busy.|We counted 60 walkers in ten minutes.|The path is made of brick.`)
+ sets[32].items.forEach(q=>q.prompt='Which detail supports this claim? · '+q.prompt)
+ }
+ if(level===2){
+ replace(11,`
+The team repeated the trial, __.|to check the reliability of the result|to avoid collecting more data
+The historian compared both letters, __.|looking for conflicting claims|refusing to read either account
+The captain appealed to the referee, __.|hoping to reverse the decision|accepting the ruling without question
+The class filtered the water, __.|removing bits of leaf and sand|adding more solid waste
+The actor lowered her voice, __.|forcing the audience to lean closer|drowning out the entire orchestra
+The hikers turned back, __.|mindful of the approaching storm|determined to continue straight ahead
+The author omitted the date, __.|leaving the period uncertain|pinpointing the exact year
+The artist blended two colours, __.|creating a new shade|keeping each pigment separate
+The council widened the path, __.|making room for cyclists|reducing the space available
+The athlete slowed down, __.|conserving energy for the final lap|accelerating to full speed`)
+ replace(14,`
+The measurements — __ — varied.|length, width and depth|rulers, scales and timers
+The witnesses — __ — disagreed.|a driver and a cyclist|two signed statements
+The primary sources — __ — survived.|a diary and a letter from the battle|two recent textbook summaries
+The predators — __ — moved silently.|a python and a hawk|a fern and an orchid
+The instruments — __ — were tuned.|a cello and a violin|a melody and a rhythm
+The landforms — __ — shaped settlement.|a ridge and a valley|a road and a railway
+The three appeals — __ — shaped the campaign.|an appeal to fear, one to hope and one to duty|a poster, a radio and a leaflet
+The materials — __ — absorbed water.|cotton and felt|weight and volume
+The changes in pace — __ — confused the defence.|a sudden sprint and a slow jog|a green jersey and black boots
+The ingredients of a story — __ — worked together.|character, setting and plot|paper, glue and staples`)
+ replace(15,`
+In the absence of light, __.|the camera recorded a black frame|sunlight flooded the lens
+Contrary to our prediction, __.|the heavier object floated when we expected it to sink|the result matched our forecast
+In response to the petition, __.|council agreed to a meeting|the council had acted before the petition existed
+Throughout the experiment, __.|we kept the temperature steady|we took readings only after it ended
+Beyond the town boundary, __.|farmland replaced suburban streets|the town centre lay inside the boundary
+Under immense pressure, __.|the diver followed the emergency plan|the diver faced no demands at all
+In addition to the survey, __.|we conducted interviews|we used the survey alone
+Despite a narrow lead, __.|the team lost in the final seconds|the lead guaranteed victory
+Without access to the original, __.|we examined a copy|we inspected the original in person
+Instead of quoting the article, __.|we summarised it|we copied a sentence word for word`)
+ replace(20,`
+__ by the conflicting results, we repeated the test.|Puzzled|Satisfied
+__ by the applause, the speaker stood taller.|Encouraged|Dismayed
+__ by the delay, the captain demanded an explanation.|Frustrated|Delighted
+__ by the view, the climbers stared in wonder.|Awestruck|Unimpressed
+__ by the criticism, the writer doubted her ability.|Discouraged|Reassured
+__ by the rescue, we breathed easily again.|Relieved|Alarmed
+__ by the discovery, the team cheered.|Elated|Distraught
+__ by the risk, we hesitated at the edge.|Intimidated|Unconcerned
+__ by the mystery, the class asked for another clue.|Intrigued|Indifferent
+__ by the unfair ruling, both teams protested.|Outraged|Content`)
+ replace(27,`
+Show doubt.|He erased his answer for the third time.|He was unsure.
+Show frustration.|She snapped the pencil against the desk.|She felt frustrated.
+Show pride.|He pinned his first published poem beside the front door.|He was proud of the poem.
+Show dread.|She let the call ring out, staring at the hospital number.|She dreaded the news.
+Show curiosity.|He pressed an ear to the laboratory door.|He was curious.
+Show embarrassment.|She hid her face behind the programme.|She was embarrassed.
+Show anticipation.|He sat with his ticket ready an hour before boarding.|He was eager.
+Show disappointment.|She folded the rejection letter into smaller and smaller squares.|She was disappointed.
+Show envy.|He measured his bronze medal against his brother’s gold.|He felt envious.
+Show relief.|The missing climber waved. My grip on the radio loosened.|I felt relieved.`)
+ replace(28,`
+Delay the result of a test.|The scientist read the numbers twice before speaking.|The test was negative.
+Make a rescue uncertain.|The last strand of rope began to fray.|The crew secured both climbers.
+Hint at an intruder.|Mud marked the freshly washed floor.|Dad wiped his boots outside.
+Create a countdown.|Only eight seconds of oxygen remained.|The tank was full.
+Add an unexplained sound.|Three knocks came from below the ice.|Our guide tapped the ice with his pole.
+Leave a threat unseen.|A shadow moved behind the screen.|The puppy stepped out from behind it.
+Interrupt an important message.|“Whatever you do, don’t—” The radio died.|The guide finished the instructions.
+Disturb a routine.|For the first time, the guard failed to call in.|The guard reported on time.
+Reveal danger to readers before the character.|Behind her, the door locked without a sound.|She checked the lock herself.
+End on an unanswered question.|Why was my name on the list?|The list was our class roll.`)
+ replace(29,`
+Lead a talk on waste with a challenge.|Try going one day without plastic.|Plastic comes in many forms.
+Lead a speech about sleep with a question.|Would you sit an exam half asleep?|Many students sleep poorly.
+Open a recycling talk with a metaphor.|Our bins are treasure chests.|Our bins contain useful items.
+Start a debate on sport with a contrast.|We celebrate winners and forget beginners.|Sport is popular.
+Open a safety talk with direct address.|Your helmet can save your life.|Helmets come in different sizes.
+Open a talk about online rumours with a simile.|A rumour spreads like spilled ink.|Rumours travel fast.
+Open a talk about history with personification.|The old courthouse remembers every trial.|The courthouse is old.
+Start a talk on water with a repeated opening.|One tap. One leak. One wasted tank.|Water is precious.
+Invite the listener to picture a city.|Imagine a street without a single tree.|Cities need trees.
+Start a speech on volunteering with a personal memory.|At twelve, I served my first meal at the shelter.|People volunteer for many reasons.`)
+ replace(33,`
+Exercise increased pulse rate.|The same runners averaged 75 beats before and 120 after exercise.|The track was 400 metres long.
+The character conceals her identity.|She signs each letter with a different name.|She writes with blue ink.
+The settlement grew rapidly.|Maps show the town doubled in area in five years.|It was beside a river.
+Insulation slowed cooling.|The wrapped cup lost fewer degrees in ten minutes.|Both cups had lids.
+The campaign reached teenagers.|Most surveyed teenagers recognised the slogan.|The poster used two fonts.
+The speaker recognises other views.|He summarises his opponents’ strongest point.|He speaks for six minutes.
+The sample is biased.|Only club members were asked whether the club should expand.|The survey was printed in black.
+The poet uses repetition.|Every stanza ends with “remember”.|The poem describes a childhood.
+The cyclist improved her time.|She completed the same route two minutes faster.|She bought new gloves.
+The river changed course.|Two dated maps show different channels.|The river has a name.`)
+ sets[32].items.forEach(q=>q.prompt='Choose direct evidence · '+q.prompt)
+ }
+ if(level===4){
+ replace(11,`
+The speaker concedes that reform is costly, __.|thereby anticipating an objection|thereby denying any financial burden
+The novelist restricts us to the child’s perspective, __.|withholding the adults’ private thoughts|granting direct access to every consciousness
+The editor cuts from a banquet to an empty plate, __.|inviting comparison between excess and deprivation|sustaining an unbroken shot of the feast
+The reviewer qualifies her praise, __.|acknowledging weaknesses in the final act|refusing to admit any reservations
+The memoir shifts from “I” to “we”, __.|framing a private injury as a collective experience|narrowing the focus to one isolated self
+The campaign replaces figures with a personal story, __.|appealing to empathy rather than scale|emphasising the statistical distribution of harm
+The director keeps the violence off screen, __.|leaving the audience to imagine its extent|showing every blow in graphic detail
+The critic cites the original stage directions, __.|grounding the reading in textual evidence|relying exclusively on audience reactions
+The poet breaks an established rhyme scheme, __.|disrupting the expectation of closure|maintaining the established pattern throughout
+The speaker names no individual culprit, __.|directing attention towards systemic causes|assigning sole responsibility to one named official`)
+ replace(14,`
+The omissions — __ — undermine the testimony.|the missing date and the unnamed witness|the precise time and the signed confession
+The film’s visual oppositions — __ — encode class divisions.|light against shadow and open space against confinement|the alternating dialects and changes in volume
+The appeals to authority — __ — lend the argument credibility.|a surgeon’s testimony and a judge’s ruling|a childhood memory and a plea for sympathy
+The interruptions — __ — fracture the monologue.|an offstage cry and a ringing telephone|a steady rhythm and a sustained note
+The allusions — __ — locate the speaker in a literary tradition.|echoes of ancient epics and biblical parables|the alternating use of long and short clauses
+The terms of address — __ — chart a shift in intimacy.|“Madam”, then “Mother”|a curt bow and an embrace
+The time shifts — __ — unsettle our sense of cause.|a leap forward and a return to childhood|a move indoors and a change of costume
+The evasions — __ — make the witness suspect.|an unfinished answer and a sudden change of subject|a precise admission and a frank apology
+The symbols of captivity — __ — recur in the final stanza.|a rusted lock and a clipped wing|a distant horizon and an open gate
+The concessions — __ — temper the editorial’s certainty.|admissions of cost and uncertainty|categorical denials of risk and expense`)
+ replace(15,`
+For all its apparent neutrality, __.|the report privileges one voice|the report remains entirely impartial
+In lieu of an explicit verdict, __.|the playwright leaves us with an unanswered question|the judge pronounces the verdict directly
+By virtue of its circular structure, __.|the novel returns us to its opening image|the novel never revisits its beginning
+At odds with the celebratory score, __.|the final image shows a deserted hall|the crowd cheers in perfect harmony
+In the guise of a harmless joke, __.|the remark conceals a pointed insult|the insult is delivered without disguise
+Beyond the immediate appeal to pity, __.|the speech raises a broader question of justice|the appeal to pity is its sole purpose
+Without recourse to statistics, __.|the speaker builds a case from testimony|the speaker relies on percentages alone
+In keeping with the elegiac tone, __.|the stanza mourns a vanished community|the stanza mocks the mourners for grieving
+Despite its promise of closure, __.|the ending leaves the central conflict unresolved|the ending resolves every conflict as promised
+Through the juxtaposition of past and present, __.|the film exposes the cost of progress|the film confines itself to a single instant`)
+ replace(20,`
+__ by the offer, she weighs relief against resentment.|Conflicted|Indifferent
+__ by the ritual, the newcomer describes herself as a spectator in her own home.|Alienated|Reassured
+__ by the committee’s retreat, the activist renounces her former faith in reform.|Disillusioned|Vindicated
+__ by the acquittal, the speaker declares that his faith in justice has been restored.|Vindicated|Betrayed
+__ by the loss, the narrator finds little comfort in public tributes.|Bereft|Gratified
+__ by the verdict, the advocate suppresses a surge of anger.|Incensed|Pacified
+__ by the apology, the critic withdraws her demand for dismissal.|Appeased|Aggrieved
+__ by her complicity, the witness cannot meet the victim’s gaze.|Ashamed|Exonerated
+__ by the unexpected support, the dissenter speaks more boldly.|Emboldened|Intimidated
+__ by the prospect of scrutiny, the candidate rehearses every answer twice.|Daunted|Unconcerned`)
+ replace(27,`
+Suggest hypocrisy through action.|He praised transparency and switched off the recorder.|He praised transparency and released the transcript.
+Suggest reluctant forgiveness.|She unlocked the gate but kept the chain on the door.|She threw the door wide and ran to embrace him.
+Show the cost of assimilation.|At roll call, he stopped correcting the teacher’s pronunciation of his name.|He taught his classmates the pronunciation of his name.
+Show an unequal relationship.|She waited for his nod before answering a question about herself.|They answered in turn without interruption.
+Imply the persistence of grief.|Three winters later, he still bought her favourite tea.|He could no longer recall what tea she drank.
+Show institutional indifference.|The clerk stamped the death notice without breaking off his joke.|The clerk put down his stamp and listened.
+Suggest rehearsed sincerity.|In the margin beside “I care”, she had written “pause and soften voice”.|She abandoned her script to speak from memory.
+Show the pressure to conform.|He waited to see who laughed before joining in.|He laughed alone and made no apology.
+Suggest guilt beneath denial.|“Never met him.” She slipped the photograph into her sleeve.|“Never met him.” She asked to see his photograph.
+Show the fragility of authority.|When the microphone failed, the room kept talking over him.|When the microphone failed, everyone leaned in.`)
+ replace(28,`
+Create suspense through dramatic irony.|Show the damaged brake line before the driver starts the car.|Reveal the damage alongside the driver after the journey.
+Delay closure through syntax.|Break the sentence just before the verdict.|End the sentence with an unqualified verdict.
+Make a familiar refrain unsettling.|Omit its final word on the third return.|Explain its full meaning before it recurs.
+Create tension between sound and image.|Play a lullaby over footage of an evacuation.|Match triumphant music to a victory parade.
+Exploit restricted perspective.|Keep the stranger outside the narrator’s field of vision.|Give the stranger a chapter explaining the visit.
+Make a public speech open with unresolved stakes.|Describe the emergency call, then pause before revealing who answered.|Announce the successful rescue before describing the call.
+Use pacing to prolong uncertainty.|Stretch the instant before the letter opens across a paragraph.|Summarise the letter and its consequences in one line.
+Foreshadow an unreliable account.|Let the witness quietly amend the date twice.|Have independent footage confirm every detail.
+Build unease through negative space.|Hold the shot on the vacant chair while the meeting begins.|Explain the absence in an opening caption.
+Interrupt a pattern of reassurance.|After nine routine updates, show the unanswered radio.|End with the tenth confirmation of safety.`)
+ replace(29,`
+Open a talk on surveillance with a paradox.|We surrender our privacy to feel secure.|Cameras now watch many public spaces.
+Challenge the audience’s complicity in fast fashion.|Whose wages did you save on that bargain?|Why do manufacturers cut labour costs?
+Introduce misinformation through a reversal.|I shared the warning. The warning was the hoax.|The false warning appeared in several feeds.
+Use a recurring opening phrase to frame inequality.|For some, a choice. For some, a sentence.|One policy can produce very different outcomes.
+Use a personal admission to establish credibility.|I used to write the ads I’m asking you to question.|Experts have questioned these ads for years.
+Frame public silence as a metaphor.|Silence is a vote we cast without a ballot.|Silence can influence public debate.
+Open with a concession about digital connection.|Yes, a screen can bring a family together.|Screens are rapidly reshaping family life.
+Use irony to challenge productivity culture.|I missed my daughter’s birthday at a seminar on work–life balance.|Work often interferes with family life.
+Personify the attention economy.|Your feed is hungry, and it feeds on minutes.|Your attention is a commodity.
+Use an unexpected comparison to frame loneliness.|A crowded feed can feel like an empty station.|Loneliness affects people of every age.`)
+ replace(33,`
+The narrator’s certainty erodes.|“I know” gives way to “I suppose” in the final chapter.|The narrator uses the first person throughout.
+The camera aligns viewers with the accused.|The jury is filmed from the defendant’s seat.|The courtroom is filmed with a wide lens.
+The advertisement equates ownership with belonging.|Only after buying the shoes does the child enter the group shot.|The shoes are shown in several colours.
+The speaker admits limits to the evidence.|She identifies the groups excluded from her sample.|She lists the universities that funded her research.
+The poem’s structure enacts fragmentation.|Complete stanzas dissolve into scattered single words.|The speaker mentions a broken mirror.
+The editorial obscures responsibility.|“Mistakes were made” replaces the names of decision-makers.|The editorial describes the scale of the damage.
+The adaptation redistributes narrative authority.|A servant silent in the novel narrates the film.|The film relocates the story to a modern city.
+The colour motif reverses its meaning.|Red marks safety early on and danger in the closing scene.|Red appears in every exterior scene.
+The talk shifts from individual to collective responsibility.|“My choice” becomes “our obligation”.|The speaker tells a story about a difficult decision.
+The final silence resists reconciliation.|The offered apology is met with a cut to black before any reply.|The characters embrace before the credits.`)
+ sets[32].items.forEach(q=>q.prompt='Which evidence best supports this reading? · '+q.prompt)
+ }
+ function typed(n,data){
+  sets[n-1].items=data.trim().split('\n').map(line=>{
+   const [prompt,a,...also]=line.split('|')
+   return {prompt,answer:a,also,clue:''}
+  })
+ }
+ if(level===2){
+ typed(22,`
+One verb · The captain [gave an order to] the crew.|ordered|commanded
+One verb · The committee [came to a decision] yesterday.|decided
+One verb · The team [carried out a test on] the sample.|tested
+One verb · The witness [gave a description of] the suspect.|described
+One verb · Our group [made a comparison between] the maps.|compared
+One verb · The captain [gave an explanation of] the plan.|explained
+One verb · The tide [had an effect on] the crossing.|affected|influenced
+One verb · The historian [made a record of] the interview.|recorded|documented
+One verb · The class [took part] in the debate.|participated|competed
+One verb · The council [gave its approval to] the proposal.|approved|endorsed`)
+ typed(23,`
+Delete the repeated idea · We assembled together at noon.|together
+Delete the repeated idea · The tunnel was exactly identical to the first.|exactly
+Delete the repeated idea · The club received an unexpected surprise.|unexpected
+Delete the repeated idea · The two teams merged together.|together
+Delete the repeated idea · Our fee includes an added bonus.|added
+Delete the repeated idea · The team collaborated together on a design.|together
+Delete the repeated idea · We returned back to the lab.|back
+Delete the repeated idea · Our results were completely unanimous.|completely
+Delete the repeated idea · We made a brief summary of events.|brief
+Delete the repeated idea · The final outcome surprised the coach.|final`)
+ typed(24,`
+One word · [On a weekly basis], the team meets.|Weekly
+One word · We paused [owing to the fact that] it rained.|because|since|as
+One word · [At a later stage], cracks appeared.|Later|Eventually
+One word · The sample was [of a similar nature] to ours.|similar
+One word · The boats left [at the same moment].|simultaneously|together
+One word · The group worked [without any assistance].|independently|unaided|alone
+One word · [In the majority of cases], the plan succeeds.|Usually|Generally|Typically
+One word · We found [a large number of] shells.|many|numerous|countless
+One word · The team worked [in a careful manner].|carefully
+One word · [By the time that] we arrived, the bus had left.|When|Once`)
+ typed(35,`
+Repair · Everyone [have] a copy.|has
+Repair · The results [shows] a pattern.|show
+Repair · Our team has [began] training.|begun
+Repair · Neither answer [are] correct.|is
+Repair · The class [write] a report yesterday.|wrote
+Repair · The two maps [was] identical.|were
+Repair · Each sample [weigh] ten grams.|weighs
+Repair · We have [took] three readings.|taken
+Repair · Both speakers [argues] for change.|argue
+Repair · The surface has [froze].|frozen`)
+ typed(34,`
+Missing mark · The explorers__ boots were muddy. (Several explorers)|’
+Missing mark · Is the sample ready__|?
+Missing mark · Before the experiment began__ we checked the equipment.|,
+Missing mark · The group needs three items__ paper, tape and string.|:
+Missing mark · The team couldn__t agree.|’
+Missing mark · No__ that is the wrong scale.|,
+Missing mark · The diagram shows the water cycle__|.
+Missing mark · Which argument is stronger__|?
+Missing mark · The map__s scale is incorrect.|’
+Missing mark · The coach named two strengths__ speed and accuracy.|:`)
+ }
+ if(level===4){
+ typed(1,`
+One verb · The repeated slur [strips the humanity from] the outsider.|dehumanises
+One verb · The campaign [keeps alive] a damaging stereotype.|perpetuates|sustains|reinforces
+One verb · The soliloquy [gives voice to] private doubt.|articulates|expresses|conveys
+One verb · The second witness [confirms the truth of] the original testimony.|corroborates|substantiates|verifies|confirms
+One verb · The editor [cuts back and forth between] two timelines.|intercuts
+One verb beginning with F · The opening stanza [hints at] the speaker’s eventual exile.|foreshadows
+One verb · The headline [wrongly represents] the speaker’s position.|misrepresents|distorts
+One verb · The euphemism [hides] the brutality of the policy.|obscures|conceals|masks|disguises
+One verb · The memoir [places at the margins] the voices of workers.|marginalises|sidelines
+One verb · The final image [captures in brief] the novel’s central paradox.|encapsulates|distils|summarises`)
+ typed(34,`
+Link independent clauses with one mark other than a full stop · The witness speaks__ the judge remains silent.|;
+Mark possession · The two protagonists__ motives diverge.|’
+Introduce an explanation · The irony is clear__ the censor demands free speech.|:
+Close the interruption · The scene, though brief__ changes our allegiance.|,
+Complete the paired em dashes · His answer — a single nod __ ends the debate.|—
+Complete the embedded quotation · She asks, “Can we afford silence__”|?
+Mark omission · The narrator won__t explain the gap.|’
+Introduce a list · Three motifs recur__ keys, doors and locks.|:
+Close the opening clause · Although the speaker concedes the cost__ she defends the policy.|,
+Join the clauses before a conjunctive adverb · The premise is sound__ however, the evidence is weak.|;`)
+ }
+ if(level===1||level===2||level===4){
+  const stems=[
+   [],['climb','wave','smile','reach','push','drag','hold','check','fold','kick'],
+   ['plot','compare','record','weigh','survey','test','read','map','review','observe'],
+   [],['foreground','subvert','invoke','concede','withhold','question','emphasise','disrupt','frame','privilege']
+  ][level]
+  const tails=[
+   [],['the ladder, Jo reached the roof','to the crew, Mo climbed aboard','at the crowd, Zoe took a bow','for the branch, Ben lost his balance','the gate, Isla stepped inside','the sack, Lee crossed the yard','a lantern, Ella led the way','the tide, Kai launched the boat','the map, Sam packed the bag','the ball, Mia scored'],
+   ['the points, we noticed a pattern','the maps, we traced the river','the results, we spotted an error','the sample, we checked its mass','the class, we measured support','the bridge, we found a weak joint','the poem, we noticed a refrain','the coast, we located the reef','the footage, we identified the runner','the cells, we noticed a change'],
+   [],['the empty chair, the director evokes loss','the convention, the novelist denies us closure','a shared past, the speaker builds solidarity','one objection, the advocate strengthens her case','the verdict, the playwright implicates the audience','the prevailing view, the critic rereads the ending','the pronoun, the orator assigns responsibility','the metre, the poet marks a tonal shift','the victim from above, the director suggests vulnerability','one account, the editor marginalises dissent']
+  ][level]
+  sets[18].items=stems.map((v,i)=>type('Change '+v+' to an ING start · __ '+tails[i]+'.',cap((['drag','plot','map'].includes(v)?v+v.slice(-1):v.replace(/e$/,''))+'ing')))
+ }
+ const contexts=[
+ ['wear a seatbelt','eat a piece of fruit','help a friend','stop at a red light','visit next week','rest after training','read a story','return borrowed books','finish tomorrow','drink more water'],
+ ['follow safety rules','join the choir','practise before the concert','respect the referee','finish the race','check our work','win a prize','protect native birds','reach the target','walk to school'],
+ ['cite our sources','repeat the experiment','review the sample','follow lab rules','present our results','compare both maps','change our method','record each reading','publish the survey','verify the claim'],
+ ['acknowledge bias','interpret the ending differently','cite the passage','credit the author','defend our reading','consider the audience','revise the thesis','justify the comparison','examine the motif','consider the context'],
+ ['disclose conflicts of interest','read silence as complicity','interrogate the premise','distinguish evidence from inference','challenge the dominant reading','acknowledge the counterargument','reconsider the narrative frame','address the ethical implications','defend this interpretation','test the speaker’s assumptions']
+ ]
+ sets[31].items.forEach((q,i)=>{
+  const aim=['Obligation','Possibility','Advice','Obligation','Certainty','Advice','Possibility','Obligation','Certainty','Advice'][i]
+  q.prompt=aim+' · We __ '+contexts[level][i]+'.'
+ })
+
+}
+
