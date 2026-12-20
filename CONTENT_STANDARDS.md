@@ -48,3 +48,6 @@ Replaces Word Choice at skill index 6. Teach students to retrieve precise verbs 
 
 ## Quadruple Verbs
 Set 1: model an ING opening followed by three coordinated actions with the same subject. Supply the opening and first two finite verbs; students type one of three valid final action phrases. Check modifier attachment, parallel tense, logical sequence and genre. All ten openings intentionally use ING because this is the target structure. Later sets may progressively remove supplied actions.
+
+## Triple Descriptors
+Set 1: require an introductory phrase containing three distinct adjective–noun groups, followed by a main clause logically related to those details. Students type one of three valid third groups. Years 3–4 use With; Years 5–6 add Without; Years 7–8 add Despite; Years 9–10 add Through and Given; Years 11–12 add Beyond and Owing to. Vary possessives and contexts. The target introductory structure takes precedence over the general opening-diversity rule.
