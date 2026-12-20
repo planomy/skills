@@ -131,19 +131,20 @@ function practiceRow(r,j,gain){
  let text=q.prompt.replace(/\[([^\]]+)\]/g,'<mark>$1</mark>').replace('__','<mark>　?　</mark>')
  const strip='<span class=hint>'+bank[topic(r.id)].name+' · '+(j+1)+' of '+d.run.rows.length+'</span>'
  let body=''
- if(r.done)body='<button class=good disabled>✓ '+q.answer+(gain?'　+'+gain:'')+'</button>'
+ if(q.allValid&&r.done&&r.selected)text=q.prompt.replace(/\[([^\]]+)\]/g,'<mark>'+r.selected+'</mark>')
+ if(r.done)body='<button class=good disabled>✓ '+(r.selected||q.answer)+(gain?'　+'+gain:'')+'</button>'
  else if(q.wrong)body=r.opts.map((x,k)=>r.tried?.includes(k)?'<button class=bad disabled>✕ '+x+'</button>':btn(x,'answer('+j+','+k+')')).join('')
  else{
   const hint=q.clue||(attempts?'Starts with '+q.answer[0].toUpperCase():'')
   if(hint)text+='<span class=hint>'+hint+'</span>'
   body='<form class=word onsubmit="checkWord('+j+',this);return false"><input maxlength=140 name=response id=answer'+j+' autocomplete=off spellcheck=false required aria-label="Answer '+(j+1)+'" placeholder="Type your answer"><button class=blue>Check</button></form>'
  }
- const help=attempts&&!r.done?'<aside role=status>'+(attempts>=2?'Model answer · '+q.answer+' — type it to finish.':q.wrong?'Try the other options.':'That answer isn’t in this set. Check the clue or try another word.')+'</aside>':''
+ const help=q.allValid&&r.done?'<aside role=status>'+Object.entries(q.feedback).map(([word,meaning])=>'<b>'+word+'</b> · '+meaning).join('<br>')+'</aside>':attempts&&!r.done?'<aside role=status>'+(attempts>=2?'Model answer · '+q.answer+' — type it to finish.':q.wrong?'Try the other options.':'That answer isn’t in this set. Check the clue or try another word.')+'</aside>':''
  return '<div class=line><div class=q>'+strip+text+'</div><div class="choices '+(q.wrong?.some(x=>x.length>18)||q.answer.length>18?'stack':'')+'">'+body+'</div>'+help+'</div>'
 }
 let auditBand=1
 function libraryView(){
- const preview=courses[auditBand].map((set,i)=>'<details><summary>'+bank[i].name+' · 10</summary><p>'+set.tip+'</p><ol>'+set.items.map(q=>'<li>'+q.prompt+'<br><b>'+[q.answer,...(q.also||[])].join(' / ')+'</b> <small>'+(q.wrong?'Other choices · '+q.wrong.join(' / '):'Typed · '+q.clue)+'</small></li>').join('')+'</ol></details>').join('')
+ const preview=courses[auditBand].map((set,i)=>'<details><summary>'+bank[i].name+' · 10</summary><p>'+set.tip+'</p><ol>'+set.items.map(q=>'<li>'+q.prompt+'<br><b>'+[q.answer,...(q.also||[])].join(' / ')+'</b> <small>'+(q.allValid?'All valid · '+q.wrong.join(' / ')+' · '+Object.entries(q.feedback).map(([w,m])=>w+': '+m).join('; '):q.wrong?'Other choices · '+q.wrong.join(' / '):'Typed · '+q.clue)+'</small></li>').join('')+'</ol></details>').join('')
  return '<div class=bar><h2>First sets · 350 questions</h2>'+selectMenu('Preview year band',bands,bands[auditBand],'auditBand=this.selectedIndex;teacherView()')+'</div>'+preview+'<h2>Extra packs · Years 5–6</h2><section id=imports></section>'+packs.map(s=>'<details><summary>'+s.skill+' · '+s.setId+'</summary>'+s.items.map(q=>'<p>'+q.prompt+' → <b>'+q.answer+'</b></p>').join('')+'</details>').join('')
 }
 
@@ -424,7 +425,7 @@ function tileStats(i){
   const bars=Array.from({length:goal},(_,j)=>'<i class="'+(count>j?'filled':'')+'"></i>').join('')
   return {mastered,html:'<small class="rounds" title="'+description+'"><span>'+medal+label+'</span><strong>'+(mastered?'✓ ':'')+(percent===null?'—':percent+'%')+'</strong></small><span class="round-track" style="grid-template-columns:repeat(' + goal + ',1fr)" aria-hidden="true">'+bars+'</span>'}
 }
-function answer(j,k){let r=d.run.rows[j];if(r.done||r.tried?.includes(k))return;let ok=r.opts[k]==pair(r.id)[1];if(!r.tried){d.log.push({id:r.id,ok,p:ok?10:0,time:Date.now()});d.miss=d.miss.filter(x=>x!=r.id);if(!ok)d.miss.push(r.id);r.tried=[]}if(ok){flash=[j,[10,5,0][r.tried.length]];r.done=true;if(r.tried.length==1)d.log.slice().reverse().find(x=>x.id==r.id).p=5}else r.tried.push(k);recordRound(d.run);draw('play')
+function answer(j,k){let r=d.run.rows[j];if(r.done||r.tried?.includes(k))return;let q=itemFor(r.id),ok=q?.allValid?Object.hasOwn(q.feedback,r.opts[k]):r.opts[k]==pair(r.id)[1];if(ok&&q?.allValid)r.selected=r.opts[k];if(!r.tried){d.log.push({id:r.id,ok,p:ok?10:0,time:Date.now()});d.miss=d.miss.filter(x=>x!=r.id);if(!ok)d.miss.push(r.id);r.tried=[]}if(ok){flash=[j,[10,5,0][r.tried.length]];r.done=true;if(r.tried.length==1)d.log.slice().reverse().find(x=>x.id==r.id).p=5}else r.tried.push(k);recordRound(d.run);draw('play')
   if (d.run.rows.every(row => row.done)) m.querySelector('.completion .blue')?.focus()}
 const dashboardGroups = [
   ['Word Choice', '#eef6ff', '#245a96'],
