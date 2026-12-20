@@ -131,10 +131,50 @@ body:has(.dashboard){max-width:1660px}
 .line.completed .choices{justify-content:flex-start;align-items:flex-start}
 .line.completed .answer-result{align-self:flex-start}
 @media(max-width:900px){.line{margin:12px 0;padding:9px;border-radius:19px}.line .choices{margin-top:10px;margin-bottom:0;padding:0 3px 3px}.line.completed{padding:8px}.line.completed .choices{margin-top:5px;padding:0 3px}}
+
+/* Stop-word identification and reproduction. */
+.stop-text{line-height:1.75;overflow-wrap:anywhere}
+.stop-text .stop-token,.stop-text .stop-token:hover{display:inline;font:inherit;font-size:inherit;font-weight:inherit;line-height:inherit;letter-spacing:inherit;background:transparent;color:inherit;padding:1px 2px;border:1px solid transparent;border-radius:5px;cursor:pointer;box-shadow:none;opacity:1;vertical-align:baseline}
+.stop-text .stop-token:hover:not(:disabled){background:#ffffff22;border-color:#c1d4fd}
+.stop-text .stop-token:focus-visible{outline:2px solid #fff;outline-offset:1px}
+.stop-text .stop-token.picked,.stop-text .stop-token.picked:hover{background:#fbd5d8;color:#74262e;border-color:transparent}
+.stop-text .stop-token.missed,.stop-text .stop-token.missed:hover{background:transparent;border-color:#ffbd65;text-decoration:underline;text-decoration-style:wavy;text-underline-offset:4px}
+.stop-text .stop-token:disabled{cursor:default;opacity:1}
+.stop-stats{display:block;margin-top:8px;color:#e6eeff;font-size:12px;font-weight:600}
+.stop-panel{display:grid;gap:8px;padding:4px;min-width:0;width:100%;font-size:clamp(14px,1.15vw,18px);line-height:1.45}
+.line .choices .stop-panel{padding:4px;flex:1}
+.stop-progress{background:#d9e4f7;height:7px;border-radius:6px;overflow:hidden}
+.stop-progress span{background:#2863cf;display:block;height:100%;border-radius:6px}
+.stop-summary{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:12px;color:#52658a}
+.stop-seats{color:#076344;background:#dff5e9;padding:3px 7px;border-radius:6px;font-weight:700}
+.stop-model{color:#142a50;font-weight:600;line-height:1.5}
+.stop-copy{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;align-items:end}
+.stop-copy textarea{grid-column:1/-1;border:1px solid #bad2fb;background:#fff;resize:vertical;min-height:74px;border-radius:12px;padding:10px 12px;font:inherit;line-height:1.45;color:#081949;width:100%}
+.stop-copy button{justify-self:end;grid-column:2}
+.stop-message{font-size:12px;color:#942a17;margin:0;min-height:0}
+.stop-copy .stop-message{grid-column:1}
+.stop-message:empty{display:none}
+.stop-panel .answer-result{padding:0}
+@media(max-width:900px){.stop-panel{padding:2px}.stop-copy textarea{min-height:74px}}
 </style><header></header><main><h1>Skills Lab</h1><p>This activity needs JavaScript. If you’re viewing a file preview, download this HTML file and open it in Safari or Chrome.</p></main><dialog></dialog><script src="backend/sets.js"></script><script>
 const live=window.LAB
 const bandNumber=live?.band??1
-const courses=Array.from({length:5},(_,i)=>practiceBank(i))
+// Stop Words uses its own two-stage question format at the existing skill index.
+const stopWords=new Set("a an the and but or so yet nor for to of in on at by as up out off with from into onto over under about after since until is am are was were be been being has have had do does did done can could may might must will would shall need ought i you he she it we they me him her us them my your his our their its mine yours this that these those which who whom whose what where when why how if than not no yes all any some each every both few many much more most less very just only even quite too also still then now here there again once such should really".split(" "))
+const stopData=[[["The dog was running as fast as it could across the grass.","The dog raced across the grass."],["The little boy was very happy when he got his new bike.","The boy grinned at his new bike."],["There was a bird that was sitting on the branch of the tree.","A bird perched on the tree branch."],["The rain was coming down so hard that the path was wet.","Heavy rain soaked the path."],["The girl was able to climb to the top of the hill.","The girl climbed the hill."],["The cat went into the box and then it fell asleep.","The cat climbed inside the box and slept."],["It was a very cold day and the wind was blowing hard.","An icy wind howled."],["The boy was looking at the sky and he saw a bright star.","The boy spotted a bright star overhead."],["The big waves came up onto the beach and made the sand wet.","Huge waves soaked the beach."],["The children were very quiet as they went into the library.","The children tiptoed into the library."]],[["The frightened rabbit was trying to get away from the fox that was chasing it.","The frightened rabbit sprinted away from the pursuing fox."],["The old gate was making a loud sound as it was being opened.","The old gate creaked as it opened."],["There were a lot of people who came to the hall to hear the speech.","A large crowd gathered inside the hall for the speech."],["The clouds were very dark and they were moving across the sky very quickly.","Dark clouds swept rapidly across the sky."],["The girl was so nervous that she could not make herself speak to the crowd.","Nervousness silenced the girl before the crowd."],["The students had to go to the creek so they could collect samples of the water.","The students visited the creek to collect water samples."],["The light from the moon was shining on the water and made it look silver.","Moonlight transformed the water into shimmering silver."],["The boy got his bag and then he ran out of the house.","Grabbing his bag, the boy dashed outside."],["The school should have a garden so that the students can learn how to grow vegetables.","A school garden would teach students vegetable-growing skills."],["The horse was moving slowly along the path because it was very tired.","Exhausted, the horse trudged along the path."]],[["The writer is trying to show that the character is lonely and that she does not have anyone that she can talk to.","The writer depicts the character's loneliness through her emotional isolation and absence of companionship."],["The man was feeling angry because of the fact that his friend had not told him the truth.","His friend's dishonesty enraged him."],["The waves were so powerful that they were able to break apart the rocks that were near the coast.","Powerful waves fractured the coastal rocks."],["The school should have more trees so that the students can have somewhere that is cool during lunch.","Planting additional trees would provide cooler lunchtime spaces for students."],["The girl was looking down at the floor because she did not want to look at him.","Avoiding his gaze, the girl stared at the floor."],["The music in the film is used to make the people who are watching feel more nervous.","The film's soundtrack intensifies the audience's anxiety."],["When the rain began to fall, the hikers had to find a place where they could stay dry.","As rain fell, the hikers searched for shelter."],["The character is not sure about what she should do because she has to make a difficult choice.","The character struggles with a difficult decision."],["There are many people who think that the park should be kept as a place for children to play.","Many people support preserving the park for children's recreation."],["The person who wrote the poem is trying to make the reader understand how sad the loss of a friend can be.","The poet conveys the grief of losing a friend."]],[["The author uses the setting of the empty house so that the reader can see that the character is very lonely.","The author's deserted setting emphasises the character's isolation."],["The director has used the dim lighting so that the people who are watching can understand that the character is in danger.","The director's dim lighting signals danger to the audience."],["The speaker uses the word we so that the people listening can feel that they are part of the issue.","The speaker's inclusive pronoun 'we' positions listeners as participants in the issue."],["The way that the character speaks to his brother shows that he does not have much respect for him.","The character's dialogue reveals his disrespect towards his brother."],["The writer is trying to show that people can be harmed by the way that other people judge them.","The writer exposes the damaging consequences of judgement."],["The music gets louder as the scene goes on so that it makes the audience feel that the danger is getting closer.","The soundtrack's increasing volume intensifies the audience's sense of approaching danger."],["The author has used the image of a cage to show that the character is not able to make her own choices.","The cage symbolises the character's restricted autonomy."],["The narrator only tells the story from her point of view so that we do not know what the other characters are thinking.","The narrator's limited perspective conceals other characters' thoughts."],["The speaker uses a question at the end of the speech so that people can think about what they should do next.","The speaker's concluding rhetorical question encourages listeners to consider their next action."],["The fact that the two characters react in different ways to the same event shows that they do not have the same values.","The characters' contrasting reactions reveal their divergent values."]],[["The author has used the image of the locked door to show that the character is unable to escape from the expectations that are placed on her by society. This is used to make the reader think about the way that society can limit people.","The locked door symbolises the character's confinement within societal expectations, prompting readers to confront restrictions on individual autonomy."],["The director shows the character from a low angle so that the audience can see that he has a lot of power over the other characters. This makes the scene feel as though he is in control.","Low-angle framing establishes the character's dominance, positioning audiences to recognise his authority over others."],["The speaker makes use of the pronoun we because she wants the audience to feel that they are all part of the same problem and that they can do something about it.","The speaker's inclusive pronoun 'we' constructs collective responsibility, encouraging audiences to participate in addressing the shared problem."],["The author does not let the reader know what the other characters are thinking. This means that the reader has to see the events in the story from the point of view of the narrator.","Restricted narration confines readers to the narrator's perspective, withholding access to other characters' thoughts."],["The character is shown to be silent when the other people are being treated badly. This is used to show that people can play a part in injustice even when they do not do anything themselves.","The character's silence foregrounds passive complicity, exposing how inaction perpetuates injustice."],["The poet keeps using the image of the sea throughout the poem to show that the memories of the past keep coming back to the person who is speaking.","Recurring maritime imagery conveys the speaker's persistent recollections of the past."],["The character begins the story as a person who believes that success is all about how much money he has. By the end of the story, he comes to see that his relationships are of greater importance to him.","The protagonist's transformation challenges materialistic definitions of success, privileging meaningful relationships over financial wealth."],["The writer puts the two descriptions of the neighbourhood next to each other so that the reader can see that people who live in the same place can have very different experiences of it.","Juxtaposed descriptions expose contrasting experiences within the same neighbourhood, complicating readers' understanding of shared environments."],["The speaker uses facts about the number of people who have lost their jobs to show that the issue is not just something that affects a few individuals. This helps the audience see how large the problem is.","Employment statistics establish the issue's widespread consequences, compelling audiences to recognise its systemic scale."],["The film ends without telling us whether the character has made the right choice. This means that the audience has to think about the decision for themselves rather than being told what to believe.","The ambiguous ending invites audiences to independently evaluate the protagonist's decision, resisting a prescribed moral judgement."]]]
+const stopParts=text=>text.match(/\p{L}+(?:[’'-]\p{L}+)*|[^\p{L}]+/gu)||[]
+const isStopWord=word=>stopWords.has(word.toLowerCase())
+const isWord=part=>/^\p{L}/u.test(part)
+function stopStats(text){
+ const words=stopParts(text).filter(isWord)
+ const stops=words.filter(isStopWord).length
+ return {words:words.length,stops,percent:Math.round(100*stops/Math.max(1,words.length))}
+}
+function stopWordSet(level){
+ const tip='Imagine a bus with one seat for every word. Stop words (the, and, with, can, for, so, etc.) are necessary grammatical glue, but too many leave fewer seats for contextual meaning. Click every stop word in the original, then type the stronger model sentence or passage exactly. Compare the word counts and seats reclaimed. Stop words are not wrong in themselves: keep the words you need for clarity.'+(level===4?' Aim for approximately 28% stop words in Year 12 analytical writing, as a guide to meaningful expression rather than a rigid rule.':'')
+ return {tip,items:stopData[level].map(([prompt,answer])=>({prompt,answer,also:[],clue:'Identify the stop words, then reproduce the model.',stopActivity:true}))}
+}
+const courses=Array.from({length:5},(_,i)=>{const sets=practiceBank(i);sets[22]=stopWordSet(i);return sets})
 const offset=1000000
 const topic=id=>id>=offset?Math.floor(((id-offset)%350)/10):Math.floor(id/5)
 const itemFor=id=>id>=offset?courses[Math.floor((id-offset)/350)][topic(id)].items[id%10]:null
@@ -186,8 +226,77 @@ function resultLabel(r,answer){
  return '<div class=answer-result role=status><span>✓ '+answer+'</span><span class=earned>+'+points+'</span></div>'
 }
 function questionLabel(r,j){return '<span class=hint>Question '+(j+1)+(d.run.i<0?' · '+bank[topic(r.id)].name:'')+'</span>'}
+function escapeStop(text){return String(text).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+function stopTargets(q){return stopParts(q.prompt).map((part,index)=>isStopWord(part)?index:-1).filter(index=>index>=0)}
+function stopReady(r,q){return r.done||stopTargets(q).every(index=>r.stopPicked?.includes(index))}
+function stopWordRow(r,j,q){
+ const parts=stopParts(q.prompt),targets=stopTargets(q),picked=targets.filter(index=>r.stopPicked?.includes(index)),ready=stopReady(r,q)
+ const original=stopStats(q.prompt),model=stopStats(q.answer),percent=Math.round(100*picked.length/Math.max(1,targets.length))
+ const left=parts.map((part,index)=>{
+  if(!isWord(part))return escapeStop(part)
+  const selected=(r.done&&isStopWord(part))||picked.includes(index),missed=r.stopWrong?.includes(index)&&!selected&&!ready
+  return '<button type=button id="stopword-'+j+'-'+index+'" class="stop-token'+(selected?' picked':missed?' missed':'')+'" aria-pressed="'+selected+'" onclick="pickStopWord('+j+','+index+')"'+(ready?' disabled':'')+'>'+escapeStop(part)+'</button>'
+ }).join('')
+ const stats=ready?'<small class=stop-stats>'+original.words+' words · '+original.percent+'% stop words</small>':''
+ let panel
+ if(!ready)panel='<b style="color:inherit">Identify every stop word.</b><div>'+picked.length+' of '+targets.length+' identified</div><div class=stop-progress role=progressbar aria-label="Stop words identified" aria-valuenow="'+picked.length+'" aria-valuemin="0" aria-valuemax="'+targets.length+'"><span style="width:'+percent+'%"></span></div><small>Click the words in the sentence.</small><p class=stop-message role=status>'+escapeStop(r.stopMessage||'')+'</p>'
+ else{
+  panel='<div style="color:#076344;font-weight:700">✓ All stop words identified</div><div class=stop-model>'+escapeStop(q.answer)+'</div><div class=stop-summary>'+model.words+' words · '+model.percent+'% stop words <span class=stop-seats>'+(original.words-model.words)+' seats reclaimed</span></div>'
+  if(r.done)panel+=resultLabel(r,'Reproduced accurately')
+  else panel+='<form class=stop-copy onsubmit="checkStopCopy('+j+',this);return false"><textarea id=answer'+j+' name=response rows=3 maxlength=900 spellcheck=false autocomplete=off required aria-label="Reproduce the improved sentence" placeholder="Type the improved version here…" oninput="saveStopDraft('+j+',this.value)" onpaste="event.preventDefault()" ondrop="event.preventDefault()">'+escapeStop(r.stopDraft||'')+'</textarea><small class=stop-message role=status>'+escapeStop(r.stopMessage||'')+'</small><button class=blue>Check</button></form>'
+ }
+ return '<div id=stop-row-'+j+' class="line stop-row'+(r.done?' completed':'')+'"><div class=q>'+questionLabel(r,j)+'<div class=stop-text>'+left+'</div>'+stats+'</div><div class="choices stack"><div class=stop-panel>'+panel+'</div></div></div>'
+}
+let stopSaveTimer
+function queueStopSave(){
+ clearTimeout(stopSaveTimer)
+ stopSaveTimer=setTimeout(()=>{if(live){if(!live.admin)syncProgress()}else try{localStorage.setItem('lab56v5',JSON.stringify(d))}catch{}},650)
+}
+function replaceStopRow(j,focusId){
+ const r=d.run.rows[j],q=itemFor(r.id),node=document.getElementById('stop-row-'+j)
+ if(node)node.outerHTML=stopWordRow(r,j,q)
+ if(focusId)document.getElementById(focusId)?.focus({preventScroll:true})
+ queueStopSave()
+}
+function noteStopMistake(r){
+ if(!r.tried){
+  d.log.push({id:r.id,ok:false,p:0,time:Date.now()})
+  d.miss=d.miss.filter(x=>x!==r.id);d.miss.push(r.id);r.tried=[]
+ }
+ r.tried.push(1+r.tried.length)
+}
+function pickStopWord(j,index){
+ const r=d.run?.rows[j],q=r&&itemFor(r.id)
+ if(!q?.stopActivity||stopReady(r,q))return
+ const part=stopParts(q.prompt)[index]
+ if(!part||!isWord(part))return
+ r.stopPicked??=[];r.stopWrong??=[]
+ if(r.stopPicked.includes(index)||r.stopWrong.includes(index))return
+ if(isStopWord(part)){r.stopPicked.push(index);r.stopMessage=''}
+ else{r.stopWrong.push(index);noteStopMistake(r);r.stopMessage='That word contributes meaning. Keep looking.'}
+ replaceStopRow(j,stopReady(r,q)?'answer'+j:'stopword-'+j+'-'+index)
+}
+function saveStopDraft(j,value){
+ const r=d.run?.rows[j]
+ if(r&&!r.done&&itemFor(r.id)?.stopActivity)r.stopDraft=value
+}
+const cleanStopCopy=text=>text.trim().replace(/\s+/g,' ').replace(/[‘’]/g,"'").replace(/[“”]/g,'"')
+function checkStopCopy(j,form){
+ const r=d.run?.rows[j],q=r&&itemFor(r.id)
+ if(!q?.stopActivity||r.done||!stopReady(r,q))return
+ const value=form.elements.response.value
+ if(cleanStopCopy(value)!==cleanStopCopy(q.answer)){
+  r.stopDraft=value;noteStopMistake(r);r.stopMessage='Check the wording, spelling and punctuation, then try again.'
+  replaceStopRow(j,'answer'+j);return
+ }
+ delete r.stopDraft;delete r.stopMessage
+ answer(j,0)
+ const next=d.run.rows.findIndex(x=>!x.done)
+ if(next>=0){const input=document.getElementById('answer'+next)||document.querySelector('#stop-row-'+next+' .stop-token:not(:disabled)');input?.focus({preventScroll:false})}
+}
 function practiceRow(r,j,gain){
  const q=itemFor(r.id),attempts=r.tried?.length||0
+ if(q.stopActivity)return stopWordRow(r,j,q)
  let text=displayPrompt(r).replace(/\[([^\]]+)\]/g,'<mark>$1</mark>').replace('__','<mark>　?　</mark>')
  const strip=questionLabel(r,j)
  let body=''
@@ -206,7 +315,7 @@ function practiceRow(r,j,gain){
 }
 let auditBand=1
 function libraryView(){
- const preview=courses[auditBand].map((set,i)=>'<details><summary>'+bank[i].name+' · 10</summary><p>'+set.tip+'</p><ol>'+set.items.map(q=>'<li>'+q.prompt+'<br><b>'+[q.answer,...(q.also||[])].join(' / ')+'</b> <small>'+(q.allValid?'Type any · All valid · '+q.wrong.join(' / ')+' · '+Object.entries(q.feedback).map(([w,m])=>w+': '+m).join('; '):q.wrong?'Other choices · '+q.wrong.join(' / '):'Typed · '+q.clue)+'</small></li>').join('')+'</ol></details>').join('')
+ const preview=courses[auditBand].map((set,i)=>'<details><summary>'+bank[i].name+' · 10</summary><p>'+set.tip+'</p><ol>'+set.items.map(q=>'<li>'+q.prompt+'<br><b>'+[q.answer,...(q.also||[])].join(' / ')+'</b> <small>'+(q.stopActivity?'Identify stop words · Reproduce model':q.allValid?'Type any · All valid · '+q.wrong.join(' / ')+' · '+Object.entries(q.feedback).map(([w,m])=>w+': '+m).join('; '):q.wrong?'Other choices · '+q.wrong.join(' / '):'Typed · '+q.clue)+'</small></li>').join('')+'</ol></details>').join('')
  return '<div class=bar><h2>First sets · 350 questions</h2>'+selectMenu('Preview year band',bands,bands[auditBand],'auditBand=this.selectedIndex;teacherView()')+'</div>'+preview+'<h2>Extra packs · Years 5–6</h2><section id=imports></section>'+packs.map(s=>'<details><summary>'+s.skill+' · '+s.setId+'</summary>'+s.items.map(q=>'<p>'+q.prompt+' → <b>'+q.answer+'</b></p>').join('')+'</details>').join('')
 }
 
