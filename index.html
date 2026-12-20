@@ -290,9 +290,33 @@ function showInstruction(r){
  const raw=itemFor(r.id)?.prompt||pair(r.id)[0]
  return skill===26?raw.match(/^(Show [^·]+?)\.\s*·\s*/):raw.match(/^(Build tension through [^·]+?)\.\s*·\s*/)
 }
+function separatedInstruction(r){
+ const skill=topic(r.id)
+ if(![31,32,33,34].includes(skill))return null
+ const raw=itemFor(r.id)?.prompt
+ if(!raw||!raw.includes(' · '))return null
+ const [first,...rest]=raw.split(' · ')
+ let heading=first.replace(/\.$/,''),body=rest.join(' · ')
+ if(skill===31||skill===32){
+  const tail=body.match(/^(.+[.!?])\s+((?:Choose|What) .+[.?])$/)
+  if(tail){body=tail[1];heading+=' — '+tail[2].replace(/\.$/,'')}
+ }else if(/^(Type|Choose)\b/.test(first)){
+  // The prompt begins with a genuine instruction; the example follows.
+ }else if(/^(Which|Choose)\b/.test(body)){
+  // Some punctuation items present the intended meaning before the instruction.
+  heading=body.replace(/\.$/,'');body=first
+ }else return null
+ if(skill===32){
+  const m=body.match(/^(Claim: .+?)(\.\s+)(Evidence: .+)$/)
+  if(m)body='<span class=device-context>'+escapeStop(m[1]+'.')+'</span><span class=device-context>'+escapeStop(m[3])+'</span>'
+  else body=escapeStop(body)
+ }else body=escapeStop(body)
+ return {heading,body}
+}
 function displayPrompt(r){
  const q=itemFor(r.id),raw=q?.prompt||pair(r.id)[0]
- const show=showInstruction(r),connective=connectiveInstruction(r),device=deviceInstruction(r)
+ const show=showInstruction(r),connective=connectiveInstruction(r),device=deviceInstruction(r),separated=separatedInstruction(r)
+ if(separated)return separated.body
  if(show)return raw.slice(show[0].length)
  if(connective)return raw.slice(connective[0].length)
  if(device)return deviceBody(device)
@@ -306,7 +330,7 @@ function resultLabel(r,answer){
  const points=Math.max(0,(10-5*(r.tried?.length||0)))
  return '<div class=answer-result role=status><span>✓ '+answer+'</span><span class=earned>+'+points+'</span></div>'
 }
-function questionLabel(r,j){const show=showInstruction(r),hook=hookInstruction(r),connective=connectiveInstruction(r),device=deviceInstruction(r);return '<span class="hint'+(device?' hook-instruction':'')+'">Question '+(j+1)+(d.run.i<0?' · '+bank[topic(r.id)].name:'')+(show?' · '+show[1]:'')+(hook?' · '+escapeStop(hook.topic):'')+(connective?' · '+connective[1]:'')+(device?' · '+deviceTerm(device,j)+' — '+escapeStop(device.action):'')+'</span>'}
+function questionLabel(r,j){const show=showInstruction(r),hook=hookInstruction(r),connective=connectiveInstruction(r),device=deviceInstruction(r),separated=separatedInstruction(r);return '<span class="hint'+(device?' hook-instruction':'')+'">Question '+(j+1)+(d.run.i<0?' · '+bank[topic(r.id)].name:'')+(show?' · '+show[1]:'')+(hook?' · '+escapeStop(hook.topic):'')+(connective?' · '+connective[1]:'')+(device?' · '+deviceTerm(device,j)+' — '+escapeStop(device.action):'')+(separated?' · '+escapeStop(separated.heading):'')+'</span>'}
 function escapeStop(text){return String(text).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
 function stopTargets(q){return stopParts(q.prompt).map((part,index)=>isStopWord(part)?index:-1).filter(index=>index>=0)}
 function stopReady(r,q){return r.done||stopTargets(q).every(index=>r.stopPicked?.includes(index))}
