@@ -69,3 +69,6 @@ Set 1: supply a complete main sentence with a paired em-dash gap. Students type 
 
 ### Junior Em Dash Descriptors refinement
 Years 3–4 and 5–6 use narrative contexts and exactly two descriptive noun phrases joined by and, typically the [sensory noun] of [detail] and the [sensory noun] of [detail]. Years 3–4 emphasise accessible sensory imagery; Years 5–6 extend to atmosphere and conflicting emotions. Avoid simple object inventories. This supersedes the general one-to-three detail variation for these two bands only.
+
+## PREP Starts
+Set 1: supply the main clause and three valid complete prepositional openings. Students type one opening; preserve the comma in the prompt. Progress from familiar spatial, temporal and manner phrases to concession, cause, purpose and sophisticated analytical framing. Use varied prepositions and avoid dangling or redundant modifiers. WHERE and WHEN skills may overlap with PREP, but PREP should cover a broader range of semantic relationships. Target opening structure takes precedence over the general opening-diversity rule.
