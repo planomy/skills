@@ -114,3 +114,6 @@ Set 1: supplied sentence opening and three grammatical observable-action complet
 
 ## Building Tension
 Set 1: ten techniques per band (unexplained sensory detail, broken pattern, withholding information, time pressure, isolation, approaching threat, suspicious behaviour, restricted choices, contradictory evidence, anticipation). Supplied narrative opening, three grammatical completions, one best typed answer using existing typedChoice interaction. Senior contexts include psychological, social and moral tension. Avoid answer-length cues where feasible; preserve stable IDs.
+
+## Persuasive Hooks
+Set 1: ten techniques per band: rhetorical question, direct address, personification, metaphor, sound, scenario, imperative, contrast, paradox and provocative statement. Topic and requested technique supplied; select one of three complete persuasive openings. Multiple choice, not typed. Distractors should model credible openings without demonstrating the requested technique as their primary device. Preserve stable IDs.
