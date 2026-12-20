@@ -315,6 +315,10 @@ function separatedInstruction(r){
 }
 function displayPrompt(r){
  const q=itemFor(r.id),raw=q?.prompt||pair(r.id)[0]
+ if(topic(r.id)===25){
+  const author=raw.match(/^(.+?)\s*·\s*(Choose (?:a|an) .+ sentence\.)$/)
+  if(author)return escapeStop(author[1])+'<br>'+escapeStop(author[2])
+ }
  const show=showInstruction(r),connective=connectiveInstruction(r),device=deviceInstruction(r),separated=separatedInstruction(r)
  if(separated)return separated.body
  if(show)return raw.slice(show[0].length)
