@@ -66,3 +66,6 @@ Set 1: A/An + adjective–noun group + and + adjective–noun group, + name + ma
 
 ## Em Dash Descriptors
 Set 1: supply a complete main sentence with a paired em-dash gap. Students type one of three valid insertions that unpack the preceding noun or concept. Vary one, two and three details where the antecedent permits. Progress from concrete examples to abstract thematic elaboration. Removing the insertion and both dashes must leave a grammatical sentence. Avoid unrelated details, redundant examples and inconsistent singular/plural references.
+
+### Junior Em Dash Descriptors refinement
+Years 3–4 and 5–6 use narrative contexts and exactly two descriptive noun phrases joined by and, typically the [sensory noun] of [detail] and the [sensory noun] of [detail]. Years 3–4 emphasise accessible sensory imagery; Years 5–6 extend to atmosphere and conflicting emotions. Avoid simple object inventories. This supersedes the general one-to-three detail variation for these two bands only.
