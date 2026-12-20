@@ -61,6 +61,7 @@ body:has(.dashboard){max-width:1660px}
 .round-track .filled{background:var(--ink)}
 .skill-tile.mastered{border-color:#36a894}
 .skill-tile.mastered strong{color:#007665}
+.skill-tile.resuming{background:#eff5ff;border-color:#2563cf}.skill-tile .resume-marker{color:#1455c5;font-weight:750;font-size:11px;line-height:1.2;margin-top:2px}.dashboard-tools .resume-action{border-color:#2563cf;color:#1455c5;background:#eff5ff}
 .dashboard button:focus-visible{outline:3px solid #1455c5;outline-offset:2px}
 @media(max-width:1050px){.skill-group{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:640px){.skill-group{grid-template-columns:repeat(2,minmax(0,1fr))}.skill-group h3{grid-column:1/-1}.dashboard-tools h2{width:100%}}
@@ -611,7 +612,10 @@ b.onclick=async()=>{validate(a);if(live){try{b.disabled=true;await request('mana
 box.append(b)
 }catch(err){box.textContent=err.message}
 }
+function activePractice(run=d.run){return !!(run&&run.rows?.length&&run.rows.some(r=>!r.done))}
+function resumePractice(){if(activePractice()){draw(1);focusScreen()}}
 function choose(i){
+ if(activePractice()&&d.run.i>=0&&group(d.run.i)===i)return resumePractice()
  const item=d.rounds[i]
  const improve=roundHistory(item).filter(r=>roundPercent(r)<90).sort((a,b)=>a.number-b.number)
  const matches=bandNumber===1?packs.map((s,j)=>j+baseCount).filter(j=>group(j)===i):[]
@@ -675,6 +679,7 @@ function mixedQuestions() {
   }).slice(0, 10)
 }
 function start(i, replay = null, retry = null) {
+  if(activePractice()&&d.run.rows.some(r=>r.done||r.tried?.length||r.stopPicked?.length||r.stopDraft)&&!confirm('Start a new practice round? Your unfinished round will be replaced. Your recorded results will remain saved.'))return
   const list = replay ? mix(replay) : i === -1 ? mixedQuestions() :
     i === -2 ? mix(d.miss).slice(0,10) : i<baseCount?mix(courseIds(i)):mix(ids.slice(i*5,i*5+5))
   if (!list.length) return draw('home')
@@ -820,26 +825,23 @@ function renderDashboard(run, done, points, accuracy) {
     summary[i].attempted++
     if (entry.ok) summary[i].correct++
   }
-  const resume = run && !done
-  const suggested = summary.findIndex(skill => !skill.attempted)
-  const detail = resume ? '' :
-    suggested >= 0 ? bank[suggested].name : 'Ten questions across your skills'
-  const action = resume ? btn('Resume practice →', 'draw(1);focusScreen()', 'blue') :
-    btn('Try 10 questions →', 'start(' + suggested + ')', 'blue')
+  const resume=activePractice(run),progress=resume?run.rows.filter(r=>r.done).length+'/'+run.rows.length:''
+  const resumeLabel='Resume · '+progress
+  const skillResume=resume&&run.i>=0?group(run.i):-1
   const tiles = dashboardGroups.map(([title, tint, ink], row) => {
     const startIndex = row * 7
     const buttons = bank.slice(startIndex, startIndex + 7).map((skill, column) => {
       const i = startIndex + column
       const score=tileStats(i)
-      return btn('<span>'+skill.name+'</span>'+score.html,'choose('+i+')',score.mastered?'skill-tile mastered':'skill-tile')
+      const resuming=skillResume===i
+      return btn('<span>'+skill.name+'</span>'+score.html+(resuming?'<small class=resume-marker>▶ '+resumeLabel+'</small>':''),'choose('+i+')','skill-tile'+(score.mastered?' mastered':'')+(resuming?' resuming':''))
     }).join('')
     return '<section class=skill-group style="--tint:' + tint + ';--ink:' + ink + '"><h3>' + title + '</h3>' + buttons + '</section>'
   }).join('')
-  return '<div class=dashboard><div class="bar dashboard-head"><h1>My dashboard</h1>' +
-    (resume ? '' : '<p>' + detail + '</p>') + action + '</div>' + dashboardCharts(summary, points, accuracy) +
+  return '<div class=dashboard>' + dashboardCharts(summary, points, accuracy) +
     '<div class="bar dashboard-tools"><h2>Explore skills <small>Years '+bands[bandNumber]+'</small></h2>' +
-    btn('Mixed practice','start(-1)') +
-    (d.miss.length ? btn('Review mistakes · ' + d.miss.length,'start(-2)') : '<button disabled>Review mistakes</button>') +
+    (resume&&run.i===-1?btn('Mixed practice · '+resumeLabel,'resumePractice()','resume-action'):btn('Mixed practice','start(-1)')) +
+    (resume&&run.i===-2?btn('Review mistakes · '+resumeLabel,'resumePractice()','resume-action'):d.miss.length?btn('Review mistakes · '+d.miss.length,'start(-2)'):'<button disabled>Review mistakes</button>') +
     btn('Surprise me','start(Math.floor(Math.random()*baseCount))') +
     '</div><div class=round-legend><span><i style="background:#DC4444"></i>Below 70%</span><span><i style="background:#E9A326"></i>70–89%</span><span><i style="background:#219B68"></i>90–100%</span><span><i style="background:#E2E9F4"></i>Not attempted</span></div><div class=dashboard-groups>' + tiles + '</div></div>'
 }
