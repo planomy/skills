@@ -105,7 +105,7 @@ body:has(.dashboard){max-width:1660px}
 .choices.stack{flex-direction:column;align-items:stretch}.choices.stack button{padding:10px}
 .choices .word{display:flex;gap:7px;padding:0}.word input{min-width:0;flex:1;cursor:text}.word button{flex:none}
 .teacher li{padding:8px}.meter span{width:clamp(12px,2vw,26px)}
-</style><header></header><main><h1>Skills Lab</h1><p>This activity needs JavaScript. If you’re viewing a file preview, download this HTML file and open it in Safari or Chrome.</p></main><dialog></dialog><script src="backend/sets.js"></script><script>
+.set-instruction{margin:12px 0 20px;line-height:1.5;font-size:1rem;color:inherit}\n</style><header></header><main><h1>Skills Lab</h1><p>This activity needs JavaScript. If you’re viewing a file preview, download this HTML file and open it in Safari or Chrome.</p></main><dialog></dialog><script src="backend/sets.js"></script><script>
 const live=window.LAB
 const bandNumber=live?.band??1
 const courses=Array.from({length:5},(_,i)=>practiceBank(i))
@@ -141,13 +141,27 @@ function checkWord(j,form){
  const next=accepted?d.run.rows.findIndex(x=>!x.done):j
  document.getElementById('answer'+next)?.focus({preventScroll:false})
 }
+// Keep shared teaching directions above the set; retain question-specific cues.
+function practiceInstructions(run){
+ const modern=run.rows.some(r=>itemFor(r.id))
+ const tip=run.i>=0?(modern?courses[bandNumber][run.i]?.tip:bank[run.i]?.h):'Follow the instruction for each skill. Teach Me covers the first unfinished question.'
+ return tip?'<p class=set-instruction>'+tip+'</p>':''
+}
+function displayPrompt(r){
+ const q=itemFor(r.id),raw=q?.prompt||pair(r.id)[0]
+ if(d.run.i<0)return raw
+ // Only remove exact, generic directions; never remove a target technique or context.
+ const generic=['Choose the details that belong between the em dashes.','Choose the details that belong between the em dashes:','Choose the details that belong between the dashes.','Choose the details that belong between the dashes:']
+ for(const prefix of generic)if(raw.startsWith(prefix+' '))return raw.slice(prefix.length).trim().replace(/^·\s*/,'')
+ return raw
+}
 function practiceRow(r,j,gain){
  const q=itemFor(r.id),attempts=r.tried?.length||0
- let text=q.prompt.replace(/\[([^\]]+)\]/g,'<mark>$1</mark>').replace('__','<mark>　?　</mark>')
+ let text=displayPrompt(r).replace(/\[([^\]]+)\]/g,'<mark>$1</mark>').replace('__','<mark>　?　</mark>')
  const strip='<span class=hint>'+bank[topic(r.id)].name+' · '+(j+1)+' of '+d.run.rows.length+'</span>'
  let body=''
- if(q.allValid&&r.done&&r.selected)text=q.prompt.replace(/\[([^\]]+)\]/g,'<mark>'+r.selected+'</mark>').replace('__','<mark>'+r.selected+'</mark>')
- if(q.typedChoice&&r.done)text=q.prompt.replace('__','<mark>'+q.answer+'</mark>')
+ if(q.allValid&&r.done&&r.selected)text=displayPrompt(r).replace(/\[([^\]]+)\]/g,'<mark>'+r.selected+'</mark>').replace('__','<mark>'+r.selected+'</mark>')
+ if(q.typedChoice&&r.done)text=displayPrompt(r).replace('__','<mark>'+q.answer+'</mark>')
  if(r.done)body='<button class=good disabled>✓ '+(r.selected||q.answer)+(gain?'　+'+gain:'')+'</button>'
  else if(q.typedChoice)body='<div class=vocab-options aria-label="Suggested phrases">'+r.opts.map((w,k)=>'<div'+(r.tried?.includes(k)?' style="text-decoration:line-through"':'')+'>'+w+'</div>').join('')+'</div><form class=word onsubmit="checkWord('+j+',this);return false"><input maxlength=140 name=response id=answer'+j+' autocomplete=off spellcheck=false required aria-label="Type a suggested phrase" placeholder="Type your chosen phrase"><button class=blue>Check</button><small class=vocab-retry role=status></small></form>'
  else if(q.allValid)body='<div class=vocab-options aria-label="Vocabulary suggestions">'+Object.keys(q.feedback).map(w=>'<span>'+w+'</span>').join(' · ')+'</div><form class=word onsubmit="checkWord('+j+',this);return false"><input maxlength=140 name=response id=answer'+j+' autocomplete=off spellcheck=false required aria-label="Type a suggested alternative" placeholder="Type your chosen alternative"><button class=blue>Check</button><small class=vocab-retry role=status></small></form>'
@@ -355,7 +369,7 @@ return '“'+x+'” fits “'+other+'” instead. '+tips[i].split('. ')[0]+'.'
 function toggle(j){let r=d.run.rows[j];r.before=!r.before;draw(1)}
 function row(r,j,mixed,gain){
 if(itemFor(r.id))return practiceRow(r,j,gain)
-let [q,a]=pair(r.id),after=r.done&&!r.before
+let [,a]=pair(r.id),q=displayPrompt(r),after=r.done&&!r.before
 let text=q.replace(/\[([^\]]+)\]/,(_,w)=>after?'<mark class=solved>'+a+'</mark>':'<mark>'+w+'</mark>').replace('__',after?'<mark class=solved>'+a+'</mark>':'<mark>　?　</mark>')
 if(after&&!q.includes('__')&&!q.includes('['))text+=' → <mark class=solved>'+a+'</mark>'
 let title=mixed?'<span class=hint>'+skill(r.id).h+'</span>':''
@@ -674,7 +688,7 @@ document.querySelector('header').innerHTML='<strong><em>✒</em> Mr C’s　| <e
 if(v==='admin')document.querySelector('header').innerHTML='<strong><em>✒</em> Mr C’s　| <em>Skills Lab</em></strong> Teacher demo '+btn('Student view','draw(0)')+(local?'':'<small>Session only</small>')
 if(live)document.querySelector('header').innerHTML='<strong>Mr C’s　| <em>Skills Lab</em></strong>'+(live.admin?'Teacher':live.name)+(saveError?' · Unsaved':'')+btn('Log out','logout()')
 if(v=='home')m.innerHTML=renderDashboard(run,done,p,a)
-if(v=='play'){let s=bank[run.i];m.innerHTML='<div class=bar>'+(done?'':btn('← Skills','draw(0)'))+'<h2>'+(s?.name||(run.i==-1?'Mixed practice':'Review mistakes'))+'</h2>'+btn('Teach Me','help('+(s?run.i:topic((run.rows.find(r=>!r.done)||run.rows[0]).id))+')','teach')+'<div class=meter>'+run.rows.map(r=>'<span class="'+(r.done?'fill':'')+'"></span>').join('')+'</div>'+run.rows.filter(r=>r.done).length+' of '+run.rows.length+' complete</div>'+(run.rows.some(r=>itemFor(r.id))?'':s?.h||'Teach Me covers the first unfinished question.')+run.rows.map((r,j)=>row(r,j,!s,flash?.[0]===j?flash[1]:0)).join('')+(done?completionBar(run):'')}
+if(v=='play'){let s=bank[run.i];m.innerHTML='<div class=bar>'+(done?'':btn('← Skills','draw(0)'))+'<h2>'+(s?.name||(run.i==-1?'Mixed practice':'Review mistakes'))+'</h2>'+btn('Teach Me','help('+(s?run.i:topic((run.rows.find(r=>!r.done)||run.rows[0]).id))+')','teach')+'<div class=meter>'+run.rows.map(r=>'<span class="'+(r.done?'fill':'')+'"></span>').join('')+'</div>'+run.rows.filter(r=>r.done).length+' of '+run.rows.length+' complete</div>'+practiceInstructions(run)+run.rows.map((r,j)=>row(r,j,!s,flash?.[0]===j?flash[1]:0)).join('')+(done?completionBar(run):'')}
 flash=null;if(v==='admin')teacherView()
 }
 const render=draw;draw=v=>render(['home','play','admin'][v]||v);if(live?.admin&&location.search==='?accounts')page=4;draw(live?.admin?2:0)
