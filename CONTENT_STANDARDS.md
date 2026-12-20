@@ -63,3 +63,6 @@ Set 1: model With [object] in one hand and [phrase] in the other, followed by a 
 
 ## A / And / Name
 Set 1: A/An + adjective–noun group + and + adjective–noun group, + name + main clause. Supply the first group and require students to type one of three valid second groups. Both groups must describe the same person and contribute distinct information. Use contrasting characteristics increasingly in senior bands. The required A/An opening takes precedence over general opening diversity.
+
+## Em Dash Descriptors
+Set 1: supply a complete main sentence with a paired em-dash gap. Students type one of three valid insertions that unpack the preceding noun or concept. Vary one, two and three details where the antecedent permits. Progress from concrete examples to abstract thematic elaboration. Removing the insertion and both dashes must leave a grammatical sentence. Avoid unrelated details, redundant examples and inconsistent singular/plural references.
