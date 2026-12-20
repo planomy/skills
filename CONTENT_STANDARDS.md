@@ -75,3 +75,6 @@ Set 1: supply the main clause and three valid complete prepositional openings. S
 
 ## WHERE Starts
 Set 1: provide a complete main clause and three valid spatial opening phrases; students type one. Progress from familiar physical locations to atmospheric settings, precise spatial relationships, film composition and meaningful symbolic spaces. Unlike general PREP Starts, every alternative must establish a location or spatial perspective. Avoid testing isolated prepositions or providing explicit location clues that trivialise the task. Target opening structure takes precedence over general opening diversity.
+
+## WHEN Starts
+Set 1: provide a complete main clause and three valid temporal openings; students type one. Use time phrases and dependent clauses, progressing from familiar daily events to sequence, duration, simultaneity and significant narrative or analytical turning points. Check tense and modifier attachment. Preserve initial capitalisation in displayed alternatives and accept typed responses case-insensitively.
