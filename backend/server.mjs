@@ -117,6 +117,11 @@ function validateState(s){
  return JSON.stringify({log:s.log,miss:s.miss,run:s.run,rounds:s.rounds})
 }
 const bankNames=app.split("const bank=`")[1].split("`.split")[0].split("\n").map(line=>line.split("|")[0])
+const presence=new Map()
+function currentPresence(id){
+ const p=presence.get(id)
+ return p&&now()-p.at<45000?p:null
+}
 function report(){
  const extra=JSON.parse(setting("packs")||"[]")
  return sql('SELECT id,name,username,year,verified,paused,state,seen FROM students ORDER BY name').all().map((p,id)=>{
@@ -132,7 +137,7 @@ function report(){
    previous=x.time
    rounds.push({day:elapsed,skill,correct:Number(x.ok),minutes:delta>0&&delta<=120000?delta/60000:0,completed:x.completed===true})
   }
-  return {lastDay:log.length?date(now())-date(log.at(-1).time):null,id,uid:p.id,name:p.name,username:p.username,band:Math.floor((p.year-3)/2),verified:p.verified,paused:p.paused,online:p.seen>now()-300000,rounds}
+  return {lastDay:log.length?date(now())-date(log.at(-1).time):null,id,uid:p.id,name:p.name,username:p.username,band:Math.floor((p.year-3)/2),verified:p.verified,paused:p.paused,online:!!currentPresence(p.id),activity:currentPresence(p.id),rounds}
  })
 }
 const server=http.createServer(async(req,res)=>{
@@ -169,8 +174,22 @@ const server=http.createServer(async(req,res)=>{
   try{b=JSON.parse(body)}catch{}
   check(b&&typeof b==='object')
   if(path==='/api/logout'){
+   if(user)presence.delete(user.id)
    sql('DELETE FROM tokens WHERE hash=?').run(sid)
    res.setHeader('Set-Cookie',cookieValue('',0));return reply({})
+  }
+  if(path==='/api/presence'){
+   check(active,'Student access required',403)
+   check(['home','play','complete','away'].includes(b.screen))
+   check(Number.isInteger(b.skill)&&b.skill>=-2&&b.skill<35)
+   check(validNumber(b.done)&&validNumber(b.total)&&b.done<=b.total&&b.total<=10)
+   if(b.screen==='away')presence.delete(user.id)
+   else presence.set(user.id,{screen:b.screen,skill:b.skill,done:b.done,total:b.total,at:now()})
+   return reply({})
+  }
+  if(path==='/api/roster'){
+   check(admin,'Teacher access required',403)
+   return reply({roster:report()})
   }
   if(path==='/api/save'){
    check(active&&user.id===b.uid,'Session ended. Please log in again.',401)
