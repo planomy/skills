@@ -54,3 +54,6 @@ Set 1: require an introductory phrase containing three distinct adjective–noun
 
 ## Information Adders
 Set 1: students type one of three valid complete information-adding phrases. Years 3–6 include WHO, WHICH, THAT and WHERE in the alternatives. Years 7–12 predominantly use reduced relative clauses, participial, adjective and appositive phrases; retain full relative clauses when appropriate. Vary placement and distinguish essential information from non-essential information through punctuation. Do not reduce the task to pronoun identification or mechanical deletion.
+
+## Phrase Injectors
+Set 1: students type one of three valid sentence-ending phrases that add purpose, motivation, consequence, manner or accompanying action. Vary the injected structures and main sentence openings. Avoid redundant information, dangling modifiers and unsupported causal claims. Introduce thereby, thus, in an attempt to and related constructions at appropriate levels.
