@@ -138,7 +138,7 @@ function practiceRow(r,j,gain){
  let text=q.prompt.replace(/\[([^\]]+)\]/g,'<mark>$1</mark>').replace('__','<mark>　?　</mark>')
  const strip='<span class=hint>'+bank[topic(r.id)].name+' · '+(j+1)+' of '+d.run.rows.length+'</span>'
  let body=''
- if(q.allValid&&r.done&&r.selected)text=q.prompt.replace(/\[([^\]]+)\]/g,'<mark>'+r.selected+'</mark>')
+ if(q.allValid&&r.done&&r.selected)text=q.prompt.replace(/\[([^\]]+)\]/g,'<mark>'+r.selected+'</mark>').replace('__','<mark>'+r.selected+'</mark>')
  if(r.done)body='<button class=good disabled>✓ '+(r.selected||q.answer)+(gain?'　+'+gain:'')+'</button>'
  else if(q.allValid)body='<div class=vocab-options aria-label="Vocabulary suggestions">'+Object.keys(q.feedback).map(w=>'<span>'+w+'</span>').join(' · ')+'</div><form class=word onsubmit="checkWord('+j+',this);return false"><input maxlength=140 name=response id=answer'+j+' autocomplete=off spellcheck=false required aria-label="Type a suggested word" placeholder="Type your chosen word"><button class=blue>Check</button><small class=vocab-retry role=status></small></form>'
  else if(q.wrong)body=r.opts.map((x,k)=>r.tried?.includes(k)?'<button class=bad disabled>✕ '+x+'</button>':btn(x,'answer('+j+','+k+')')).join('')
@@ -194,7 +194,7 @@ Adjectives|Choose the adjective that fits.|A window you can see through:transpar
 Fancy Colours|Match the shade to its colour.|Cerulean:blue|Crimson:red|Emerald:green|Ivory:white|Amber:golden yellow
 Eliminate VERY|Replace both words.|Very tired:exhausted|Very big:enormous|Very scared:terrified|Very hungry:starving|Very small:tiny
 Sophisticated Vocab|Upgrade everyday vocabulary with a precise alternative.|Brave:courageous|Silent:quiet|Rapid:fast|Cheerful:happy|Difficult:hard
-Sensory Language|Which sense is strongest?|A sharp whistle:hearing|A bitter flavour:taste|A rough blanket:touch|A flash of silver:sight|A whiff of smoke:smell
+Sensory Language|Complete the sentence with a vivid sensory phrase.|A sharp whistle:hearing|A bitter flavour:taste|A rough blanket:touch|A flash of silver:sight|A whiff of smoke:smell
 Word Choice|Choose the correct word.|The boat raised its __.:sail|The shop held a __.:sale|We picked a ripe __.:pear|I bought a __ of socks.:pair|The dog wagged its __.:tail
 Quadruple Verbs|Choose the last action that fits.|Diving in, Max kicked, surfaced and __ for air.:gasped|Taking aim, Liv steadied her bow, drew the string and __ the arrow.:released|Opening the book, Ben found his page, sat down and __ aloud.:read|Grabbing a bowl, Jo added flour, cracked an egg and __ the batter.:whisked|Reaching the door, Ali found his key, unlocked the door and __ inside.:stepped
 Triple Descriptors|Choose the third descriptive group.|With its steep cliffs, icy peaks and __, the mountain loomed.:rocky slopes|With its soft fur, pointed ears and __, the kitten purred.:tiny paws|With its brass bell, shiny handlebars and __, the bike gleamed.:silver spokes|With its salty waves, white sand and __, the beach beckoned.:tidal pools|With its tall mast, white sails and __, the yacht glided past.:wooden deck
