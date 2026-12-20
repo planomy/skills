@@ -606,6 +606,7 @@ const table=(titles,rows)=>'<div class=scroll><table><thead><tr>'+titles.map(x=>
 const selectMenu=(label,options,value,action)=>'<select aria-label="'+label+'" onchange="'+action+'">'+options.map(x=>'<option'+(value===x?' selected':'')+'>'+x+'</option>').join('')+'</select>'
 function navigate(index,filter='All students',id=null){
   page=index;filterBy=filter;selected=id;teacherView();window.scrollTo(0,0)
+   if(page===1&&selected===null)refreshRoster()
 }
 function studentLink(p){return link(p.name,'navigate(1,filterBy,'+p.id+')')}
 function plot(rows){
@@ -657,7 +658,7 @@ function students(people){
     const p=people[selected],skills=skillData(p.rounds.filter(r=>r.day<period))
     return link('← Students','navigate(1,filterBy)')+'<h2>'+p.name+' · Years '+bands[p.band]+'</h2><div class=cards>'+card('Questions',p.n,(live?p.completed:p.n/5)+' rounds')+card('Accuracy',p.accuracy,'First attempts')+card('Skills tried',p.skills+'/35','Distinct skills')+card('Minutes',p.minutes,live?'Estimated practice':'Practice time')+'</div><div class=box><h2>Questions answered</h2>'+plot(p.rounds)+'</div>'+table(['Skill','Rounds','Questions','Accuracy'],skills.sort(lowFirst).map(s=>[s.name,live?s.completed:s.n/5,s.n,s.accuracy]))
   }
-  return '<div class=bar>'+selectMenu('Filter students',Object.keys(filters),filterBy,'filterBy=this.value;teacherView()')+'<input type=search placeholder="Find a student" aria-label="Find a student" oninput="searchRows(this.value)">'+(live?'':link('Oliver · local results','navigate(1,filterBy,-1)'))+'</div><small>Change compares first-try accuracy with the previous '+period+' days in percentage points. A dash means there is too little data.</small>'+
+  return '<div class=bar>'+selectMenu('Filter students',Object.keys(filters),filterBy,'filterBy=this.value;teacherView();refreshRoster()')+'<input type=search placeholder="Find a student" aria-label="Find a student" oninput="searchRows(this.value)">'+(live?'':link('Oliver · local results','navigate(1,filterBy,-1)'))+'</div><small>Change compares first-try accuracy with the previous '+period+' days in percentage points. A dash means there is too little data.</small>'+
     table(['Student','Years','Last practice','Current Activity','Questions',live?'Est. minutes':'Minutes','Skills','Accuracy','Change'],people.filter(filters[filterBy]).sort((a,b)=>a.name.localeCompare(b.name)).map(p=>[studentLink(p),bands[p.band],p.active?badge('Online','on'):p.last,activityLabel(p),p.n,p.minutes,p.skills+'/35',p.accuracy,p.change===null?'—':badge((p.change>0?'+':'')+p.change,p.change>0?'on':p.change<0?'warn':'')]))
 }
 function searchRows(value){
