@@ -647,6 +647,7 @@ function choose(i){
  const progress=canResume?d.run.rows.filter(r=>r.done).length+'/'+d.run.rows.length+' completed':'No unfinished set'
  const improve=roundHistory(d.rounds[i]).filter(r=>roundPercent(r)<90).sort((a,b)=>a.number-b.number)
  const matches=bandNumber===1?packs.map((s,j)=>j+baseCount).filter(j=>group(j)===i):[]
+ if(!canResume&&!(d.rounds[i]?.count>0)&&!improve.length&&!matches.length)return start(i)
  const el=document.querySelector('dialog'),close="this.closest('dialog').close();"
  const newAction=matches.length?"toggleSkillPanel(this,'skill-new-panel')":close+'start('+i+')'
  el.innerHTML='<div class=skill-menu><div class=skill-menu-header><h2>'+bank[i].name+'</h2><form method=dialog><button aria-label="Close" title="Close">×</button></form></div><div class=skill-menu-actions>'+
