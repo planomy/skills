@@ -121,6 +121,14 @@ const cleanAnswer=s=>s.trim().replace(/\s+/g,' ').replace(/[‘’]/g,"'").toLow
 function checkWord(j,form){
  const r=d.run.rows[j],q=itemFor(r.id),text=cleanAnswer(form.elements.response.value)
  if(!text||r.done)return
+ if(q.typedChoice){
+  const k=r.opts.findIndex(w=>cleanAnswer(w)===text)
+  if(k<0){form.querySelector('.vocab-retry').textContent='Check the spelling of a suggested alternative and try again.';form.elements.response.focus();return}
+  if(r.tried?.includes(k)){form.querySelector('.vocab-retry').textContent='Choose a different alternative.';return}
+  answer(j,k)
+  document.getElementById('answer'+(r.done?d.run.rows.findIndex(x=>!x.done):j))?.focus({preventScroll:false})
+  return
+ }
  if(q.allValid){
   const selected=Object.keys(q.feedback).find(w=>cleanAnswer(w)===text)
   if(!selected){form.querySelector('.vocab-retry').textContent='Check the spelling of a suggested alternative and try again.';form.elements.response.focus();return}
@@ -139,7 +147,9 @@ function practiceRow(r,j,gain){
  const strip='<span class=hint>'+bank[topic(r.id)].name+' · '+(j+1)+' of '+d.run.rows.length+'</span>'
  let body=''
  if(q.allValid&&r.done&&r.selected)text=q.prompt.replace(/\[([^\]]+)\]/g,'<mark>'+r.selected+'</mark>').replace('__','<mark>'+r.selected+'</mark>')
+ if(q.typedChoice&&r.done)text=q.prompt.replace('__','<mark>'+q.answer+'</mark>')
  if(r.done)body='<button class=good disabled>✓ '+(r.selected||q.answer)+(gain?'　+'+gain:'')+'</button>'
+ else if(q.typedChoice)body='<div class=vocab-options aria-label="Suggested phrases">'+r.opts.map((w,k)=>'<div'+(r.tried?.includes(k)?' style="text-decoration:line-through"':'')+'>'+w+'</div>').join('')+'</div><form class=word onsubmit="checkWord('+j+',this);return false"><input maxlength=140 name=response id=answer'+j+' autocomplete=off spellcheck=false required aria-label="Type a suggested phrase" placeholder="Type your chosen phrase"><button class=blue>Check</button><small class=vocab-retry role=status></small></form>'
  else if(q.allValid)body='<div class=vocab-options aria-label="Vocabulary suggestions">'+Object.keys(q.feedback).map(w=>'<span>'+w+'</span>').join(' · ')+'</div><form class=word onsubmit="checkWord('+j+',this);return false"><input maxlength=140 name=response id=answer'+j+' autocomplete=off spellcheck=false required aria-label="Type a suggested alternative" placeholder="Type your chosen alternative"><button class=blue>Check</button><small class=vocab-retry role=status></small></form>'
  else if(q.wrong)body=r.opts.map((x,k)=>r.tried?.includes(k)?'<button class=bad disabled>✕ '+x+'</button>':btn(x,'answer('+j+','+k+')')).join('')
  else{
@@ -215,7 +225,7 @@ Stop Words|Which word can go without changing the fact?|The dog actually barked.
 Concise Writing|Choose the shorter equivalent.|At this point in time:now|In the event that:if|Due to the fact that:because|Prior to:before|In order to:to
 Figurative Language|Identify the technique.|Her smile was like sunshine.:Simile|The classroom was a zoo.:Metaphor|The wind whispered my name.:Personification|Six slippery snakes slid south.:Alliteration|Pop! Bang! Hiss!:Onomatopoeia
 Story Sentences|Choose the sentence that performs the requested narrative function.|Ben slammed the gate.:Action|His coat was long and grey.:Description|Could the map be wrong, he wondered.:Thinking|He felt utterly alone.:Feeling|An uneasy silence hung over the town.:Atmosphere
-Show, Don’t Tell|Choose the detail that best shows the feeling.|Nervous:Her knees trembled before the speech.|Angry:He clenched his fists and slammed the door.|Exhausted:His eyelids kept drooping.|Excited:She bounced as the tickets arrived.|Embarrassed:His cheeks burned as everyone laughed.
+Show, Don’t Tell|Type the phrase that best shows the requested quality.|Nervous:Her knees trembled before the speech.|Angry:He clenched his fists and slammed the door.|Exhausted:His eyelids kept drooping.|Excited:She bounced as the tickets arrived.|Embarrassed:His cheeks burned as everyone laughed.
 Super Dooper|Choose the next paragraph in the six-part story.|After WHO:WHERE|After WHERE:WHAT|After WHAT:TENSION|After TENSION:COMPLICATION|After COMPLICATION:RESOLUTION
 Powerful Hooks|Match the opening to its topic.|School starting later:Why does learning begin before we are awake?|Plastic waste:That bottle could outlive us all.|Free reading:One library card unlocks a thousand worlds.|Road safety:One speeding car. One school crossing.|Playgrounds:Where did all the swings go?
 Persuasive Starts|Choose a starter for the stated purpose.|Introduce the first reason:Firstly|Add another reason:Furthermore|Introduce a contrast:However|Introduce an example:For instance|Wrap up the argument:In conclusion
