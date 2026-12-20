@@ -207,6 +207,16 @@ body:has(.teacher) header{background:#fff}
 .teacher nav .selected,.teacher nav .selected:hover{background:#104ed2;color:#fff}
 .teacher nav button:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .teacher .cards .box:first-child{border-color:transparent}
+/* Student dashboard: same neutral canvas, with familiar skill colours. */
+html:has(.dashboard),body:has(.dashboard),main:has(.dashboard){background:#f2f4f7}
+body:has(.dashboard){min-height:100vh}
+body:has(.dashboard) header{background:#fff}
+.dashboard .stat-card:not(.points-card){background:#fff}
+.dashboard .stat-card:not(.points-card),.dashboard .skill-tile:not(.mastered):not(.resuming){border-color:#e0e4e9}
+.dashboard .stat-card,.dashboard .skill-tile{box-shadow:0 3px 12px #20304712,0 1px 3px #20304708}
+.dashboard .skill-tile:hover{border-color:var(--ink)}
+.dashboard .dashboard-tools button,#practice-level{border-color:#dfe3e8}
+.dashboard .dashboard-tools button:hover,#practice-level:hover{border-color:#245a96}
 </style><header></header><main><h1>Skills Lab</h1><p>This activity needs JavaScript. If you’re viewing a file preview, download this HTML file and open it in Safari or Chrome.</p></main><dialog></dialog><script src="backend/sets.js"></script><script>
 const live=window.LAB
 const registeredBand=live?.band??1
