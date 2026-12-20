@@ -99,3 +99,6 @@ Set 1: ten questions per band, three BE action constructions, three BE descripti
 
 ## Stop Words
 Set 1 targets chains rather than individual redundant words. Ten per band, one to three valid typed alternatives; every replacement must be shorter, with at least 50% reduction in the highlighted construction for this set. Highlight the complete replaceable phrase, preserve meaning and grammatical fit, and show measured phrase reduction in feedback. Do not manufacture synonyms. Future mastery may require independent rewriting; assessment is not yet implemented.
+
+## Concise Writing (formerly Tight Writing)
+Distinguish global sentence restructuring from local stop-word chain replacement. Set 1 uses three grammatical complete-sentence choices: one most concise meaning-preserving rewrite, one shorter but information-losing distractor, one meaning-preserving but wordier distractor. Randomise choices using existing multiple-choice mechanism. Provide diagnostic feedback. Preserve stable IDs. Independent rewriting reserved for mastery.
