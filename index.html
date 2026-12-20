@@ -156,6 +156,21 @@ body:has(.dashboard){max-width:1660px}
 .stop-message:empty{display:none}
 .stop-panel .answer-result{padding:0}
 @media(max-width:900px){.stop-panel{padding:2px}.stop-copy textarea{min-height:74px}}
+
+/* Persuasive hook glossary: inline definition and full Teach Me guide. */
+.hook-instruction{position:relative}
+.hook-term-wrap{display:inline}
+.q .hook-term,.q .hook-term:hover{display:inline;padding:0 2px;border:0;border-radius:4px;background:transparent;color:#fff;font:inherit;font-weight:800;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:4px;cursor:help}
+.q .hook-term:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.hook-tip{display:none;position:absolute;z-index:25;left:0;top:calc(100% + 5px);width:min(360px,100%);padding:12px 14px;background:#fff;color:#142a50;border:1px solid #C8D8EF;box-shadow:0 5px 16px #0b234c24;border-radius:12px;font-size:14px;font-weight:500;line-height:1.45;text-align:left}
+.hook-term-wrap:hover .hook-tip,.hook-term:focus-visible+.hook-tip,.hook-term-wrap.open .hook-tip{display:block}
+.hook-tip b{display:block;color:#245dcc;font-size:14px;margin-bottom:4px}
+dialog:has(.hook-guide){width:min(700px,92%);max-height:85vh;overflow:auto}
+.hook-guide{display:grid;gap:9px;margin:16px 0 0;padding:0}
+.hook-guide>div{background:#f3f6fb;border:1px solid #d7e3f4;border-radius:12px;padding:10px 13px}
+.hook-guide dt{font-weight:750;color:#154eb1;margin-bottom:3px}
+.hook-guide dd{margin:0;color:#142a50;font-size:14px;line-height:1.45}
+.hook-guide .hook-example{margin-top:5px;font-style:italic;color:#52658a}
 </style><header></header><main><h1>Skills Lab</h1><p>This activity needs JavaScript. If you’re viewing a file preview, download this HTML file and open it in Safari or Chrome.</p></main><dialog></dialog><script src="backend/sets.js"></script><script>
 const live=window.LAB
 const bandNumber=live?.band??1
@@ -213,6 +228,27 @@ function practiceInstructions(run){
  const tip=run.i>=0?(modern?courses[bandNumber][run.i]?.tip:bank[run.i]?.h):'Follow the instruction for each skill. Teach Me covers the first unfinished question.'
  return tip?'<p class=set-instruction>'+tip+'</p>':''
 }
+const hookDefinitions={"rhetorical question":["a ","A question asked to make the audience think, rather than to obtain an answer.","Should every child have a safe place to play?","How can a society claim to value equality while tolerating exclusion?"],"direct address":["","Speak straight to the audience using words such as you or your.","You deserve a playground where you feel safe.","Your choices influence the kind of community we become."],"personification":["","Give a non-human object or idea a human quality or action.","The overflowing bin groaned beneath the rubbish.","The neglected river cries out for restoration."],"metaphor":["a ","Describe one thing as another to create a vivid comparison, without using like or as.","Kindness is a seed that grows.","A free press is a shield against unchecked authority."],"sound":["","Open with a sound to capture attention and draw the audience into the situation.","Splash! Another bottle lands in the creek.","Clang! The factory gates close for the final time."],"scenario":["a ","Present a brief situation that helps the audience picture the issue and understand its consequences.","A child arrives at school without breakfast and struggles to concentrate.","A qualified graduate submits application after application, receiving no response because of a disability."],"imperative":["an ","Begin with a command or instruction that urges the audience to think or act.","Protect our playground.","Question the evidence before accepting a claim."],"contrast":["","Place two different or opposing ideas side by side to emphasise their difference.","Some children have a full lunchbox; others have none.","We demand transparency from others while defending our own secrecy."],"paradox":["a ","Present an idea that seems contradictory at first but reveals a deeper truth.","Sometimes slowing down helps you get more done.","The pursuit of absolute security can undermine the freedoms it seeks to protect."],"provocative statement":["a ","Make a bold or surprising claim that challenges the audience's thinking and invites a response.","Homework should never be more important than family time.","A society's success should be measured by its treatment of the vulnerable, not its wealth."]}
+function hookInstruction(r){
+ if(topic(r.id)!==28)return null
+ const match=itemFor(r.id)?.prompt.match(/^(.+?)\s*·\s*Choose the hook using ([^.]+)\.$/)
+ return match&&Object.hasOwn(hookDefinitions,match[2])?{topic:match[1],type:match[2]}:null
+}
+function hookExample(type){return hookDefinitions[type][bandNumber>=3?3:2]}
+function toggleHookTip(button){
+ const wrap=button.parentElement,open=wrap.classList.toggle('open')
+ button.setAttribute('aria-expanded',String(open))
+}
+function closeHookTip(event,button){
+ if(event.key==='Escape'){button.parentElement.classList.remove('open');button.setAttribute('aria-expanded','false');button.blur()}
+}
+function renderHookPrompt(hook,j){
+ const type=hook.type,[article,definition]=hookDefinitions[type]
+ return '<div class=hook-instruction>Choose the hook using '+article+'<span class=hook-term-wrap><button type=button class=hook-term aria-expanded=false aria-describedby="hook-tip-'+j+'" onclick="toggleHookTip(this)" onkeydown="closeHookTip(event,this)">'+escapeStop(type)+'</button><span class=hook-tip id="hook-tip-'+j+'" role=tooltip><b>'+escapeStop(type.charAt(0).toUpperCase()+type.slice(1))+'</b>'+escapeStop(definition)+'<br><i>Example: '+escapeStop(hookExample(type))+'</i></span></span>.</div>'
+}
+function hookGuide(){
+ return '<p>A persuasive hook captures attention and introduces an issue. Identify the technique in each question. Use the definitions below to distinguish the ten types.</p><dl class=hook-guide>'+Object.entries(hookDefinitions).map(([type,[article,definition]])=>'<div><dt>'+escapeStop(type.charAt(0).toUpperCase()+type.slice(1))+'</dt><dd>'+escapeStop(definition)+'</dd><dd class=hook-example>'+escapeStop(hookExample(type))+'</dd></div>').join('')+'</dl>'
+}
 function showInstruction(r){
  const skill=topic(r.id)
  if(skill!==26&&skill!==27)return null
@@ -233,7 +269,7 @@ function resultLabel(r,answer){
  const points=Math.max(0,(10-5*(r.tried?.length||0)))
  return '<div class=answer-result role=status><span>✓ '+answer+'</span><span class=earned>+'+points+'</span></div>'
 }
-function questionLabel(r,j){const show=showInstruction(r);return '<span class=hint>Question '+(j+1)+(d.run.i<0?' · '+bank[topic(r.id)].name:'')+(show?' · '+show[1]:'')+'</span>'}
+function questionLabel(r,j){const show=showInstruction(r),hook=hookInstruction(r);return '<span class=hint>Question '+(j+1)+(d.run.i<0?' · '+bank[topic(r.id)].name:'')+(show?' · '+show[1]:'')+(hook?' · '+escapeStop(hook.topic):'')+'</span>'}
 function escapeStop(text){return String(text).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
 function stopTargets(q){return stopParts(q.prompt).map((part,index)=>isStopWord(part)?index:-1).filter(index=>index>=0)}
 function stopReady(r,q){return r.done||stopTargets(q).every(index=>r.stopPicked?.includes(index))}
@@ -306,7 +342,8 @@ function practiceRow(r,j,gain){
  const q=itemFor(r.id),attempts=r.tried?.length||0
  if(q.stopActivity)return stopWordRow(r,j,q)
  let text=displayPrompt(r).replace(/\[([^\]]+)\]/g,'<mark>$1</mark>').replace('__','<mark>　?　</mark>')
- const strip=questionLabel(r,j)
+ const strip=questionLabel(r,j),hook=hookInstruction(r)
+ if(hook)text=renderHookPrompt(hook,j)
  let body=''
  if(q.allValid&&r.done&&r.selected)text=displayPrompt(r).replace(/\[([^\]]+)\]/g,'<mark>'+r.selected+'</mark>').replace('__','<mark>'+r.selected+'</mark>')
  if(q.typedChoice&&r.done)text=displayPrompt(r).replace('__','<mark>'+q.answer+'</mark>')
@@ -518,7 +555,7 @@ function retryRound(i,number){
 }
 function help(i){
 let el=document.querySelector('dialog')
-el.innerHTML='<form method=dialog><button style="float:right">Close</button></form><h2>'+bank[i].name+'</h2><p>'+(courses[bandNumber][i]?.tip||tips[i])+'</p>'
+el.innerHTML='<form method=dialog><button style="float:right">Close</button></form><h2>'+bank[i].name+'</h2>'+(group(i)===28?hookGuide():'<p>'+(courses[bandNumber][i]?.tip||tips[i])+'</p>')
 el.showModal()
 }
 function clue(r){
