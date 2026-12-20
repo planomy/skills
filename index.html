@@ -45,6 +45,7 @@ body:has(.dashboard){max-width:1660px}
 @media(max-width:480px){.stat-card{padding:10px}.stat-card h2{font-size:12px}.stat-card small{font-size:10px}.accuracy-ring{display:none}.dashboard-kpis{gap:6px}}
 .dashboard-tools{margin:0;gap:8px}
 .dashboard-tools button{padding:7px 12px}
+ #practice-level{font-family:inherit;font-size:clamp(13px,1.05vw,17px);font-weight:600;color:#245a96;border:1px solid #b9d1f7;border-radius:9px;padding:6px 9px;background:#fff;vertical-align:middle;cursor:pointer;margin-left:5px;max-width:100%}
 .dashboard-groups{display:grid;gap:8px}
 .skill-group{display:grid;grid-template-columns:minmax(118px,1.06fr) repeat(7,minmax(0,1fr));gap:7px}
 .skill-group h3{background:var(--tint);color:var(--ink);border-inline-start:4px solid var(--ink);border-radius:12px;margin:0;padding:9px 11px;display:flex;align-items:center;font-size:14px;line-height:1.2}
@@ -194,7 +195,8 @@ dialog:has(.skill-menu){width:min(650px,94%);padding:20px;max-height:85vh;overfl
 @media(max-width:480px){dialog:has(.skill-menu){padding:14px}.skill-menu-actions{gap:5px}.skill-menu-actions .skill-option{min-height:80px;padding:7px 4px;border-radius:10px}}
 </style><header></header><main><h1>Skills Lab</h1><p>This activity needs JavaScript. If you’re viewing a file preview, download this HTML file and open it in Safari or Chrome.</p></main><dialog></dialog><script src="backend/sets.js"></script><script>
 const live=window.LAB
-const bandNumber=live?.band??1
+const registeredBand=live?.band??1
+let bandNumber=registeredBand
 // Stop Words uses its own two-stage question format at the existing skill index.
 const stopWords=new Set("a an the and but or so yet nor for to of in on at by as up out off with from into onto over under about after since until is am are was were be been being has have had do does did done can could may might must will would shall need ought i you he she it we they me him her us them my your his our their its mine yours this that these those which who whom whose what where when why how if than not no yes all any some each every both few many much more most less very just only even quite too also still then now here there again once such should really".split(" "))
 const stopData=[[["The dog was running as fast as it could across the grass.","The dog raced across the grass."],["The little boy was very happy when he got his new bike.","The boy grinned at his new bike."],["There was a bird that was sitting on the branch of the tree.","A bird perched on the tree branch."],["The rain was coming down so hard that the path was wet.","Heavy rain soaked the path."],["The girl was able to climb to the top of the hill.","The girl climbed the hill."],["The cat went into the box and then it fell asleep.","The cat climbed inside the box and slept."],["It was a very cold day and the wind was blowing hard.","An icy wind howled."],["The boy was looking at the sky and he saw a bright star.","The boy spotted a bright star overhead."],["The big waves came up onto the beach and made the sand wet.","Huge waves soaked the beach."],["The children were very quiet as they went into the library.","The children tiptoed into the library."]],[["The frightened rabbit was trying to get away from the fox that was chasing it.","The frightened rabbit sprinted away from the pursuing fox."],["The old gate was making a loud sound as it was being opened.","The old gate creaked as it opened."],["There were a lot of people who came to the hall to hear the speech.","A large crowd gathered inside the hall for the speech."],["The clouds were very dark and they were moving across the sky very quickly.","Dark clouds swept rapidly across the sky."],["The girl was so nervous that she could not make herself speak to the crowd.","Nervousness silenced the girl before the crowd."],["The students had to go to the creek so they could collect samples of the water.","The students visited the creek to collect water samples."],["The light from the moon was shining on the water and made it look silver.","Moonlight transformed the water into shimmering silver."],["The boy got his bag and then he ran out of the house.","Grabbing his bag, the boy dashed outside."],["The school should have a garden so that the students can learn how to grow vegetables.","A school garden would teach students vegetable-growing skills."],["The horse was moving slowly along the path because it was very tired.","Exhausted, the horse trudged along the path."]],[["The writer is trying to show that the character is lonely and that she does not have anyone that she can talk to.","The writer depicts the character's loneliness through her emotional isolation and absence of companionship."],["The man was feeling angry because of the fact that his friend had not told him the truth.","His friend's dishonesty enraged him."],["The waves were so powerful that they were able to break apart the rocks that were near the coast.","Powerful waves fractured the coastal rocks."],["The school should have more trees so that the students can have somewhere that is cool during lunch.","Planting additional trees would provide cooler lunchtime spaces for students."],["The girl was looking down at the floor because she did not want to look at him.","Avoiding his gaze, the girl stared at the floor."],["The music in the film is used to make the people who are watching feel more nervous.","The film's soundtrack intensifies the audience's anxiety."],["When the rain began to fall, the hikers had to find a place where they could stay dry.","As rain fell, the hikers searched for shelter."],["The character is not sure about what she should do because she has to make a difficult choice.","The character struggles with a difficult decision."],["There are many people who think that the park should be kept as a place for children to play.","Many people support preserving the park for children's recreation."],["The person who wrote the poem is trying to make the reader understand how sad the loss of a friend can be.","The poet conveys the grief of losing a friend."]],[["The author uses the setting of the empty house so that the reader can see that the character is very lonely.","The author's deserted setting emphasises the character's isolation."],["The director has used the dim lighting so that the people who are watching can understand that the character is in danger.","The director's dim lighting signals danger to the audience."],["The speaker uses the word we so that the people listening can feel that they are part of the issue.","The speaker's inclusive pronoun 'we' positions listeners as participants in the issue."],["The way that the character speaks to his brother shows that he does not have much respect for him.","The character's dialogue reveals his disrespect towards his brother."],["The writer is trying to show that people can be harmed by the way that other people judge them.","The writer exposes the damaging consequences of judgement."],["The music gets louder as the scene goes on so that it makes the audience feel that the danger is getting closer.","The soundtrack's increasing volume intensifies the audience's sense of approaching danger."],["The author has used the image of a cage to show that the character is not able to make her own choices.","The cage symbolises the character's restricted autonomy."],["The narrator only tells the story from her point of view so that we do not know what the other characters are thinking.","The narrator's limited perspective conceals other characters' thoughts."],["The speaker uses a question at the end of the speech so that people can think about what they should do next.","The speaker's concluding rhetorical question encourages listeners to consider their next action."],["The fact that the two characters react in different ways to the same event shows that they do not have the same values.","The characters' contrasting reactions reveal their divergent values."]],[["The author has used the image of the locked door to show that the character is unable to escape from the expectations that are placed on her by society. This is used to make the reader think about the way that society can limit people.","The locked door symbolises the character's confinement within societal expectations, prompting readers to confront restrictions on individual autonomy."],["The director shows the character from a low angle so that the audience can see that he has a lot of power over the other characters. This makes the scene feel as though he is in control.","Low-angle framing establishes the character's dominance, positioning audiences to recognise his authority over others."],["The speaker makes use of the pronoun we because she wants the audience to feel that they are all part of the same problem and that they can do something about it.","The speaker's inclusive pronoun 'we' constructs collective responsibility, encouraging audiences to participate in addressing the shared problem."],["The author does not let the reader know what the other characters are thinking. This means that the reader has to see the events in the story from the point of view of the narrator.","Restricted narration confines readers to the narrator's perspective, withholding access to other characters' thoughts."],["The character is shown to be silent when the other people are being treated badly. This is used to show that people can play a part in injustice even when they do not do anything themselves.","The character's silence foregrounds passive complicity, exposing how inaction perpetuates injustice."],["The poet keeps using the image of the sea throughout the poem to show that the memories of the past keep coming back to the person who is speaking.","Recurring maritime imagery conveys the speaker's persistent recollections of the past."],["The character begins the story as a person who believes that success is all about how much money he has. By the end of the story, he comes to see that his relationships are of greater importance to him.","The protagonist's transformation challenges materialistic definitions of success, privileging meaningful relationships over financial wealth."],["The writer puts the two descriptions of the neighbourhood next to each other so that the reader can see that people who live in the same place can have very different experiences of it.","Juxtaposed descriptions expose contrasting experiences within the same neighbourhood, complicating readers' understanding of shared environments."],["The speaker uses facts about the number of people who have lost their jobs to show that the issue is not just something that affects a few individuals. This helps the audience see how large the problem is.","Employment statistics establish the issue's widespread consequences, compelling audiences to recognise its systemic scale."],["The film ends without telling us whether the character has made the right choice. This means that the audience has to think about the decision for themselves rather than being told what to believe.","The ambiguous ending invites audiences to independently evaluate the protagonist's decision, resisting a prescribed moral judgement."]]]
@@ -392,7 +394,7 @@ function stopWordRow(r,j,q){
 let stopSaveTimer
 function queueStopSave(){
  clearTimeout(stopSaveTimer)
- stopSaveTimer=setTimeout(()=>{if(live){if(!live.admin)syncProgress()}else try{localStorage.setItem('lab56v5',JSON.stringify(d))}catch{}},650)
+ stopSaveTimer=setTimeout(()=>{if(live){if(!live.admin)syncProgress()}else try{saveLocal()}catch{}},650)
 }
 function replaceStopRow(j,focusId){
  const r=d.run.rows[j],q=itemFor(r.id),node=document.getElementById('stop-row-'+j)
@@ -471,7 +473,7 @@ async function request(action,data={}){
  return out
 }
 function syncProgress(){
- const state=JSON.stringify({run:d.run,miss:d.miss,log:d.log,rounds:d.rounds})
+ const state=JSON.stringify(progressState())
  if(lastSaved===state||saveError)return
  lastSaved=state
  pending++
@@ -531,15 +533,23 @@ Modality|Choose the expression matching the clue.|Obligation • Schools __ prov
 Using Evidence|Which evidence directly supports the claim?|Shade cools playgrounds.:The shaded bench measured 8°C cooler.|Students want a library club.:Most pupils voted to join the club.|The new bus saves time.:The trip now takes ten fewer minutes.|Our garden attracts wildlife.:We counted twice as many butterflies.|The refill station cuts waste.:Fewer bottles appeared in the bins.
 Punctuation|Choose the missing mark.|Where is my hat__:question mark|I packed apples__ pears and plums.:comma|The dog__s collar is red.:apostrophe|I need three things__ glue, paper and string.:colon|The sun has set__ (plain statement):full stop
 Grammar|Choose the missing word.|Yesterday we __ to the pool.:went|The dogs __ barking now.:are|My sister __ a new bike.:has|I __ ready now.:am|Tomorrow we __ visit Gran.:will`.split('\n').map(r=>{let [name,h,...a]=r.split('|');return {name,h,a:a.map(v=>v.split(':'))}})
-let d = {log: [], miss: [], run: null}
+const emptyLevel=()=>({log:[],miss:[],run:null,rounds:{}})
+let savedState = emptyLevel()
 let local = true
 try {
   const savedProgress = live ? null : localStorage.getItem('lab56v5') ?? localStorage.getItem('lab56')
-  if (savedProgress) d = JSON.parse(savedProgress) ?? d
+  if (savedProgress) savedState = JSON.parse(savedProgress) ?? savedState
 } catch {
   local = false
 }
-if(live){if(live.state)d=live.state;d.packs=live.packs}
+if(live?.state)savedState=live.state
+const validBand=n=>Number.isInteger(n)&&n>=0&&n<5
+const levels=savedState.levels??{[registeredBand]:{log:savedState.log??[],miss:savedState.miss??[],run:savedState.run??null,rounds:savedState.rounds??{}}}
+bandNumber=validBand(savedState.practiceBand)?savedState.practiceBand:registeredBand
+let d=levels[bandNumber]??=emptyLevel()
+const progressState=()=>({levels,practiceBand:bandNumber})
+const allLog=()=>Object.values(levels).flatMap(level=>level.log)
+const saveLocal=()=>localStorage.setItem('lab56v5',JSON.stringify({...progressState(),packs}))
 let m=document.querySelector('main'),mode='home',stats=a=>[a.length,a.length?Math.round(100*a.filter(x=>x.ok).length/a.length)+'%':'–',a.reduce((s,x)=>s+x.p,0)],mix=a=>a.map(x=>[Math.random(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]),ids=bank.flatMap((_,i)=>[0,1,2,3,4].map(j=>i*5+j)),skill=id=>bank[topic(id)],pair=answerPair,btn=(t,f,c='')=>'<button class="'+c+'" onclick="'+f+'">'+t+'</button>'
 const tips=`Replace the whole phrase. Keep the speed, direction and manner of movement. A kite flew round and round → A kite circled.
 Find a property you can picture. A brittle twig snaps easily.
@@ -577,7 +587,7 @@ Choose evidence that measures the exact claim. To show a route is shorter, compa
 Read the whole sentence. A direct question needs a question mark. A colon can introduce a list after a complete clause.
 Check the subject and the time clue together. Yesterday she walked. Tomorrow she will walk.`.split('\n')
 const legacySkillNames={"Powerful Verbs":0,"Adjectives":1,"Fancy Colours":2,"Eliminate VERY":3,"Sophisticated Vocab":4,"Synonyms":4,"Sensory Language":5,"Replacing Adverbs":6,"Quadruple Verbs":7,"Triple Descriptors":8,"Information Adders":9,"Phrase Injectors":10,"Double Hand":11,"A / And / Name":12,"Em Dash Descriptors":13,"Context Starts":14,"WHERE Starts":15,"WHEN Starts":16,"WHY Starts":17,"Verb Starts":18,"Feeling Starts":19,"Advanced Starts":20,"Weak Verbs":21,"Stop Words":22,"Concise Writing":23,"Figurative Language":24,"Story Sentences":25,"Author Sentences":25,"Show, Don’t Tell":26,"Super Dooper":27,"Powerful Hooks":28,"Persuasive Starts":29,"Persuasive Devices":30,"Powerful Opinions":31,"Supporting Arguments":32,"Punctuation":33,"Sentence Repair":34,"Word Choice":6,"PREP Starts":14,"Other Starts":20,"Small Words":21,"Tight Writing":23,"Building Tension":27}
-const packs=d.packs??=[],baseCount=bank.length,group=i=>i<baseCount?i:(legacySkillNames[packs[i-baseCount]?.skill]??bank.findIndex(s=>s.name===packs[i-baseCount]?.skill))
+const packs=live?.packs??savedState.packs??[],baseCount=bank.length,group=i=>i<baseCount?i:(legacySkillNames[packs[i-baseCount]?.skill]??bank.findIndex(s=>s.name===packs[i-baseCount]?.skill))
 function attach(s){
 let i=bank.length
 bank.push({name:s.skill,h:s.instruction,a:s.items.map(q=>[q.prompt,q.answer,...q.options.filter(x=>x!==q.answer)])})
@@ -586,15 +596,31 @@ s.items.forEach((_,j)=>ids.push(i*5+j))
 }
 packs.forEach(attach)
 bank[27].name='Building Tension'
-const activeIds=bank.slice(0,baseCount).flatMap((_,i)=>courseIds(i))
-if(bandNumber===1)activeIds.push(...ids.slice(baseCount*5))
-ids.push(...activeIds.filter(id=>id>=offset))
-if (d.run) {
+let activeIds=[]
+const legacyIds=ids.slice()
+function refreshLevel(){
+  const extraIds=packs.flatMap((_,i)=>Array.from({length:5},(_,j)=>(i+baseCount)*5+j))
+  activeIds=bank.slice(0,baseCount).flatMap((_,i)=>courseIds(i))
+  if(bandNumber===1)activeIds.push(...extraIds)
+  ids=[...legacyIds.filter(id=>id<baseCount*5),...(bandNumber===1?extraIds:[]),...activeIds.filter(id=>id>=offset)]
+  d.rounds??={}
+  if (d.run) {
   const validRows = Array.isArray(d.run.rows) && d.run.rows.length > 0 &&
     d.run.rows.every(row => row && ids.includes(row.id) && Array.isArray(row.opts) &&
       row.opts.includes(pair(row.id)[1]) &&
       (!itemFor(row.id)?.wrong || (row.opts.length === pair(row.id).length - 1 && row.opts.every(option => pair(row.id).slice(1).includes(option)))))
   if (!validRows) d.run = null
+  }
+}
+refreshLevel()
+function switchLevel(value){
+ const next=Number(value)
+ if(!validBand(next)||next===bandNumber||mode!=='home')return
+ bandNumber=next
+ d=levels[next]??=emptyLevel()
+ refreshLevel()
+ draw(0)
+ document.getElementById('practice-level')?.focus({preventScroll:true})
 }
 function validate(a){
 if(!Array.isArray(a)||!a.length)throw Error('Expected a JSON array of sets.')
@@ -626,7 +652,7 @@ for(let s of a){let el=document.createElement('details');el.open=a.length===1
 el.innerHTML='<summary>'+s.skill+' · '+s.setId+'</summary><p>'+s.instruction+'</p>'+s.items.map(q=>{let k=q.prompt.trim().toLowerCase();if(seen.has(k))n++;seen.add(k);return '<p>'+q.prompt+' → <b>'+q.answer+'</b></p>'}).join('');box.append(el)}
 let p=document.createElement('p');p.textContent=a.length+(a.length===1?' set · ':' sets · ')+a.length*5+' questions · '+n+' repeated prompts. Existing sets will remain available.';box.append(p)
 let b=document.createElement('button');b.className='blue';b.textContent=live?'Import for class':local?'Import into this browser':'Import for this session'
-b.onclick=async()=>{validate(a);if(live){try{b.disabled=true;await request('manage',{packs:[...packs,...a]})}catch(e){box.textContent=e.message;return}}packs.push(...a);a.forEach(attach);draw(2);document.getElementById('preview').textContent='Imported '+a.length+(a.length===1?' set. ':' sets. ')+(live?'Saved for class.':local?'Saved locally.':'Session only.')}
+b.onclick=async()=>{validate(a);if(live){try{b.disabled=true;await request('manage',{packs:[...packs,...a]})}catch(e){box.textContent=e.message;return}}packs.push(...a);a.forEach(attach);refreshLevel();draw(2);document.getElementById('preview').textContent='Imported '+a.length+(a.length===1?' set. ':' sets. ')+(live?'Saved for class.':local?'Saved locally.':'Session only.')}
 box.append(b)
 }catch(err){box.textContent=err.message}
 }
@@ -814,7 +840,7 @@ function dashboardCharts(summary, points, accuracy, now = new Date()) {
     return {day, count: 0}
   })
   const dayCounts = new Map(days.map(record => [record.day.toDateString(), record]))
-  for (const {time} of d.log) {
+  for (const {time} of allLog()) {
     if (!Number.isFinite(time) || time > +now) continue
     const record = dayCounts.get(new Date(time).toDateString())
     if (record) record.count++
@@ -833,15 +859,15 @@ function dashboardCharts(summary, points, accuracy, now = new Date()) {
     return '<li><span>' + title + '</span><span class=coverage-track aria-hidden=true style="--bar:' + ink +
       ';--fill:' + (count / 7 * 100) + '%"><span></span></span><b>' + count + '/7</b></li>'
   }).join('')
-  return '<div class=dashboard-kpis><section class="stat-card points-card"><h2>POINTS</h2><div class=stat-number>' +
+  return '<div class=dashboard-kpis><section class="stat-card points-card"><h2>LIFETIME POINTS</h2><div class=stat-number>' +
     points.toLocaleString('en-AU') + '</div></section>' +
-    '<section class="stat-card accuracy-card"><div><h2>ACCURACY</h2><div class=stat-number>' + accuracy +
+    '<section class="stat-card accuracy-card"><div><h2>ACCURACY · YEARS ' + bands[bandNumber] + '</h2><div class=stat-number>' + accuracy +
     '</div></div><div class=accuracy-ring aria-hidden=true style="--accuracy:' + (parseInt(accuracy, 10) || 0) +
     '%"></div></section><section class=stat-card><h2 title="At least one completed round">Skills completed</h2><div class=stat-number>' + tried +
     ' <small style="display:inline;font-size:.43em;letter-spacing:0">of ' + baseCount +
     '</small></div><div class="coverage-track skill-count-track" aria-hidden=true style="--fill:' +
     (tried / baseCount * 100) + '%"><span></span></div></section></div>' +
-    '<div class=dashboard-charts><section class=stat-card><div class=chart-heading><h2>Practice activity</h2><small>' +
+    '<div class=dashboard-charts><section class=stat-card><div class=chart-heading><h2>Practice activity · all levels</h2><small>' +
     weeklyTotal + (weeklyTotal === 1 ? ' attempt' : ' attempts') + ' in the last 7 days</small></div><ul class=daily-chart>' +
     daily + '</ul></section><section class=stat-card><div class=chart-heading><h2>Skills completed by group</h2><small>At least one round</small></div><ul class=coverage-list>' +
     coverage + '</ul></section></div>'
@@ -867,7 +893,7 @@ function renderDashboard(run, done, points, accuracy) {
     return '<section class=skill-group style="--tint:' + tint + ';--ink:' + ink + '"><h3>' + title + '</h3>' + buttons + '</section>'
   }).join('')
   return '<div class=dashboard>' + dashboardCharts(summary, points, accuracy) +
-    '<div class="bar dashboard-tools"><h2>Explore skills <small>Years '+bands[bandNumber]+'</small></h2>' +
+    '<div class="bar dashboard-tools"><h2>Explore skills <select id=practice-level aria-label="Practice level" onchange="switchLevel(this.value)">'+bands.map((band,i)=>'<option value="'+i+'"'+(i===bandNumber?' selected':'')+'>Years '+band+'</option>').join('')+'</select></h2>' +
     (resume&&run.i===-1?btn('Mixed practice · '+resumeLabel,'resumePractice()','resume-action'):btn('Mixed practice','start(-1)')) +
     (resume&&run.i===-2?btn('Review mistakes · '+resumeLabel,'resumePractice()','resume-action'):d.miss.length?btn('Review mistakes · '+d.miss.length,'start(-2)'):'<button disabled>Review mistakes</button>') +
     btn('Surprise me','start(Math.floor(Math.random()*baseCount))') +
@@ -910,7 +936,7 @@ function updateProfile(id,key,value){
   try{localStorage.setItem('skillsDemoProfiles',JSON.stringify(profiles))}catch{local=false}
   teacherView()
 }
-let page=0,filterBy='All students',period=7,selected=null,skillOrder='Lowest accuracy'
+let page=0,filterBy='All students',period=7,selected=null,skillOrder='Lowest accuracy',reportBand='All levels'
 let allRounds=roster.flatMap(p=>p.rounds.map(r=>({...r,student:p.id})))
 function totals(rows){
   const n=rows.length*(live?1:5)
@@ -938,7 +964,7 @@ const ring=rate=>'<span class=ring style="--val:'+(rate||0)+'%"></span>'
 const table=(titles,rows)=>'<div class=scroll><table><thead><tr>'+titles.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(cell=>'<td>'+cell+'</td>').join('')+'</tr>').join('')+'</tbody></table>'+(rows.length?'':'<p>No matches for this filter.</p>')+'</div>'
 const selectMenu=(label,options,value,action)=>'<select aria-label="'+label+'" onchange="'+action+'">'+options.map(x=>'<option'+(value===x?' selected':'')+'>'+x+'</option>').join('')+'</select>'
 function navigate(index,filter='All students',id=null){
-  page=index;filterBy=filter;selected=id;teacherView();window.scrollTo(0,0)
+  page=index;filterBy=filter;selected=id;reportBand='All levels';teacherView();window.scrollTo(0,0)
    if(page===1&&selected===null)refreshRoster()
 }
 function studentLink(p){return link(p.name,'navigate(1,filterBy,'+p.id+')')}
@@ -978,9 +1004,10 @@ function overview(people,rows){
 function activityLabel(p){
  if(!p.active||!p.activity)return '—'
  const a=p.activity
- if(a.screen==='home')return 'On dashboard'
+ const level=validBand(a.band)?' · Years '+bands[a.band]:''
+ if(a.screen==='home')return 'On dashboard'+level
  const name=bank[a.skill]?.name||(a.skill===-2?'Review mistakes':'Mixed practice')
- return name+' · '+a.done+'/'+a.total+(a.screen==='complete'?' complete':'')
+ return name+' · '+a.done+'/'+a.total+(a.screen==='complete'?' complete':'')+level
 }
 function students(people){
   if(selected===-1){
@@ -988,8 +1015,8 @@ function students(people){
     return link('← Students','navigate(1,filterBy)')+'<h2>Oliver · This browser only</h2><p>All time · '+n+' questions · '+a+' accuracy · '+p+' points · '+d.miss.length+' mistakes for review</p><p>Last answer '+(n?new Date(d.log.at(-1).time).toLocaleString('en-AU'):'—')+'</p>'+table(['Skill','Questions','Accuracy','Points'],bank.slice(0,baseCount).map((s,i)=>[s.name,...stats(d.log.filter(x=>group(topic(x.id))===i))]))
   }
   if(selected!==null){
-    const p=people[selected],skills=skillData(p.rounds.filter(r=>r.day<period))
-    return link('← Students','navigate(1,filterBy)')+'<h2>'+p.name+' · Years '+bands[p.band]+'</h2><div class=cards>'+card('Questions',p.n,(live?p.completed:p.n/5)+' rounds')+card('Accuracy',p.accuracy,'First attempts')+card('Skills tried',p.skills+'/35','Distinct skills')+card('Minutes',p.minutes,live?'Estimated practice':'Practice time')+'</div><div class=box><h2>Questions answered</h2>'+plot(p.rounds)+'</div>'+table(['Skill','Rounds','Questions','Accuracy'],skills.sort(lowFirst).map(s=>[s.name,live?s.completed:s.n/5,s.n,s.accuracy]))
+    const p=people[selected],levelRows=p.rounds.filter(r=>reportBand==='All levels'||bands[r.band??p.band]===reportBand),current=totals(levelRows.filter(r=>r.day<period)),skills=skillData(levelRows.filter(r=>r.day<period))
+    return link('← Students','navigate(1,filterBy)')+'<h2>'+p.name+' · Years '+bands[p.band]+'</h2>'+(live?selectMenu('Practice level',['All levels',...bands],reportBand,'reportBand=this.value;teacherView()'):'')+'<div class=cards>'+card('Questions',current.n,(live?current.completed:current.n/5)+' rounds')+card('Accuracy',current.accuracy,'First attempts')+card('Skills tried',current.skills+'/35','Distinct skills')+card('Minutes',current.minutes,live?'Estimated practice':'Practice time')+'</div><div class=box><h2>Questions answered</h2>'+plot(levelRows)+'</div>'+table(['Skill','Rounds','Questions','Accuracy'],skills.sort(lowFirst).map(s=>[s.name,live?s.completed:s.n/5,s.n,s.accuracy]))
   }
   return '<div class=bar>'+selectMenu('Filter students',Object.keys(filters),filterBy,'filterBy=this.value;teacherView();refreshRoster()')+'<input type=search placeholder="Find a student" aria-label="Find a student" oninput="searchRows(this.value)">'+(live?'':link('Oliver · local results','navigate(1,filterBy,-1)'))+'</div><small>Change compares first-try accuracy with the previous '+period+' days in percentage points. A dash means there is too little data.</small>'+
     table(['Student','Years','Last practice','Current Activity','Questions',live?'Est. minutes':'Minutes','Skills','Accuracy','Change'],people.filter(filters[filterBy]).sort((a,b)=>a.name.localeCompare(b.name)).map(p=>[studentLink(p),bands[p.band],p.active?badge('Online','on'):p.last,activityLabel(p),p.n,p.minutes,p.skills+'/35',p.accuracy,p.change===null?'—':badge((p.change>0?'+':'')+p.change,p.change>0?'on':p.change<0?'warn':'')]))
@@ -1024,13 +1051,13 @@ function teacherView(){
   if(live&&page<3)m.querySelector('.teacher>div').insertAdjacentHTML('beforeend','<p><small>Online means a visible student tab checked in within the last 45 seconds. Current Activity shows completed questions in the selected set. Minutes count gaps of up to two minutes between answers. Rounds count completed single-skill sets.</small></p>')
 }
 
-function draw(v){mode=v;if(live){if(!live.admin){if(v==='admin')return;syncProgress();sendPresence()}}else try{localStorage.setItem('lab56v5', JSON.stringify(d));local=true}catch{local=false}
-let [n,a,p]=stats(d.log),run=d.run,done=run?.rows.every(r=>r.done),per=i=>stats(d.log.filter(x=>group(topic(x.id))==i))
-document.querySelector('header').innerHTML='<strong><em>✒</em> Mr C’s　| <em>Skills Lab</em></strong>'+(v==='home'?'':'<span><b>'+p+'</b> all-time points</span><span><b>'+a+'</b> all-time accuracy</span>')+' Oliver '+(v=='play'?'':btn(v=='admin'?'Student':'Admin',v=='admin'?'draw(0)':'draw(2)'))+(local?'':'<small>Session only</small>')
+function draw(v){mode=v;if(live){if(!live.admin){if(v==='admin')return;syncProgress();sendPresence()}}else try{saveLocal();local=true}catch{local=false}
+let [n,a]=stats(d.log),p=stats(allLog())[2],run=d.run,done=run?.rows.every(r=>r.done),per=i=>stats(d.log.filter(x=>group(topic(x.id))==i))
+document.querySelector('header').innerHTML='<strong><em>✒</em> Mr C’s　| <em>Skills Lab</em></strong>'+(v==='home'?'':'<span><b>'+p+'</b> all-time points</span><span><b>'+a+'</b> level accuracy</span>')+' Oliver '+(v=='play'?'':btn(v=='admin'?'Student':'Admin',v=='admin'?'draw(0)':'draw(2)'))+(local?'':'<small>Session only</small>')
 if(v==='admin')document.querySelector('header').innerHTML='<strong><em>✒</em> Mr C’s　| <em>Skills Lab</em></strong> Teacher demo '+btn('Student view','draw(0)')+(local?'':'<small>Session only</small>')
 if(live)document.querySelector('header').innerHTML='<strong>Mr C’s　| <em>Skills Lab</em></strong>'+(live.admin?'Teacher':live.name)+(saveError?' · Unsaved':'')+btn('Log out','logout()')
 if(v=='home')m.innerHTML=renderDashboard(run,done,p,a)
-if(v=='play'){let s=bank[run.i];m.innerHTML='<div class=bar>'+(done?'':btn('← Skills','draw(0)'))+'<h2>'+(s?.name||(run.i==-1?'Mixed practice':'Review mistakes'))+'</h2>'+btn('Teach Me','help('+(s?run.i:topic((run.rows.find(r=>!r.done)||run.rows[0]).id))+')','teach')+'<div class=meter>'+run.rows.map(r=>'<span class="'+(r.done?'fill':'')+'"></span>').join('')+'</div>'+run.rows.filter(r=>r.done).length+' of '+run.rows.length+' complete</div>'+run.rows.map((r,j)=>row(r,j,!s,flash?.[0]===j?flash[1]:0)).join('')+(done?completionBar(run):'')}
+if(v=='play'){let s=bank[run.i];m.innerHTML='<div class=bar>'+(done?'':btn('← Skills','draw(0)'))+'<h2>'+(s?.name||(run.i==-1?'Mixed practice':'Review mistakes'))+' <small>Years '+bands[bandNumber]+'</small></h2>'+btn('Teach Me','help('+(s?run.i:topic((run.rows.find(r=>!r.done)||run.rows[0]).id))+')','teach')+'<div class=meter>'+run.rows.map(r=>'<span class="'+(r.done?'fill':'')+'"></span>').join('')+'</div>'+run.rows.filter(r=>r.done).length+' of '+run.rows.length+' complete</div>'+run.rows.map((r,j)=>row(r,j,!s,flash?.[0]===j?flash[1]:0)).join('')+(done?completionBar(run):'')}
 flash=null;if(v==='admin')teacherView()
 }
 let presenceBusy=false, rosterBusy=false
@@ -1040,7 +1067,7 @@ async function sendPresence(){
  const screen=document.hidden?'away':playing?(run.rows.every(r=>r.done)?'complete':'play'):'home'
  const skill=playing?(run.i>=35?group(run.i):run.i):-1
  presenceBusy=true
- try{await request('presence',{screen,skill:skill>=-2&&skill<35?skill:-1,done:playing?run.rows.filter(r=>r.done).length:0,total:playing?run.rows.length:0})}catch{}finally{presenceBusy=false}
+ try{await request('presence',{screen,band:bandNumber,skill:skill>=-2&&skill<35?skill:-1,done:playing?run.rows.filter(r=>r.done).length:0,total:playing?run.rows.length:0})}catch{}finally{presenceBusy=false}
 }
 async function refreshRoster(){
  if(!live?.admin||mode!=='admin'||page!==1||selected!==null||document.hidden||rosterBusy)return

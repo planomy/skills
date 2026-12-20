@@ -109,12 +109,27 @@ const getUser=id=>sql('SELECT * FROM students WHERE id=?').get(id)
 const isName=s=>typeof s==='string'&&/^[\p{L}\p{M} ’'.-]{1,45}$/u.test(s)&&/\p{L}/u.test(s)
 const strong=p=>typeof p==='string'&&p.length>=8&&p.length<=128
 const validNumber=n=>Number.isSafeInteger(n)&&n>=0
-function validateState(s){
+const validBand=n=>Number.isInteger(n)&&n>=0&&n<5
+function validateLevel(s){
  check(s && Array.isArray(s.log)&&Array.isArray(s.miss)&&s.miss.every(validNumber))
  check(s.log.every(e=>e&&validNumber(e.id)&&validNumber(e.time)&&typeof e.ok==='boolean'&&[0,5,10].includes(e.p)))
  check(Object.entries(s.rounds||{}).every(([k,r])=>/^\d+$/.test(k)&&validNumber(r.count)&&r.recent.every(v=>validNumber(v)||(v&&[5,10].includes(v.total)&&validNumber(v.correct)&&v.correct<=v.total))))
  if(s.run)check(Number.isInteger(s.run.i)&&Array.isArray(s.run.rows)&&s.run.rows.length<=10&&s.run.rows.every(r=>validNumber(r.id)&&Array.isArray(r.opts)&&r.opts.every(x=>typeof x==='string'&&!/[<>]/.test(x))&&(!r.tried||r.tried.every(validNumber))))
- return JSON.stringify({log:s.log,miss:s.miss,run:s.run,rounds:s.rounds})
+ return {log:s.log,miss:s.miss,run:s.run,rounds:s.rounds}
+}
+function validateState(s,previous){
+ if(!s?.levels){
+  check(!previous?.levels,'The app has been updated. Reload this page before practising.',409)
+  return JSON.stringify(validateLevel(s))
+ }
+ check(validBand(s.practiceBand)&&typeof s.levels==='object'&&!Array.isArray(s.levels))
+ check(Object.keys(s.levels).every(k=>/^[0-4]$/.test(k))&&Object.hasOwn(s.levels,s.practiceBand))
+ return JSON.stringify({practiceBand:s.practiceBand,levels:Object.fromEntries(Object.entries(s.levels).map(([k,level])=>[k,validateLevel(level)]))})
+}
+function reportLog(state,registered){
+ if(!state)return []
+ if(!state.levels)return (state.log||[]).map(x=>({...x,band:x.id>=1000000?Math.floor((x.id-1000000)/350):registered}))
+ return Object.entries(state.levels).flatMap(([band,level])=>(level.log||[]).map(x=>({...x,band:Number(band)}))).sort((a,b)=>a.time-b.time)
 }
 const bankNames=app.split("const bank=`")[1].split("`.split")[0].split("\n").map(line=>line.split("|")[0])
 const presence=new Map()
@@ -125,7 +140,7 @@ function currentPresence(id){
 function report(){
  const extra=JSON.parse(setting("packs")||"[]")
  return sql('SELECT id,name,username,year,verified,paused,state,seen FROM students ORDER BY name').all().map((p,id)=>{
-  const log=JSON.parse(p.state)?.log||[], rounds=[]
+  const log=reportLog(JSON.parse(p.state),Math.floor((p.year-3)/2)), rounds=[]
   const date=t=>Math.floor((t+10*hour)/day)
   let previous=0
   for(const x of log){
@@ -135,7 +150,7 @@ function report(){
    if(skill>=35){const name=extra[skill-35]?.skill;skill=name==='Building Tension'?27:bankNames.indexOf(name)}
    const delta=x.time-previous
    previous=x.time
-   rounds.push({day:elapsed,skill,correct:Number(x.ok),minutes:delta>0&&delta<=120000?delta/60000:0,completed:x.completed===true})
+   rounds.push({day:elapsed,skill,band:x.band,correct:Number(x.ok),minutes:delta>0&&delta<=120000?delta/60000:0,completed:x.completed===true})
   }
   return {lastDay:log.length?date(now())-date(log.at(-1).time):null,id,uid:p.id,name:p.name,username:p.username,band:Math.floor((p.year-3)/2),verified:p.verified,paused:p.paused,online:!!currentPresence(p.id),activity:currentPresence(p.id),rounds}
  })
@@ -184,7 +199,7 @@ const server=http.createServer(async(req,res)=>{
    check(Number.isInteger(b.skill)&&b.skill>=-2&&b.skill<35)
    check(validNumber(b.done)&&validNumber(b.total)&&b.done<=b.total&&b.total<=10)
    if(b.screen==='away')presence.delete(user.id)
-   else presence.set(user.id,{screen:b.screen,skill:b.skill,done:b.done,total:b.total,at:now()})
+   else presence.set(user.id,{screen:b.screen,skill:b.skill,band:validBand(b.band)?b.band:Math.floor((user.year-3)/2),done:b.done,total:b.total,at:now()})
    return reply({})
   }
   if(path==='/api/roster'){
@@ -193,7 +208,7 @@ const server=http.createServer(async(req,res)=>{
   }
   if(path==='/api/save'){
    check(active&&user.id===b.uid,'Session ended. Please log in again.',401)
-   const state=validateState(b.state)
+   const state=validateState(b.state,JSON.parse(user.state))
    check(sql('UPDATE students SET state=?,revision=revision+1,seen=? WHERE id=? AND revision=?').run(state,now(),user.id,b.rev).changes,'Progress changed elsewhere. Reload this page.',409)
    return reply({})
   }
