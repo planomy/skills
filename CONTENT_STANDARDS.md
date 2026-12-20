@@ -87,3 +87,6 @@ Set 1: provide a complete main clause and three valid opening participial action
 
 ## Feeling Starts
 Set 1: provide a complete main clause and three valid emotional opening phrases. Students type one. Vary adjective and participial constructions (by, about, of, with, to and other complements). Ensure the subject experiences the emotion, and the opening adds psychological context rather than merely repeating the main action. Junior bands predominantly narrative; middle bands include transferable contexts; senior bands focus on nuanced character motivation and textual analysis.
+
+## Context Starts (supersedes PREP Starts)
+The owner uses functional rather than strictly grammatical categories. Replace the former PREP set with contextual framing: addition, contrast, concession, alternatives, exclusion, attribution, association, responsibility, composition, focus and circumstances. Use prepositional, adjective and participial phrases where appropriate. Avoid straightforward location and time openings (WHERE and WHEN); prioritise contextual relationships over emotional states or accompanying actions. Three valid complete alternatives, typed, with comma supplied. Preserve skill index and question IDs. This supersedes the earlier PREP Starts section.
