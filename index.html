@@ -50,6 +50,8 @@ body:has(.dashboard){max-width:1660px}
 .skill-group h3{background:var(--tint);color:var(--ink);border-inline-start:4px solid var(--ink);border-radius:12px;margin:0;padding:9px 11px;display:flex;align-items:center;font-size:14px;line-height:1.2}
 .skill-tile{border:1px solid #dae4f2;box-shadow:0 2px 3px #112b6a08;border-radius:12px;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:4px;min-height:62px;text-align:left;padding:7px 9px;font-size:clamp(12px,1vw,15px);line-height:1.2}
 .skill-tile:hover{background:var(--tint);border-color:var(--ink)}
+.skill-tile>span:first-child{color:#334E73;font-weight:600}
+.dashboard .stat-card h2{color:#334E73;font-weight:650}.dashboard .points-card h2{color:#fff}
 .skill-tile small{font-size:11px;line-height:1.2}
 .skill-tile .rounds{width:100%;margin-top:auto;display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#50668a}
 .rounds strong{color:var(--ink);font-size:14px;margin:0 0 0 auto;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -778,7 +780,7 @@ const dashboardGroups = [
 
 function dashboardCharts(summary, points, accuracy, now = new Date()) {
   const attempts = summary.reduce((total, skill) => total + skill.attempted, 0)
-  const tried = summary.filter(skill => skill.attempted > 0).length
+  const tried = summary.filter(skill => skill.completed).length
   const days = Array.from({length: 7}, (_, i) => {
     const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6 + i)
     return {day, count: 0}
@@ -799,7 +801,7 @@ function dashboardCharts(summary, points, accuracy, now = new Date()) {
       'px"></i></div><small>' + label + '</small></li>'
   }).join('')
   const coverage = dashboardGroups.map(([title, tint, ink], row) => {
-    const count = summary.slice(row * 7, row * 7 + 7).filter(skill => skill.attempted > 0).length
+    const count = summary.slice(row * 7, row * 7 + 7).filter(skill => skill.completed).length
     return '<li><span>' + title + '</span><span class=coverage-track aria-hidden=true style="--bar:' + ink +
       ';--fill:' + (count / 7 * 100) + '%"><span></span></span><b>' + count + '/7</b></li>'
   }).join('')
@@ -807,18 +809,18 @@ function dashboardCharts(summary, points, accuracy, now = new Date()) {
     points.toLocaleString('en-AU') + '</div></section>' +
     '<section class="stat-card accuracy-card"><div><h2>ACCURACY</h2><div class=stat-number>' + accuracy +
     '</div></div><div class=accuracy-ring aria-hidden=true style="--accuracy:' + (parseInt(accuracy, 10) || 0) +
-    '%"></div></section><section class=stat-card><h2>Skills tried</h2><div class=stat-number>' + tried +
+    '%"></div></section><section class=stat-card><h2 title="At least one completed round">Skills completed</h2><div class=stat-number>' + tried +
     ' <small style="display:inline;font-size:.43em;letter-spacing:0">of ' + baseCount +
     '</small></div><div class="coverage-track skill-count-track" aria-hidden=true style="--fill:' +
     (tried / baseCount * 100) + '%"><span></span></div></section></div>' +
     '<div class=dashboard-charts><section class=stat-card><div class=chart-heading><h2>Practice activity</h2><small>' +
     weeklyTotal + (weeklyTotal === 1 ? ' attempt' : ' attempts') + ' in the last 7 days</small></div><ul class=daily-chart>' +
-    daily + '</ul></section><section class=stat-card><h2>Skills explored by group</h2><ul class=coverage-list>' +
+    daily + '</ul></section><section class=stat-card><div class=chart-heading><h2>Skills completed by group</h2><small>At least one round</small></div><ul class=coverage-list>' +
     coverage + '</ul></section></div>'
 }
 
 function renderDashboard(run, done, points, accuracy) {
-  const summary = Array.from({length: baseCount}, () => ({attempted: 0, correct: 0}))
+  const summary = Array.from({length: baseCount}, (_,i) => ({attempted: 0, correct: 0, completed:(d.rounds[i]?.count||0)>0}))
   for (const entry of d.log) {
     const i = group(topic(entry.id))
     if (!summary[i]) continue
