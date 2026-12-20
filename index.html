@@ -123,7 +123,7 @@ function checkWord(j,form){
  if(!text||r.done)return
  if(q.allValid){
   const selected=Object.keys(q.feedback).find(w=>cleanAnswer(w)===text)
-  if(!selected){form.querySelector('.vocab-retry').textContent='Check the spelling of one of the three suggested words and try again.';form.elements.response.focus();return}
+  if(!selected){form.querySelector('.vocab-retry').textContent='Check the spelling of a suggested alternative and try again.';form.elements.response.focus();return}
   r.opts=Object.keys(q.feedback)
   answer(j,r.opts.indexOf(selected))
   return
@@ -140,7 +140,7 @@ function practiceRow(r,j,gain){
  let body=''
  if(q.allValid&&r.done&&r.selected)text=q.prompt.replace(/\[([^\]]+)\]/g,'<mark>'+r.selected+'</mark>').replace('__','<mark>'+r.selected+'</mark>')
  if(r.done)body='<button class=good disabled>✓ '+(r.selected||q.answer)+(gain?'　+'+gain:'')+'</button>'
- else if(q.allValid)body='<div class=vocab-options aria-label="Vocabulary suggestions">'+Object.keys(q.feedback).map(w=>'<span>'+w+'</span>').join(' · ')+'</div><form class=word onsubmit="checkWord('+j+',this);return false"><input maxlength=140 name=response id=answer'+j+' autocomplete=off spellcheck=false required aria-label="Type a suggested word" placeholder="Type your chosen word"><button class=blue>Check</button><small class=vocab-retry role=status></small></form>'
+ else if(q.allValid)body='<div class=vocab-options aria-label="Vocabulary suggestions">'+Object.keys(q.feedback).map(w=>'<span>'+w+'</span>').join(' · ')+'</div><form class=word onsubmit="checkWord('+j+',this);return false"><input maxlength=140 name=response id=answer'+j+' autocomplete=off spellcheck=false required aria-label="Type a suggested alternative" placeholder="Type your chosen alternative"><button class=blue>Check</button><small class=vocab-retry role=status></small></form>'
  else if(q.wrong)body=r.opts.map((x,k)=>r.tried?.includes(k)?'<button class=bad disabled>✕ '+x+'</button>':btn(x,'answer('+j+','+k+')')).join('')
  else{
   const hint=q.clue||(attempts?'Starts with '+q.answer[0].toUpperCase():'')
