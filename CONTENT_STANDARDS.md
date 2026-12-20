@@ -126,3 +126,6 @@ Set 1: ten techniques per band: rule of three, repetition, rhetorical question, 
 
 ## Modality
 Set 1: ten items per band. Distinguish obligation, permission, advice, probability, possibility, certainty and prohibition. Senior English items emphasise proportionate analytical claims, qualification, evidence-based confidence and persuasive obligation. Typed short completions and multiple-choice complete claims. Do not treat high modality as inherently superior; distinguish what a narrator claims from what is established as fact. Preserve stable IDs.
+
+## Evidence
+Set 1: fictional practice data and textual examples. Select / interpret / integrate distribution: 5/3/2, 4/3/3, 3/3/4, 2/3/5, 2/3/5. Three complete alternatives per item. Senior English only; integration must explain how evidence supports the claim, not merely restate it. Preserve stable IDs.
