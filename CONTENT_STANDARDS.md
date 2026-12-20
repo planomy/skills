@@ -45,3 +45,6 @@ Finish and trial Set 1 for all 35 skills first. Set 2 consolidates with ten fres
 
 ## Replacing Adverbs
 Replaces Word Choice at skill index 6. Teach students to retrieve precise verbs rather than habitually relying on weak verb–adverb combinations. Do not ban adverbs: retain them when they add meaning. Set 1 uses three contextually valid typed alternatives with nuance feedback. Preserve IDs and progress.
+
+## Quadruple Verbs
+Set 1: model an ING opening followed by three coordinated actions with the same subject. Supply the opening and first two finite verbs; students type one of three valid final action phrases. Check modifier attachment, parallel tense, logical sequence and genre. All ten openings intentionally use ING because this is the target structure. Later sets may progressively remove supplied actions.
