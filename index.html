@@ -121,6 +121,13 @@ const cleanAnswer=s=>s.trim().replace(/\s+/g,' ').replace(/[‘’]/g,"'").toLow
 function checkWord(j,form){
  const r=d.run.rows[j],q=itemFor(r.id),text=cleanAnswer(form.elements.response.value)
  if(!text||r.done)return
+ if(q.allValid){
+  const selected=Object.keys(q.feedback).find(w=>cleanAnswer(w)===text)
+  if(!selected){form.querySelector('.vocab-retry').textContent='Check the spelling of one of the three suggested words and try again.';form.elements.response.focus();return}
+  r.opts=Object.keys(q.feedback)
+  answer(j,r.opts.indexOf(selected))
+  return
+ }
  const accepted=[q.answer,...q.also].some(a=>cleanAnswer(a)===text)
  answer(j,accepted?0:1+(r.tried?.length||0))
  const next=accepted?d.run.rows.findIndex(x=>!x.done):j
@@ -133,6 +140,7 @@ function practiceRow(r,j,gain){
  let body=''
  if(q.allValid&&r.done&&r.selected)text=q.prompt.replace(/\[([^\]]+)\]/g,'<mark>'+r.selected+'</mark>')
  if(r.done)body='<button class=good disabled>✓ '+(r.selected||q.answer)+(gain?'　+'+gain:'')+'</button>'
+ else if(q.allValid)body='<div class=vocab-options aria-label="Vocabulary suggestions">'+Object.keys(q.feedback).map(w=>'<span>'+w+'</span>').join(' · ')+'</div><form class=word onsubmit="checkWord('+j+',this);return false"><input maxlength=140 name=response id=answer'+j+' autocomplete=off spellcheck=false required aria-label="Type a suggested word" placeholder="Type your chosen word"><button class=blue>Check</button><small class=vocab-retry role=status></small></form>'
  else if(q.wrong)body=r.opts.map((x,k)=>r.tried?.includes(k)?'<button class=bad disabled>✕ '+x+'</button>':btn(x,'answer('+j+','+k+')')).join('')
  else{
   const hint=q.clue||(attempts?'Starts with '+q.answer[0].toUpperCase():'')
@@ -144,7 +152,7 @@ function practiceRow(r,j,gain){
 }
 let auditBand=1
 function libraryView(){
- const preview=courses[auditBand].map((set,i)=>'<details><summary>'+bank[i].name+' · 10</summary><p>'+set.tip+'</p><ol>'+set.items.map(q=>'<li>'+q.prompt+'<br><b>'+[q.answer,...(q.also||[])].join(' / ')+'</b> <small>'+(q.allValid?'All valid · '+q.wrong.join(' / ')+' · '+Object.entries(q.feedback).map(([w,m])=>w+': '+m).join('; '):q.wrong?'Other choices · '+q.wrong.join(' / '):'Typed · '+q.clue)+'</small></li>').join('')+'</ol></details>').join('')
+ const preview=courses[auditBand].map((set,i)=>'<details><summary>'+bank[i].name+' · 10</summary><p>'+set.tip+'</p><ol>'+set.items.map(q=>'<li>'+q.prompt+'<br><b>'+[q.answer,...(q.also||[])].join(' / ')+'</b> <small>'+(q.allValid?'Type any · All valid · '+q.wrong.join(' / ')+' · '+Object.entries(q.feedback).map(([w,m])=>w+': '+m).join('; '):q.wrong?'Other choices · '+q.wrong.join(' / '):'Typed · '+q.clue)+'</small></li>').join('')+'</ol></details>').join('')
  return '<div class=bar><h2>First sets · 350 questions</h2>'+selectMenu('Preview year band',bands,bands[auditBand],'auditBand=this.selectedIndex;teacherView()')+'</div>'+preview+'<h2>Extra packs · Years 5–6</h2><section id=imports></section>'+packs.map(s=>'<details><summary>'+s.skill+' · '+s.setId+'</summary>'+s.items.map(q=>'<p>'+q.prompt+' → <b>'+q.answer+'</b></p>').join('')+'</details>').join('')
 }
 
@@ -185,7 +193,7 @@ const bank=`Powerful Verbs|Replace the highlighted words with one precise verb.|
 Adjectives|Choose the adjective that fits.|A window you can see through:transparent|A towel soaked in water:sodden|A path covered in ice:slippery|A vase that breaks easily:fragile|A room without light:dark
 Fancy Colours|Match the shade to its colour.|Cerulean:blue|Crimson:red|Emerald:green|Ivory:white|Amber:golden yellow
 Eliminate VERY|Replace both words.|Very tired:exhausted|Very big:enormous|Very scared:terrified|Very hungry:starving|Very small:tiny
-Synonyms|Find the closest meaning.|Brave:courageous|Silent:quiet|Rapid:fast|Cheerful:happy|Difficult:hard
+Sophisticated Vocab|Upgrade everyday vocabulary with a precise alternative.|Brave:courageous|Silent:quiet|Rapid:fast|Cheerful:happy|Difficult:hard
 Sensory Language|Which sense is strongest?|A sharp whistle:hearing|A bitter flavour:taste|A rough blanket:touch|A flash of silver:sight|A whiff of smoke:smell
 Word Choice|Choose the correct word.|The boat raised its __.:sail|The shop held a __.:sale|We picked a ripe __.:pear|I bought a __ of socks.:pair|The dog wagged its __.:tail
 Quadruple Verbs|Choose the last action that fits.|Diving in, Max kicked, surfaced and __ for air.:gasped|Taking aim, Liv steadied her bow, drew the string and __ the arrow.:released|Opening the book, Ben found his page, sat down and __ aloud.:read|Grabbing a bowl, Jo added flour, cracked an egg and __ the batter.:whisked|Reaching the door, Ali found his key, unlocked the door and __ inside.:stepped
