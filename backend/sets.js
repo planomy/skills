@@ -239,17 +239,7 @@ Give a command about litter.|Pick it up!|Litter looks ugly.
 Repeat a word about kindness.|Kind hands. Kind words.|I like kindness.
 Ask about playgrounds.|Where would we play without our oval?|Our oval is green.
 Start a talk about bicycles with a sound.|Ding! A bike rushed past.|Bikes have bells.`)
- replace(33,`
-The dog is thirsty.|It drinks two bowls of water.|It has a red collar.
-The bus is late.|It arrived after the bell.|It has blue seats.
-Our tree has grown.|It is taller than the fence now.|It has green leaves.
-The mat is wet.|Water drips from it.|The mat has stripes.
-Our book is popular.|Ten children are waiting to borrow it.|It has a yellow cover.
-The pool is cold.|Swimmers shiver as they get in.|The pool has six lanes.
-Our class likes apples best.|Apples won our fruit vote.|The teacher bought apples.
-The shoes are too small.|My toes curl up inside them.|The laces are white.
-The bin is full.|The lid will not close over the rubbish.|The bin is round.
-The path is busy.|We counted 60 walkers in ten minutes.|The path is made of brick.`)
+
  sets[32].items.forEach(q=>q.prompt='Which detail supports this claim? · '+q.prompt)
  }
  if(level===2){
@@ -330,17 +320,7 @@ Open a talk about history with personification.|The old courthouse remembers eve
 Start a talk on water with a repeated opening.|One tap. One leak. One wasted tank.|Water is precious.
 Invite the listener to picture a city.|Imagine a street without a single tree.|Cities need trees.
 Start a speech on volunteering with a personal memory.|At twelve, I served my first meal at the shelter.|People volunteer for many reasons.`)
- replace(33,`
-Exercise increased pulse rate.|The same runners averaged 75 beats before and 120 after exercise.|The track was 400 metres long.
-The character conceals her identity.|She signs each letter with a different name.|She writes with blue ink.
-The settlement grew rapidly.|Maps show the town doubled in area in five years.|It was beside a river.
-Insulation slowed cooling.|The wrapped cup lost fewer degrees in ten minutes.|Both cups had lids.
-The campaign reached teenagers.|Most surveyed teenagers recognised the slogan.|The poster used two fonts.
-The speaker recognises other views.|He summarises his opponents’ strongest point.|He speaks for six minutes.
-The sample is biased.|Only club members were asked whether the club should expand.|The survey was printed in black.
-The poet uses repetition.|Every stanza ends with “remember”.|The poem describes a childhood.
-The cyclist improved her time.|She completed the same route two minutes faster.|She bought new gloves.
-The river changed course.|Two dated maps show different channels.|The river has a name.`)
+
  sets[32].items.forEach(q=>q.prompt='Choose direct evidence · '+q.prompt)
  }
  if(level===4){
@@ -421,17 +401,7 @@ Open with a concession about digital connection.|Yes, a screen can bring a famil
 Use irony to challenge productivity culture.|I missed my daughter’s birthday at a seminar on work–life balance.|Work often interferes with family life.
 Personify the attention economy.|Your feed is hungry, and it feeds on minutes.|Your attention is a commodity.
 Use an unexpected comparison to frame loneliness.|A crowded feed can feel like an empty station.|Loneliness affects people of every age.`)
- replace(33,`
-The narrator’s certainty erodes.|“I know” gives way to “I suppose” in the final chapter.|The narrator uses the first person throughout.
-The camera aligns viewers with the accused.|The jury is filmed from the defendant’s seat.|The courtroom is filmed with a wide lens.
-The advertisement equates ownership with belonging.|Only after buying the shoes does the child enter the group shot.|The shoes are shown in several colours.
-The speaker admits limits to the evidence.|She identifies the groups excluded from her sample.|She lists the universities that funded her research.
-The poem’s structure enacts fragmentation.|Complete stanzas dissolve into scattered single words.|The speaker mentions a broken mirror.
-The editorial obscures responsibility.|“Mistakes were made” replaces the names of decision-makers.|The editorial describes the scale of the damage.
-The adaptation redistributes narrative authority.|A servant silent in the novel narrates the film.|The film relocates the story to a modern city.
-The colour motif reverses its meaning.|Red marks safety early on and danger in the closing scene.|Red appears in every exterior scene.
-The talk shifts from individual to collective responsibility.|“My choice” becomes “our obligation”.|The speaker tells a story about a difficult decision.
-The final silence resists reconciliation.|The offered apology is met with a cut to black before any reply.|The characters embrace before the credits.`)
+
  sets[32].items.forEach(q=>q.prompt='Which evidence best supports this reading? · '+q.prompt)
  }
  function typed(n,data){
