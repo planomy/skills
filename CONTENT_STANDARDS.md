@@ -42,3 +42,6 @@ Sophisticated Vocab replaces Synonyms at the same skill index. Target habitual e
 Set 1: ten phrase-completion questions per band, two per sense. Display three valid sensory phrases; require typing, allow spelling retries without penalty, and reconstruct the completed sentence with feedback. Avoid mere sense identification.
 ## Future five-set roadmap (not implemented)
 Finish and trial Set 1 for all 35 skills first. Set 2 consolidates with ten fresh fully scaffolded questions; Sets 3 and 4 progressively reduce scaffolding and increase application difficulty; Set 5 requires independent generation. Year band and set difficulty are separate dimensions. Design fair open-response assessment before implementing Set 5. Preserve current IDs and progress; do not expand the bank structure until explicitly requested.
+
+## Replacing Adverbs
+Replaces Word Choice at skill index 6. Teach students to retrieve precise verbs rather than habitually relying on weak verb–adverb combinations. Do not ban adverbs: retain them when they add meaning. Set 1 uses three contextually valid typed alternatives with nuance feedback. Preserve IDs and progress.
