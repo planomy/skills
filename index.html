@@ -213,8 +213,15 @@ function practiceInstructions(run){
  const tip=run.i>=0?(modern?courses[bandNumber][run.i]?.tip:bank[run.i]?.h):'Follow the instruction for each skill. Teach Me covers the first unfinished question.'
  return tip?'<p class=set-instruction>'+tip+'</p>':''
 }
+function showInstruction(r){
+ if(topic(r.id)!==26)return null
+ const raw=itemFor(r.id)?.prompt||pair(r.id)[0]
+ return raw.match(/^(Show [^·]+?)\.\s*·\s*/)
+}
 function displayPrompt(r){
  const q=itemFor(r.id),raw=q?.prompt||pair(r.id)[0]
+ const show=showInstruction(r)
+ if(show)return raw.slice(show[0].length)
  if(d.run.i<0)return raw
  // Only remove exact, generic directions; never remove a target technique or context.
  const generic=['Choose the details that belong between the em dashes.','Choose the details that belong between the em dashes:','Choose the details that belong between the dashes.','Choose the details that belong between the dashes:']
@@ -225,7 +232,7 @@ function resultLabel(r,answer){
  const points=Math.max(0,(10-5*(r.tried?.length||0)))
  return '<div class=answer-result role=status><span>✓ '+answer+'</span><span class=earned>+'+points+'</span></div>'
 }
-function questionLabel(r,j){return '<span class=hint>Question '+(j+1)+(d.run.i<0?' · '+bank[topic(r.id)].name:'')+'</span>'}
+function questionLabel(r,j){const show=showInstruction(r);return '<span class=hint>Question '+(j+1)+(d.run.i<0?' · '+bank[topic(r.id)].name:'')+(show?' · '+show[1]:'')+'</span>'}
 function escapeStop(text){return String(text).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
 function stopTargets(q){return stopParts(q.prompt).map((part,index)=>isStopWord(part)?index:-1).filter(index=>index>=0)}
 function stopReady(r,q){return r.done||stopTargets(q).every(index=>r.stopPicked?.includes(index))}
