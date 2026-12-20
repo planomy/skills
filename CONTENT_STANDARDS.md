@@ -78,3 +78,6 @@ Set 1: provide a complete main clause and three valid spatial opening phrases; s
 
 ## WHEN Starts
 Set 1: provide a complete main clause and three valid temporal openings; students type one. Use time phrases and dependent clauses, progressing from familiar daily events to sequence, duration, simultaneity and significant narrative or analytical turning points. Check tense and modifier attachment. Preserve initial capitalisation in displayed alternatives and accept typed responses case-insensitively.
+
+## WHY Starts
+Set 1: provide a complete main clause and three valid openings establishing cause, purpose or motivation. Students type one. Junior bands predominantly use narrative, with some transferable informative contexts; middle bands include science, humanities and English; senior bands focus on English. Vary infinitive, prepositional and participial openings; check logical cause, subject attachment and register. Target opening function takes precedence over general opening diversity.
