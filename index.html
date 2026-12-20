@@ -1068,11 +1068,10 @@ function teacherView(){
   const rows=allRounds.filter(r=>r.day<period),people=roster.map(studentData)
   const view=[overview,students,skillsReport,activities,accounts][page]
   const nav=sections.map((title,i)=>btn('<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons[i]+'"/></svg>'+title,'navigate('+i+')',i===page?'selected':'')).join('')
-  m.innerHTML=`<div class=teacher><nav aria-label="Teacher menu"><small>TEACHER MENU</small>${nav}</nav><div style="min-width:0">
-  <div class=bar><h1>${sections[page]}</h1>${page===3||selected===-1?(live?badge('Shared question bank'):badge('Local data')):live?badge(roster.length+' accounts · Live updates'):badge('Demo · 30 fictional students')}${page<3&&selected!==-1?selectMenu('Reporting period',['Last 7 days','Last 28 days'],'Last '+period+' days','period=this.selectedIndex?28:7;teacherView()'):''}</div>
+  m.innerHTML=`<div class=teacher><nav aria-label="Teacher menu">${nav}</nav><div style="min-width:0">
+  <div class=bar>${page===0?'<span style="margin-right:auto" aria-hidden="true"></span>':'<h1>'+sections[page]+'</h1>'}${page===3||selected===-1?(live?badge('Shared question bank'):badge('Local data')):live?badge(roster.length+' accounts · Live updates'):badge('Demo · 30 fictional students')}${page<3&&selected!==-1?selectMenu('Reporting period',['Last 7 days','Last 28 days'],'Last '+period+' days','period=this.selectedIndex?28:7;teacherView()'):''}</div>
   ${view(people,rows)}</div></div>`
   if(page===3)panel()
-  if(live&&page<3)m.querySelector('.teacher>div').insertAdjacentHTML('beforeend','<p><small>Online means a visible student tab checked in within the last 45 seconds. Current Activity shows completed questions in the selected set. Minutes count gaps of up to two minutes between answers. Rounds count completed single-skill sets.</small></p>')
 }
 
 function draw(v){mode=v;if(live){if(!live.admin){if(v==='admin')return;syncProgress();sendPresence()}}else try{saveLocal();local=true}catch{local=false}
