@@ -132,3 +132,6 @@ Set 1: fictional practice data and textual examples. Select / interpret / integr
 
 ## Punctuation
 Set 1: ten questions per band, typed missing marks and complete-sentence choices. Progress from sentence boundaries, dialogue, lists and possession to clauses, colons, semicolons, parenthetical information and rhetorical emphasis. Use Australian English conventions; do not mark optional stylistic punctuation as incorrect without specifying the intended effect. Preserve stable IDs.
+
+## Meaningful option counts
+Use two alternatives when they adequately isolate the skill, particularly when punctuation changes meaning. Do not manufacture a third distractor. For restrictive/non-restrictive clauses, supply the intended meaning and contrast the same sentence with and without paired commas. Existing two- or three-choice validation applies; preserve IDs.
