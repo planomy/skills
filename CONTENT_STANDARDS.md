@@ -51,3 +51,6 @@ Set 1: model an ING opening followed by three coordinated actions with the same 
 
 ## Triple Descriptors
 Set 1: require an introductory phrase containing three distinct adjective–noun groups, followed by a main clause logically related to those details. Students type one of three valid third groups. Years 3–4 use With; Years 5–6 add Without; Years 7–8 add Despite; Years 9–10 add Through and Given; Years 11–12 add Beyond and Owing to. Vary possessives and contexts. The target introductory structure takes precedence over the general opening-diversity rule.
+
+## Information Adders
+Set 1: students type one of three valid complete information-adding phrases. Years 3–6 include WHO, WHICH, THAT and WHERE in the alternatives. Years 7–12 predominantly use reduced relative clauses, participial, adjective and appositive phrases; retain full relative clauses when appropriate. Vary placement and distinguish essential information from non-essential information through punctuation. Do not reduce the task to pronoun identification or mechanical deletion.
