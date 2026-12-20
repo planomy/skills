@@ -214,9 +214,10 @@ function practiceInstructions(run){
  return tip?'<p class=set-instruction>'+tip+'</p>':''
 }
 function showInstruction(r){
- if(topic(r.id)!==26)return null
+ const skill=topic(r.id)
+ if(skill!==26&&skill!==27)return null
  const raw=itemFor(r.id)?.prompt||pair(r.id)[0]
- return raw.match(/^(Show [^·]+?)\.\s*·\s*/)
+ return skill===26?raw.match(/^(Show [^·]+?)\.\s*·\s*/):raw.match(/^(Build tension through [^·]+?)\.\s*·\s*/)
 }
 function displayPrompt(r){
  const q=itemFor(r.id),raw=q?.prompt||pair(r.id)[0]
