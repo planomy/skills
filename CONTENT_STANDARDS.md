@@ -37,3 +37,8 @@ For every ten-question set containing model sentences: maximum two openings with
 
 ## Sophisticated Vocab and typed vocabulary practice
 Sophisticated Vocab replaces Synonyms at the same skill index. Target habitual everyday words in varied contexts; teach deliberate vocabulary selection, not indiscriminate complexity. For all five all-valid vocabulary skills, highlight the target, display three non-clickable suggestions, require typing one, accept any of the three case-insensitively, allow spelling retries without accuracy or points penalties, and show the selected replacement and all definitions after success. Preserve IDs and existing progress.
+
+## Sensory Language
+Set 1: ten phrase-completion questions per band, two per sense. Display three valid sensory phrases; require typing, allow spelling retries without penalty, and reconstruct the completed sentence with feedback. Avoid mere sense identification.
+## Future five-set roadmap (not implemented)
+Finish and trial Set 1 for all 35 skills first. Set 2 consolidates with ten fresh fully scaffolded questions; Sets 3 and 4 progressively reduce scaffolding and increase application difficulty; Set 5 requires independent generation. Year band and set difficulty are separate dimensions. Design fair open-response assessment before implementing Set 5. Preserve current IDs and progress; do not expand the bank structure until explicitly requested.
