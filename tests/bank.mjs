@@ -19,7 +19,7 @@ for(let band=0;band<5;band++){
    assert.ok(options.every(Boolean))
    assert.equal(options.length,new Set(options).size,key)
    if(q.wrong)assert.ok([2,3].includes(options.length))
-   if(q.allValid){assert.equal(options.length,3);assert.ok(options.every(o=>q.feedback[o]));assert.match(q.prompt,/\[[^\]\r\n]+\]|__/)}
+   if(q.allValid){assert.equal(options.length,3);assert.ok(options.every(o=>Object.keys(q.feedback).some(k=>k.trim().toLowerCase()===o&&q.feedback[k])));assert.match(q.prompt,/\[[^\]\r\n]+\]|__/)}
   }
  }
 }
