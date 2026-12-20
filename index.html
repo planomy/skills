@@ -107,8 +107,11 @@ body:has(.dashboard){max-width:1660px}
 .teacher li{padding:8px}.meter span{width:clamp(12px,2vw,26px)}
 .set-instruction{margin:12px 0 20px;line-height:1.5;font-size:1rem;color:inherit}\n
 /* Compact practice rows, with completion status rather than explanation panels. */
-.line{margin:11px 0;gap:8px 16px;align-items:center}
-.line .q,.line .q:hover{padding:12px 17px;border-radius:17px}
+.line{margin:11px 0;gap:8px 16px;align-items:stretch}
+.line.completed{align-items:center}
+.line:not(.completed) .q{align-content:center}
+.line:not(.completed) .choices.stack{justify-content:center}
+.line .q,.line .q:hover{padding:14px 17px;border-radius:17px}
 .line .q .hint:first-child{margin:0 0 5px;font-size:12px;font-weight:650}
 .line .choices{min-width:0}
 .line .choices .vocab-options{display:flex;flex-direction:column;gap:4px;padding:0 4px;flex:none;font-size:clamp(14px,1.15vw,18px);line-height:1.4}
@@ -720,7 +723,7 @@ document.querySelector('header').innerHTML='<strong><em>✒</em> Mr C’s　| <e
 if(v==='admin')document.querySelector('header').innerHTML='<strong><em>✒</em> Mr C’s　| <em>Skills Lab</em></strong> Teacher demo '+btn('Student view','draw(0)')+(local?'':'<small>Session only</small>')
 if(live)document.querySelector('header').innerHTML='<strong>Mr C’s　| <em>Skills Lab</em></strong>'+(live.admin?'Teacher':live.name)+(saveError?' · Unsaved':'')+btn('Log out','logout()')
 if(v=='home')m.innerHTML=renderDashboard(run,done,p,a)
-if(v=='play'){let s=bank[run.i];m.innerHTML='<div class=bar>'+(done?'':btn('← Skills','draw(0)'))+'<h2>'+(s?.name||(run.i==-1?'Mixed practice':'Review mistakes'))+'</h2>'+btn('Teach Me','help('+(s?run.i:topic((run.rows.find(r=>!r.done)||run.rows[0]).id))+')','teach')+'<div class=meter>'+run.rows.map(r=>'<span class="'+(r.done?'fill':'')+'"></span>').join('')+'</div>'+run.rows.filter(r=>r.done).length+' of '+run.rows.length+' complete</div>'+practiceInstructions(run)+run.rows.map((r,j)=>row(r,j,!s,flash?.[0]===j?flash[1]:0)).join('')+(done?completionBar(run):'')}
+if(v=='play'){let s=bank[run.i];m.innerHTML='<div class=bar>'+(done?'':btn('← Skills','draw(0)'))+'<h2>'+(s?.name||(run.i==-1?'Mixed practice':'Review mistakes'))+'</h2>'+btn('Teach Me','help('+(s?run.i:topic((run.rows.find(r=>!r.done)||run.rows[0]).id))+')','teach')+'<div class=meter>'+run.rows.map(r=>'<span class="'+(r.done?'fill':'')+'"></span>').join('')+'</div>'+run.rows.filter(r=>r.done).length+' of '+run.rows.length+' complete</div>'+run.rows.map((r,j)=>row(r,j,!s,flash?.[0]===j?flash[1]:0)).join('')+(done?completionBar(run):'')}
 flash=null;if(v==='admin')teacherView()
 }
 let presenceBusy=false, rosterBusy=false
