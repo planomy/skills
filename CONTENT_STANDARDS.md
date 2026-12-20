@@ -57,3 +57,6 @@ Set 1: students type one of three valid complete information-adding phrases. Yea
 
 ## Phrase Injectors
 Set 1: students type one of three valid sentence-ending phrases that add purpose, motivation, consequence, manner or accompanying action. Vary the injected structures and main sentence openings. Avoid redundant information, dangling modifiers and unsupported causal claims. Introduce thereby, thus, in an attempt to and related constructions at appropriate levels.
+
+## Double Hand
+Set 1: model With [object] in one hand and [phrase] in the other, followed by a meaningful main clause. Students type one of three valid second-hand phrases. Years 3–6 use tangible objects; Years 7–8 introduce figurative pairings alongside physical objects; Years 9–12 predominantly use tangible–intangible pairings that reveal motivation, conflict or responsibility. Avoid arbitrary combinations and empty main clauses. The required opening takes precedence over the general opening-diversity rule.
