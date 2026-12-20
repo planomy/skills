@@ -123,3 +123,6 @@ Set 1: two connected ideas, not isolated connective recognition. Typed connectiv
 
 ## Persuasive Devices
 Set 1: ten techniques per band: rule of three, repetition, rhetorical question, inclusive language, emotive language, modality, analogy, evidence, expert opinion, concession and rebuttal. Three typed short choices and seven full-sentence multiple-choice items per band. Evidence and expert sources explicitly labelled practice sources or fictional data; no invented real-world attribution. Preserve separate Modality and Evidence skills and stable IDs.
+
+## Modality
+Set 1: ten items per band. Distinguish obligation, permission, advice, probability, possibility, certainty and prohibition. Senior English items emphasise proportionate analytical claims, qualification, evidence-based confidence and persuasive obligation. Typed short completions and multiple-choice complete claims. Do not treat high modality as inherently superior; distinguish what a narrator claims from what is established as fact. Preserve stable IDs.
