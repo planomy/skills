@@ -90,3 +90,6 @@ Set 1: provide a complete main clause and three valid emotional opening phrases.
 
 ## Context Starts (supersedes PREP Starts)
 The owner uses functional rather than strictly grammatical categories. Replace the former PREP set with contextual framing: addition, contrast, concession, alternatives, exclusion, attribution, association, responsibility, composition, focus and circumstances. Use prepositional, adjective and participial phrases where appropriate. Avoid straightforward location and time openings (WHERE and WHEN); prioritise contextual relationships over emotional states or accompanying actions. Three valid complete alternatives, typed, with comma supplied. Preserve skill index and question IDs. This supersedes the earlier PREP Starts section.
+
+## Advanced Starts (formerly Other Starts)
+Incorporate the owner's PROB Starts alongside authorial judgement, similes, absolute phrases, adjective groups, concession, condition and emphasis. Progress across bands. Group probability alternatives by compatible certainty and explain nuances; do not treat certainty and uncertainty as synonyms. Supply appropriate punctuation in the prompt. Absolute phrases have their own subject; adjective groups must attach to the main subject. Three valid typed alternatives, stable skill index and IDs.
