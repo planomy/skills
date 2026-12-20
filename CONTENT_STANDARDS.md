@@ -84,3 +84,6 @@ Set 1: provide a complete main clause and three valid openings establishing caus
 
 ## Verb Starts (formerly ING Starts)
 Set 1: provide a complete main clause and three valid opening participial action phrases beginning with an ING verb. Students type one. The subject immediately following the comma must perform the opening action. Model meaningful accompanying actions or methods, not isolated verb inflection. Progress from accessible narrative actions to precise disciplinary and analytical language. Preserve existing skill index and question IDs.
+
+## Feeling Starts
+Set 1: provide a complete main clause and three valid emotional opening phrases. Students type one. Vary adjective and participial constructions (by, about, of, with, to and other complements). Ensure the subject experiences the emotion, and the opening adds psychological context rather than merely repeating the main action. Junior bands predominantly narrative; middle bands include transferable contexts; senior bands focus on nuanced character motivation and textual analysis.
