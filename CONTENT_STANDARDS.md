@@ -102,3 +102,6 @@ Set 1 targets chains rather than individual redundant words. Ten per band, one t
 
 ## Concise Writing (formerly Tight Writing)
 Distinguish global sentence restructuring from local stop-word chain replacement. Set 1 uses three grammatical complete-sentence choices: one most concise meaning-preserving rewrite, one shorter but information-losing distractor, one meaning-preserving but wordier distractor. Randomise choices using existing multiple-choice mechanism. Provide diagnostic feedback. Preserve stable IDs. Independent rewriting reserved for mastery.
+
+## Figurative Language
+Set 1 practises application through three valid typed sentence completions. Progress from accessible imagery to conceptual metaphor, symbolism and irony; explain technique and effect. Avoid treating literal terminology recognition as application. Preserve stable IDs.
