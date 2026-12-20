@@ -93,3 +93,6 @@ The owner uses functional rather than strictly grammatical categories. Replace t
 
 ## Advanced Starts (formerly Other Starts)
 Incorporate the owner's PROB Starts alongside authorial judgement, similes, absolute phrases, adjective groups, concession, condition and emphasis. Progress across bands. Group probability alternatives by compatible certainty and explain nuances; do not treat certainty and uncertainty as synonyms. Supply appropriate punctuation in the prompt. Absolute phrases have their own subject; adjective groups must attach to the main subject. Three valid typed alternatives, stable skill index and IDs.
+
+## Weak Verbs (formerly Small Words)
+Set 1: ten questions per band, three BE action constructions, three BE descriptive constructions, two HAVE and two GET. Highlight the entire replaceable construction and offer three valid typed alternatives. Preserve grammatical fit and intended meaning; BE, HAVE and GET are not inherently incorrect. Avoid removing essential auxiliaries or changing aspect where it matters. Distinguish this from Strong Verbs and Replacing Adverbs. Preserve existing skill index and IDs.
