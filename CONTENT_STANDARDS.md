@@ -111,3 +111,6 @@ Seven narrative sentence functions: Action (movement/events), Thinking (internal
 
 ## Show, Don't Tell
 Set 1: supplied sentence opening and three grammatical observable-action completions; only one best communicates the requested quality. Student types chosen phrase, spelling mismatch does not count as a wrong conceptual choice; valid distractor counts as wrong. Avoid length cues and explicit telling distractors. Progress from emotion to personality, circumstances, relationships and moral contradictions. Preserve stable IDs and existing scoring.
+
+## Building Tension
+Set 1: ten techniques per band (unexplained sensory detail, broken pattern, withholding information, time pressure, isolation, approaching threat, suspicious behaviour, restricted choices, contradictory evidence, anticipation). Supplied narrative opening, three grammatical completions, one best typed answer using existing typedChoice interaction. Senior contexts include psychological, social and moral tension. Avoid answer-length cues where feasible; preserve stable IDs.
