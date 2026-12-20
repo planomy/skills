@@ -31,3 +31,6 @@ Teach transferable writing micro-skills through deliberate practice. Every item 
 
 ## Audit procedure
 For each skill and band, inspect the rendered prompts, all choices, accepted responses and feedback. Classify each item KEEP, REFINE or REPLACE. Check skill alignment, model quality, age, genre, factual accuracy, answer validity, distractors and duplication. Review all ten items, not just a sample. Record unresolved ambiguities and any necessary scoring changes. Preserve stable IDs and existing progress. Do not declare an audit complete until every affected item has been checked.
+
+## Mandatory sentence-opening audit
+For every ten-question set containing model sentences: maximum two openings with The; maximum two with A or An combined. Use at least six genuinely distinct opening structures (e.g. subject, PREP, WHEN, WHERE, WHY/purpose, ING, feeling/participial, adverb, dialogue or dependent clause). Do not repeat an opening structure consecutively. Vary sentence length and rhythm. Do not force unnatural openings or dangling modifiers. Audit the actual rendered model sentences, not task instructions; record opening counts and structural categories before committing. For tasks explicitly practising one opening structure, the target structure takes precedence, but vary wording and rhythm.
