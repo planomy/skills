@@ -171,6 +171,8 @@ dialog:has(.hook-guide){width:min(700px,92%);max-height:85vh;overflow:auto}
 .hook-guide dt{font-weight:750;color:#154eb1;margin-bottom:3px}
 .hook-guide dd{margin:0;color:#142a50;font-size:14px;line-height:1.45}
 .hook-guide .hook-example{margin-top:5px;font-style:italic;color:#52658a}
+
+.device-context{display:block;margin-top:5px}.device-context:first-child{margin-top:0}.hint.hook-instruction .hook-tip{font-size:14px;line-height:1.45;white-space:normal}.hint.hook-instruction{opacity:1}
 </style><header></header><main><h1>Skills Lab</h1><p>This activity needs JavaScript. If you’re viewing a file preview, download this HTML file and open it in Safari or Chrome.</p></main><dialog></dialog><script src="backend/sets.js"></script><script>
 const live=window.LAB
 const bandNumber=live?.band??1
@@ -249,6 +251,39 @@ function renderHookPrompt(hook,j){
 function hookGuide(){
  return '<p>A persuasive hook captures attention and introduces an issue. Identify the technique in each question. Use the definitions below to distinguish the ten types.</p><dl class=hook-guide>'+Object.entries(hookDefinitions).map(([type,[article,definition]])=>'<div><dt>'+escapeStop(type.charAt(0).toUpperCase()+type.slice(1))+'</dt><dd>'+escapeStop(definition)+'</dd><dd class=hook-example>'+escapeStop(hookExample(type))+'</dd></div>').join('')+'</dl>'
 }
+
+const deviceDefinitions={"Rule of three":["Choose a continuation using three parallel ideas","Present three related ideas together for rhythm, emphasis and impact.","Our park provides shade, shelter and space.","Policy should protect rights, promote fairness and preserve accountability."],"Repetition":["Choose a continuation that repeats key words or phrases","Repeat significant words or phrases to reinforce a message.","We need clean air. We need clean water.","We demand transparency. We demand integrity."],"Rhetorical question":["Choose a continuation that asks a rhetorical question","Ask a question to make the audience think, not to obtain an answer.","Who would want a rubbish-filled playground?","What does progress mean if opportunity remains unequal?"],"Inclusive language":["Choose an inclusive word","Use words such as we, our and us to create shared responsibility or belonging.","Together, we can protect our beach.","Our collective choices shape our democratic institutions."],"Emotive language":["Choose the most emotive word","Choose words that appeal to feelings and influence an audience's response.","The abandoned kitten was terrified.","The policy leaves vulnerable families destitute."],"Modality":["Choose a word expressing strong obligation","Use language to show certainty, possibility or obligation. Must signals strong obligation; might signals possibility.","Everyone must follow the safety rules.","Institutions must disclose conflicts that compromise public trust."],"Analogy":["Choose a continuation that uses an analogy","Compare two situations to explain how a similar relationship works.","Saving water is like saving pocket money: small amounts add up.","Unchecked misinformation spreads like an untreated infection."],"Evidence":["Choose the continuation supported by the supplied evidence","Use relevant facts, observations or data to support a claim. Do not invent evidence.","The playground survey found that 18 of 20 students wanted more shade. (Practice data.)","The survey recorded a decline from 40 to 25 incidents after the intervention. (Practice data.)"],"Expert opinion":["Choose the continuation using the supplied expert opinion","Use a relevant specialist's informed judgement to support your argument. Check their expertise and source.","A veterinarian advises keeping pets hydrated during hot weather. (Practice source.)","An urban planner argues that accessible public transport reduces barriers to employment. (Practice source.)"],"Concession and rebuttal":["Choose a continuation that acknowledges and counters an opposing view","Acknowledge a reasonable opposing point, then explain why your position remains stronger.","Although gardening takes time, sharing the jobs makes it manageable.","While regulation may impose short-term costs, it can prevent enduring public harm."]}
+function connectiveInstruction(r){
+ if(topic(r.id)!==29)return null
+ return (itemFor(r.id)?.prompt||pair(r.id)[0]).match(/^(Choose the connective|Choose the most cohesive continuation)\.\s*·\s*/)
+}
+function deviceInstruction(r){
+ if(topic(r.id)!==30)return null
+ const raw=itemFor(r.id)?.prompt||pair(r.id)[0]
+ const m=raw.match(/^([^·]+?)\s*·\s*(.+)$/)
+ if(!m||!Object.hasOwn(deviceDefinitions,m[1]))return null
+ const name=m[1],details=m[2].replace(/\s*·\s*Choose the continuation using this technique\.$/,'').replace(/^Choose (?:inclusive language|the most emotive word|strong obligation)\.\s*/,'')
+ return {name,details,action:deviceDefinitions[name][0]}
+}
+function deviceBody(device){
+ const raw=device.details
+ if(raw.startsWith('Claim:')){
+  const m=raw.match(/^(Claim: .+?)(\.\s+)((?:Practice data|Practice measurements|Source): .+)$/)
+  if(m)return '<span class=device-context>'+escapeStop(m[1]+'.')+'</span><span class=device-context>'+escapeStop(m[3])+'</span>'
+ }
+ if(raw.startsWith('Practice source:')){
+  const m=raw.match(/^(Practice source: .+?)\.\s+([^.!?]+)\.$/)
+  if(m)return '<span class=device-context>'+escapeStop(m[1]+'.')+'</span><span class=device-context>Goal: '+escapeStop(m[2])+'.</span>'
+ }
+ return escapeStop(raw)
+}
+function deviceTerm(device,j){
+ const name=device.name,definition=deviceDefinitions[name][1],example=deviceDefinitions[name][bandNumber>=3?3:2]
+ return '<span class=hook-term-wrap><button type=button class=hook-term aria-expanded=false aria-describedby="device-tip-'+j+'" onclick="toggleHookTip(this)" onkeydown="closeHookTip(event,this)">'+escapeStop(name)+'</button><span class=hook-tip id="device-tip-'+j+'" role=tooltip><b>'+escapeStop(name)+'</b>'+escapeStop(definition)+'<br><i>Example: '+escapeStop(example)+'</i></span></span>'
+}
+function deviceGuide(){
+ return '<p>Persuasive devices strengthen arguments in different ways. Choose the device requested in each question. Evidence and expert sources in these exercises are fictional practice material, supplied in the question.</p><dl class=hook-guide>'+Object.entries(deviceDefinitions).map(([name,[action,definition,junior,senior]])=>'<div><dt>'+escapeStop(name)+'</dt><dd>'+escapeStop(definition)+'</dd><dd class=hook-example>'+escapeStop(bandNumber>=3?senior:junior)+'</dd></div>').join('')+'</dl>'
+}
 function showInstruction(r){
  const skill=topic(r.id)
  if(skill!==26&&skill!==27)return null
@@ -257,8 +292,10 @@ function showInstruction(r){
 }
 function displayPrompt(r){
  const q=itemFor(r.id),raw=q?.prompt||pair(r.id)[0]
- const show=showInstruction(r)
+ const show=showInstruction(r),connective=connectiveInstruction(r),device=deviceInstruction(r)
  if(show)return raw.slice(show[0].length)
+ if(connective)return raw.slice(connective[0].length)
+ if(device)return deviceBody(device)
  if(d.run.i<0)return raw
  // Only remove exact, generic directions; never remove a target technique or context.
  const generic=['Choose the details that belong between the em dashes.','Choose the details that belong between the em dashes:','Choose the details that belong between the dashes.','Choose the details that belong between the dashes:']
@@ -269,7 +306,7 @@ function resultLabel(r,answer){
  const points=Math.max(0,(10-5*(r.tried?.length||0)))
  return '<div class=answer-result role=status><span>✓ '+answer+'</span><span class=earned>+'+points+'</span></div>'
 }
-function questionLabel(r,j){const show=showInstruction(r),hook=hookInstruction(r);return '<span class=hint>Question '+(j+1)+(d.run.i<0?' · '+bank[topic(r.id)].name:'')+(show?' · '+show[1]:'')+(hook?' · '+escapeStop(hook.topic):'')+'</span>'}
+function questionLabel(r,j){const show=showInstruction(r),hook=hookInstruction(r),connective=connectiveInstruction(r),device=deviceInstruction(r);return '<span class="hint'+(device?' hook-instruction':'')+'">Question '+(j+1)+(d.run.i<0?' · '+bank[topic(r.id)].name:'')+(show?' · '+show[1]:'')+(hook?' · '+escapeStop(hook.topic):'')+(connective?' · '+connective[1]:'')+(device?' · '+deviceTerm(device,j)+' — '+escapeStop(device.action):'')+'</span>'}
 function escapeStop(text){return String(text).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
 function stopTargets(q){return stopParts(q.prompt).map((part,index)=>isStopWord(part)?index:-1).filter(index=>index>=0)}
 function stopReady(r,q){return r.done||stopTargets(q).every(index=>r.stopPicked?.includes(index))}
@@ -555,7 +592,7 @@ function retryRound(i,number){
 }
 function help(i){
 let el=document.querySelector('dialog')
-el.innerHTML='<form method=dialog><button style="float:right">Close</button></form><h2>'+bank[i].name+'</h2>'+(group(i)===28?hookGuide():'<p>'+(courses[bandNumber][i]?.tip||tips[i])+'</p>')
+el.innerHTML='<form method=dialog><button style="float:right">Close</button></form><h2>'+bank[i].name+'</h2>'+(group(i)===28?hookGuide():group(i)===30?deviceGuide():'<p>'+(courses[bandNumber][i]?.tip||tips[i])+'</p>')
 el.showModal()
 }
 function clue(r){
