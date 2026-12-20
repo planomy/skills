@@ -849,11 +849,11 @@ function tileStats(i){
 function answer(j,k){let r=d.run.rows[j];if(r.done||r.tried?.includes(k))return;let q=itemFor(r.id),ok=q?.allValid?Object.hasOwn(q.feedback,r.opts[k]):r.opts[k]==pair(r.id)[1];if(ok&&q?.allValid)r.selected=r.opts[k];if(!r.tried){d.log.push({id:r.id,ok,p:ok?10:0,time:Date.now()});d.miss=d.miss.filter(x=>x!=r.id);if(!ok)d.miss.push(r.id);r.tried=[]}if(ok){flash=[j,[10,5,0][r.tried.length]];r.done=true;if(r.tried.length==1)d.log.slice().reverse().find(x=>x.id==r.id).p=5}else r.tried.push(k);recordRound(d.run);draw('play')
   if (d.run.rows.every(row => row.done)) m.querySelector('.completion .blue')?.focus()}
 const dashboardGroups = [
-  ['Word Choice', '#eef6ff', '#245a96'],
-  ['Professional Sentences', '#e5efff', '#204eaa'],
-  ['Sentence Starts', '#dce9ff', '#1648ad'],
-  ['Writing Craft', '#d3e4ff', '#163d88'],
-  ['Argument & Accuracy', '#c9ddff', '#193671']
+  ['Word Choice', '#e1edfc', '#205a9e'],
+  ['Professional Sentences', '#c6daf8', '#194692'],
+  ['Sentence Starts', '#e1edfc', '#205a9e'],
+  ['Writing Craft', '#c6daf8', '#194692'],
+  ['Argument & Accuracy', '#e1edfc', '#205a9e']
 ]
 
 function dashboardCharts(summary, points, accuracy, now = new Date()) {
