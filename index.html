@@ -198,9 +198,15 @@ html:has(.teacher),body:has(.teacher),main:has(.teacher){background:#f2f4f7}
 body:has(.teacher){min-height:100vh}
 body:has(.teacher) header{background:#fff}
 .teacher .box,.teacher details,.teacher .scroll{background:#fff}
-.teacher .box{box-shadow:0 2px 6px #152a4810}
-.teacher .scroll{border:1px solid #d8e4fa;border-radius:14px}
-.teacher nav{background:#e9f1fc}
+.teacher .box,.teacher details,.teacher .scroll{border:1px solid #e4e7eb;box-shadow:0 3px 12px #20304712,0 1px 3px #20304708}
+.teacher .scroll{border-radius:14px}
+.teacher nav{background:#25354b;box-shadow:0 3px 12px #20304712}
+.teacher nav small{color:#b9c7d8}
+.teacher nav button{color:#e6edf6}
+.teacher nav button:hover{background:#354862;color:#fff}
+.teacher nav .selected,.teacher nav .selected:hover{background:#104ed2;color:#fff}
+.teacher nav button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.teacher .cards .box:first-child{border-color:transparent}
 </style><header></header><main><h1>Skills Lab</h1><p>This activity needs JavaScript. If you’re viewing a file preview, download this HTML file and open it in Safari or Chrome.</p></main><dialog></dialog><script src="backend/sets.js"></script><script>
 const live=window.LAB
 const registeredBand=live?.band??1
