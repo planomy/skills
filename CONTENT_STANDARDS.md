@@ -81,3 +81,6 @@ Set 1: provide a complete main clause and three valid temporal openings; student
 
 ## WHY Starts
 Set 1: provide a complete main clause and three valid openings establishing cause, purpose or motivation. Students type one. Junior bands predominantly use narrative, with some transferable informative contexts; middle bands include science, humanities and English; senior bands focus on English. Vary infinitive, prepositional and participial openings; check logical cause, subject attachment and register. Target opening function takes precedence over general opening diversity.
+
+## Verb Starts (formerly ING Starts)
+Set 1: provide a complete main clause and three valid opening participial action phrases beginning with an ING verb. Students type one. The subject immediately following the comma must perform the opening action. Model meaningful accompanying actions or methods, not isolated verb inflection. Progress from accessible narrative actions to precise disciplinary and analytical language. Preserve existing skill index and question IDs.
