@@ -72,3 +72,6 @@ Years 3–4 and 5–6 use narrative contexts and exactly two descriptive noun ph
 
 ## PREP Starts
 Set 1: supply the main clause and three valid complete prepositional openings. Students type one opening; preserve the comma in the prompt. Progress from familiar spatial, temporal and manner phrases to concession, cause, purpose and sophisticated analytical framing. Use varied prepositions and avoid dangling or redundant modifiers. WHERE and WHEN skills may overlap with PREP, but PREP should cover a broader range of semantic relationships. Target opening structure takes precedence over the general opening-diversity rule.
+
+## WHERE Starts
+Set 1: provide a complete main clause and three valid spatial opening phrases; students type one. Progress from familiar physical locations to atmospheric settings, precise spatial relationships, film composition and meaningful symbolic spaces. Unlike general PREP Starts, every alternative must establish a location or spatial perspective. Avoid testing isolated prepositions or providing explicit location clues that trivialise the task. Target opening structure takes precedence over general opening diversity.
