@@ -34,3 +34,6 @@ For each skill and band, inspect the rendered prompts, all choices, accepted res
 
 ## Mandatory sentence-opening audit
 For every ten-question set containing model sentences: maximum two openings with The; maximum two with A or An combined. Use at least six genuinely distinct opening structures (e.g. subject, PREP, WHEN, WHERE, WHY/purpose, ING, feeling/participial, adverb, dialogue or dependent clause). Do not repeat an opening structure consecutively. Vary sentence length and rhythm. Do not force unnatural openings or dangling modifiers. Audit the actual rendered model sentences, not task instructions; record opening counts and structural categories before committing. For tasks explicitly practising one opening structure, the target structure takes precedence, but vary wording and rhythm.
+
+## Sophisticated Vocab and typed vocabulary practice
+Sophisticated Vocab replaces Synonyms at the same skill index. Target habitual everyday words in varied contexts; teach deliberate vocabulary selection, not indiscriminate complexity. For all five all-valid vocabulary skills, highlight the target, display three non-clickable suggestions, require typing one, accept any of the three case-insensitively, allow spelling retries without accuracy or points penalties, and show the selected replacement and all definitions after success. Preserve IDs and existing progress.
