@@ -120,3 +120,6 @@ Set 1: ten techniques per band: rhetorical question, direct address, personifica
 
 ## Connectives
 Set 1: two connected ideas, not isolated connective recognition. Typed connective / multiple-choice full continuation distribution by band: 8/2, 6/4, 5/5, 3/7, 2/8. Continuations test conceptual as well as grammatical cohesion. Junior contexts mixed, senior English analysis and persuasion. Preserve stable IDs and scoring.
+
+## Persuasive Devices
+Set 1: ten techniques per band: rule of three, repetition, rhetorical question, inclusive language, emotive language, modality, analogy, evidence, expert opinion, concession and rebuttal. Three typed short choices and seven full-sentence multiple-choice items per band. Evidence and expert sources explicitly labelled practice sources or fictional data; no invented real-world attribution. Preserve separate Modality and Evidence skills and stable IDs.
