@@ -147,7 +147,7 @@ function practiceRow(r,j,gain){
   if(hint)text+='<span class=hint>'+hint+'</span>'
   body='<form class=word onsubmit="checkWord('+j+',this);return false"><input maxlength=140 name=response id=answer'+j+' autocomplete=off spellcheck=false required aria-label="Answer '+(j+1)+'" placeholder="Type your answer"><button class=blue>Check</button></form>'
  }
- const help=q.allValid&&r.done?'<aside role=status>'+Object.entries(q.feedback).map(([word,meaning])=>'<b>'+word+'</b> · '+meaning).join('<br>')+'</aside>':attempts&&!r.done?'<aside role=status>'+(attempts>=2?'Model answer · '+q.answer+' — type it to finish.':q.wrong?'Try the other options.':'That answer isn’t in this set. Check the clue or try another word.')+'</aside>':''
+ const help=q.concise&&(r.done||attempts)?'<aside role=status>'+(r.done?q.explanation[q.answer]:q.explanation[r.opts[r.tried.at(-1)]])+'</aside>':q.allValid&&r.done?'<aside role=status>'+Object.entries(q.feedback).map(([word,meaning])=>'<b>'+word+'</b> · '+meaning).join('<br>')+'</aside>':attempts&&!r.done?'<aside role=status>'+(attempts>=2?'Model answer · '+q.answer+' — type it to finish.':q.wrong?'Try the other options.':'That answer isn’t in this set. Check the clue or try another word.')+'</aside>':''
  return '<div class=line><div class=q>'+strip+text+'</div><div class="choices '+(q.wrong?.some(x=>x.length>18)||q.answer.length>18?'stack':'')+'">'+body+'</div>'+help+'</div>'
 }
 let auditBand=1
@@ -212,7 +212,7 @@ Feeling Starts|Choose the feeling suggested.|__ by the joke, she burst out laugh
 Advanced Starts|Identify the opening.|Like a rocket, she shot away.:Simile|Perhaps he forgot.:Probability|Silently, she crept away.:Adverb of manner|The ocean roared.:Noun group|Probably, we will win.:Probability
 Weak Verbs|Replace the phrase with one past-tense verb.|was waiting:waited|got a prize for winning:won|had a discussion about:discussed|gave a loud shout:shouted|was running:ran
 Stop Words|Which word can go without changing the fact?|The dog actually barked.:actually|I basically finished my homework.:basically|She simply smiled. Remove the filler.:simply|We literally walked home. Remove the emphasis.:literally|The film was really funny. Remove the intensifier.:really
-Tight Writing|Choose the shorter equivalent.|At this point in time:now|In the event that:if|Due to the fact that:because|Prior to:before|In order to:to
+Concise Writing|Choose the shorter equivalent.|At this point in time:now|In the event that:if|Due to the fact that:because|Prior to:before|In order to:to
 Figurative Language|Identify the technique.|Her smile was like sunshine.:Simile|The classroom was a zoo.:Metaphor|The wind whispered my name.:Personification|Six slippery snakes slid south.:Alliteration|Pop! Bang! Hiss!:Onomatopoeia
 Story Sentences|Identify the main job of the sentence.|Ben slammed the gate.:Action|His coat was long and grey.:Description|Could the map be wrong, he wondered.:Thinking|He felt utterly alone.:Feeling|An uneasy silence hung over the town.:Atmosphere
 Show, Don’t Tell|Choose the detail that best shows the feeling.|Nervous:Her knees trembled before the speech.|Angry:He clenched his fists and slammed the door.|Exhausted:His eyelids kept drooping.|Excited:She bounced as the tickets arrived.|Embarrassed:His cheeks burned as everyone laughed.
