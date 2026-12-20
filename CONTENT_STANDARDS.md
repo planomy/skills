@@ -60,3 +60,6 @@ Set 1: students type one of three valid sentence-ending phrases that add purpose
 
 ## Double Hand
 Set 1: model With [object] in one hand and [phrase] in the other, followed by a meaningful main clause. Students type one of three valid second-hand phrases. Years 3–6 use tangible objects; Years 7–8 introduce figurative pairings alongside physical objects; Years 9–12 predominantly use tangible–intangible pairings that reveal motivation, conflict or responsibility. Avoid arbitrary combinations and empty main clauses. The required opening takes precedence over the general opening-diversity rule.
+
+## A / And / Name
+Set 1: A/An + adjective–noun group + and + adjective–noun group, + name + main clause. Supply the first group and require students to type one of three valid second groups. Both groups must describe the same person and contribute distinct information. Use contrasting characteristics increasingly in senior bands. The required A/An opening takes precedence over general opening diversity.
