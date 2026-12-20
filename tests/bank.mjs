@@ -18,8 +18,8 @@ for(let band=0;band<5;band++){
    const options=[q.answer,...(q.wrong||q.also)].map(s=>s.trim().toLowerCase())
    assert.ok(options.every(Boolean))
    assert.equal(options.length,new Set(options).size,key)
-   if(q.wrong)assert.ok([2,3].includes(options.length))
-   if(q.allValid){assert.equal(options.length,3);assert.ok(options.every(o=>Object.keys(q.feedback).some(k=>k.trim().toLowerCase()===o&&q.feedback[k])));assert.match(q.prompt,/\[[^\]\r\n]+\]|__/)}
+   if(q.wrong&&!q.economy)assert.ok([2,3].includes(options.length))
+   if(q.allValid){if(q.economy){assert.ok(options.length>=1&&options.length<=3);const original=q.prompt.match(/\[([^\]]+)\]/)[1].trim().split(/\s+/).length;assert.ok(options.every(o=>o.split(/\s+/).length<=original/2))}else assert.equal(options.length,3);assert.ok(options.every(o=>Object.keys(q.feedback).some(k=>k.trim().toLowerCase()===o&&q.feedback[k])));assert.match(q.prompt,/\[[^\]\r\n]+\]|__/)}
   }
  }
 }
