@@ -105,7 +105,26 @@ body:has(.dashboard){max-width:1660px}
 .choices.stack{flex-direction:column;align-items:stretch}.choices.stack button{padding:10px}
 .choices .word{display:flex;gap:7px;padding:0}.word input{min-width:0;flex:1;cursor:text}.word button{flex:none}
 .teacher li{padding:8px}.meter span{width:clamp(12px,2vw,26px)}
-.set-instruction{margin:12px 0 20px;line-height:1.5;font-size:1rem;color:inherit}\n</style><header></header><main><h1>Skills Lab</h1><p>This activity needs JavaScript. If you’re viewing a file preview, download this HTML file and open it in Safari or Chrome.</p></main><dialog></dialog><script src="backend/sets.js"></script><script>
+.set-instruction{margin:12px 0 20px;line-height:1.5;font-size:1rem;color:inherit}\n
+/* Compact practice rows, with completion status rather than explanation panels. */
+.line{margin:11px 0;gap:8px 16px;align-items:center}
+.line .q,.line .q:hover{padding:12px 17px;border-radius:17px}
+.line .q .hint:first-child{margin:0 0 5px;font-size:12px;font-weight:650}
+.line .choices{min-width:0}
+.line .choices .vocab-options{display:flex;flex-direction:column;gap:4px;padding:0 4px;flex:none;font-size:clamp(14px,1.15vw,18px);line-height:1.4}
+.line .vocab-options span,.line .vocab-options div{display:block;padding-left:1em;position:relative}
+.line .vocab-options span::before,.line .vocab-options div::before{content:"•";position:absolute;left:0;color:#426dba}
+.line .choices .word{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;flex:none;width:100%}
+.line .word input,.line .word button{padding:9px 12px;min-height:40px;font-size:clamp(14px,1.12vw,18px)}
+.line .vocab-retry{grid-column:1/-1;color:#942a17;font-size:12px;padding:0 2px}
+.line .vocab-retry:empty{display:none}
+.line .choices .answer-result{flex:0 1 auto;align-self:center;display:flex;align-items:baseline;gap:8px;color:#076344;padding:6px 4px;font-weight:650;line-height:1.35;overflow-wrap:anywhere}
+.answer-result .earned{color:#076344;font-size:13px;white-space:nowrap}
+.line.completed .q,.line.completed .q:hover{padding:9px 17px}
+.line.completed .choices{justify-content:flex-start;align-items:flex-start}
+.line.completed .answer-result{align-self:flex-start}
+@media(max-width:900px){.line{margin:13px 0}.line .choices{margin-top:8px}.line.completed .choices{margin-top:3px}}
+</style><header></header><main><h1>Skills Lab</h1><p>This activity needs JavaScript. If you’re viewing a file preview, download this HTML file and open it in Safari or Chrome.</p></main><dialog></dialog><script src="backend/sets.js"></script><script>
 const live=window.LAB
 const bandNumber=live?.band??1
 const courses=Array.from({length:5},(_,i)=>practiceBank(i))
@@ -155,24 +174,28 @@ function displayPrompt(r){
  for(const prefix of generic)if(raw.startsWith(prefix+' '))return raw.slice(prefix.length).trim().replace(/^·\s*/,'')
  return raw
 }
+function resultLabel(r,answer){
+ const points=Math.max(0,(10-5*(r.tried?.length||0)))
+ return '<div class=answer-result role=status><span>✓ '+answer+'</span><span class=earned>+'+points+'</span></div>'
+}
+function questionLabel(r,j){return '<span class=hint>Question '+(j+1)+(d.run.i<0?' · '+bank[topic(r.id)].name:'')+'</span>'}
 function practiceRow(r,j,gain){
  const q=itemFor(r.id),attempts=r.tried?.length||0
  let text=displayPrompt(r).replace(/\[([^\]]+)\]/g,'<mark>$1</mark>').replace('__','<mark>　?　</mark>')
- const strip='<span class=hint>'+bank[topic(r.id)].name+' · '+(j+1)+' of '+d.run.rows.length+'</span>'
+ const strip=questionLabel(r,j)
  let body=''
  if(q.allValid&&r.done&&r.selected)text=displayPrompt(r).replace(/\[([^\]]+)\]/g,'<mark>'+r.selected+'</mark>').replace('__','<mark>'+r.selected+'</mark>')
  if(q.typedChoice&&r.done)text=displayPrompt(r).replace('__','<mark>'+q.answer+'</mark>')
- if(r.done)body='<button class=good disabled>✓ '+(r.selected||q.answer)+(gain?'　+'+gain:'')+'</button>'
- else if(q.typedChoice)body='<div class=vocab-options aria-label="Suggested phrases">'+r.opts.map((w,k)=>'<div'+(r.tried?.includes(k)?' style="text-decoration:line-through"':'')+'>'+w+'</div>').join('')+'</div><form class=word onsubmit="checkWord('+j+',this);return false"><input maxlength=140 name=response id=answer'+j+' autocomplete=off spellcheck=false required aria-label="Type a suggested phrase" placeholder="Type your chosen phrase"><button class=blue>Check</button><small class=vocab-retry role=status></small></form>'
- else if(q.allValid)body='<div class=vocab-options aria-label="Vocabulary suggestions">'+Object.keys(q.feedback).map(w=>'<span>'+w+'</span>').join(' · ')+'</div><form class=word onsubmit="checkWord('+j+',this);return false"><input maxlength=140 name=response id=answer'+j+' autocomplete=off spellcheck=false required aria-label="Type a suggested alternative" placeholder="Type your chosen alternative"><button class=blue>Check</button><small class=vocab-retry role=status></small></form>'
+ if(r.done)body=resultLabel(r,r.selected||q.answer)
+ else if(q.typedChoice)body='<div class=vocab-options aria-label="Suggested phrases">'+r.opts.map((w,k)=>'<div'+(r.tried?.includes(k)?' style="text-decoration:line-through"':'')+'>'+w+'</div>').join('')+'</div><form class=word onsubmit="checkWord('+j+',this);return false"><input maxlength=140 name=response id=answer'+j+' autocomplete=off spellcheck=false required aria-label="Type a suggested phrase" placeholder="Type your answer"><button class=blue>Check</button><small class=vocab-retry role=status></small></form>'
+ else if(q.allValid)body='<div class=vocab-options aria-label="Vocabulary suggestions">'+Object.keys(q.feedback).map(w=>'<span>'+w+'</span>').join('')+'</div><form class=word onsubmit="checkWord('+j+',this);return false"><input maxlength=140 name=response id=answer'+j+' autocomplete=off spellcheck=false required aria-label="Type a suggested alternative" placeholder="Type your answer"><button class=blue>Check</button><small class=vocab-retry role=status></small></form>'
  else if(q.wrong)body=r.opts.map((x,k)=>r.tried?.includes(k)?'<button class=bad disabled>✕ '+x+'</button>':btn(x,'answer('+j+','+k+')')).join('')
  else{
-  const hint=q.clue||(attempts?'Starts with '+q.answer[0].toUpperCase():'')
+  const hint=attempts>=2?'Model answer: '+q.answer:q.clue||(attempts?'Starts with '+q.answer[0].toUpperCase():'')
   if(hint)text+='<span class=hint>'+hint+'</span>'
-  body='<form class=word onsubmit="checkWord('+j+',this);return false"><input maxlength=140 name=response id=answer'+j+' autocomplete=off spellcheck=false required aria-label="Answer '+(j+1)+'" placeholder="Type your answer"><button class=blue>Check</button></form>'
+  body='<form class=word onsubmit="checkWord('+j+',this);return false"><input maxlength=140 name=response id=answer'+j+' autocomplete=off spellcheck=false required aria-label="Answer '+(j+1)+'" placeholder="Type your answer"><button class=blue>Check</button>'+(attempts?'<small class=vocab-retry role=status>Try again.</small>':'')+'</form>'
  }
- const help=q.concise&&(r.done||attempts)?'<aside role=status>'+(r.done?q.explanation[q.answer]:q.explanation[r.opts[r.tried.at(-1)]])+'</aside>':q.allValid&&r.done?'<aside role=status>'+Object.entries(q.feedback).map(([word,meaning])=>'<b>'+word+'</b> · '+meaning).join('<br>')+'</aside>':attempts&&!r.done?'<aside role=status>'+(attempts>=2?'Model answer · '+q.answer+' — type it to finish.':q.wrong?'Try the other options.':'That answer isn’t in this set. Check the clue or try another word.')+'</aside>':''
- return '<div class=line><div class=q>'+strip+text+'</div><div class="choices '+(q.wrong?.some(x=>x.length>18)||q.answer.length>18?'stack':'')+'">'+body+'</div>'+help+'</div>'
+ return '<div class="line'+(r.done?' completed':'')+'"><div class=q>'+strip+text+'</div><div class="choices '+(!r.done&&(q.allValid||q.typedChoice||q.wrong?.some(x=>x.length>18)||q.answer.length>18)?'stack':'')+'">'+body+'</div></div>'
 }
 let auditBand=1
 function libraryView(){
@@ -373,10 +396,10 @@ if(itemFor(r.id))return practiceRow(r,j,gain)
 let [,a]=pair(r.id),q=displayPrompt(r),after=r.done&&!r.before
 let text=q.replace(/\[([^\]]+)\]/,(_,w)=>after?'<mark class=solved>'+a+'</mark>':'<mark>'+w+'</mark>').replace('__',after?'<mark class=solved>'+a+'</mark>':'<mark>　?　</mark>')
 if(after&&!q.includes('__')&&!q.includes('['))text+=' → <mark class=solved>'+a+'</mark>'
-let title=mixed?'<span class=hint>'+skill(r.id).h+'</span>':''
+let title=questionLabel(r,j)+(mixed?'<span class=hint>'+skill(r.id).h+'</span>':'')
 let card=r.done?btn(title+text+'<span class=hint>↔ Show '+(after?'original':'answer')+'</span>','toggle('+j+')','q'): '<div class=q>'+title+text+'</div>'
-let opts=r.opts.map((x,k)=>r.done&&x===a?'<button class=good disabled>✓ '+x+(gain?'<i>+'+gain+'</i>':'')+'</button>':r.tried?.includes(k)?'<button class=bad disabled>✕ '+x+'</button>':r.done?'<button disabled>'+x+'</button>':btn(x,'answer('+j+','+k+')')).join('')
-return '<div class=line>'+card+'<div class=choices>'+opts+'</div>'+(!r.done&&r.tried?.length?'<aside role=status>'+clue(r)+'</aside>':'')+'</div>'
+let opts=r.done?resultLabel(r,a):r.opts.map((x,k)=>r.tried?.includes(k)?'<button class=bad disabled>✕ '+x+'</button>':btn(x,'answer('+j+','+k+')')).join('')
+return '<div class="line'+(r.done?' completed':'')+'">'+card+'<div class=choices>'+opts+'</div></div>'
 }
 let flash
 function questionKey(id) {
