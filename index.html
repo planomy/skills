@@ -176,6 +176,22 @@ dialog:has(.hook-guide){width:min(700px,92%);max-height:85vh;overflow:auto}
 .hook-guide .hook-example{margin-top:5px;font-style:italic;color:#52658a}
 
 .device-context{display:block;margin-top:5px}.device-context:first-child{margin-top:0}.hint.hook-instruction .hook-tip{font-size:14px;line-height:1.45;white-space:normal}.hint.hook-instruction{opacity:1}
+
+dialog:has(.skill-menu){width:min(650px,94%);padding:20px;max-height:85vh;overflow:auto}
+.skill-menu-header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:18px}
+.skill-menu-header h2{margin:0;font-size:clamp(21px,2vw,30px)}
+.skill-menu-header form{margin:0}
+.skill-menu-header button{border:0;background:#f0f5fc;border-radius:50%;width:36px;height:36px;padding:0;font-size:24px;color:#355580;line-height:1}
+.skill-menu-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.skill-menu-actions .skill-option{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:88px;padding:11px 7px;border-radius:13px;line-height:1.2;text-align:center;font-size:clamp(12px,1.2vw,17px);font-weight:650;color:#1c4f98;background:#eff5ff}
+.skill-menu-actions .skill-option.blue{background:#0858df;color:#fff}
+.skill-menu-actions .skill-option small{font-size:clamp(10px,1vw,12px);font-weight:500;color:#52658a;line-height:1.3}
+.skill-menu-actions .skill-option.blue small{color:#e4efff}
+.skill-menu-actions .skill-option:disabled{background:#f1f3f6;border-color:#e1e6ed;color:#667589;opacity:.7}
+.skill-menu .skill-panel{margin-top:18px;border-top:1px solid #dce6f7;padding-top:12px}
+.skill-menu .skill-panel h3{font-size:16px;margin:0 0 10px;color:#334e73}
+.skill-menu [hidden]{display:none!important}
+@media(max-width:480px){dialog:has(.skill-menu){padding:14px}.skill-menu-actions{gap:5px}.skill-menu-actions .skill-option{min-height:80px;padding:7px 4px;border-radius:10px}}
 </style><header></header><main><h1>Skills Lab</h1><p>This activity needs JavaScript. If you’re viewing a file preview, download this HTML file and open it in Safari or Chrome.</p></main><dialog></dialog><script src="backend/sets.js"></script><script>
 const live=window.LAB
 const bandNumber=live?.band??1
@@ -616,18 +632,29 @@ box.append(b)
 }
 function activePractice(run=d.run){return !!(run&&run.rows?.length&&run.rows.some(r=>!r.done))}
 function resumePractice(){if(activePractice()){draw(1);focusScreen()}}
+function toggleSkillPanel(button,id){
+ const menu=button.closest('.skill-menu'),panel=menu.querySelector('#'+id),open=panel.hidden
+ menu.querySelectorAll('.skill-panel').forEach(p=>p.hidden=true)
+ menu.querySelectorAll('[aria-controls]').forEach(b=>b.setAttribute('aria-expanded','false'))
+ panel.hidden=!open
+ button.setAttribute('aria-expanded',String(open))
+}
+function skillOption(title,detail,action,disabled=false,primary=false,panel=''){
+ return '<button type=button class="skill-option'+(primary?' blue':'')+'" '+(disabled?'disabled':'onclick="'+action+'"')+(panel?' aria-expanded=false aria-controls="'+panel+'"':'')+'><span class=skill-option-title>'+title+'</span><small>'+detail+'</small></button>'
+}
 function choose(i){
- if(activePractice()&&d.run.i>=0&&group(d.run.i)===i)return resumePractice()
- const item=d.rounds[i]
- const improve=roundHistory(item).filter(r=>roundPercent(r)<90).sort((a,b)=>a.number-b.number)
+ const canResume=activePractice()&&d.run.i>=0&&group(d.run.i)===i
+ const progress=canResume?d.run.rows.filter(r=>r.done).length+'/'+d.run.rows.length+' completed':'No unfinished set'
+ const improve=roundHistory(d.rounds[i]).filter(r=>roundPercent(r)<90).sort((a,b)=>a.number-b.number)
  const matches=bandNumber===1?packs.map((s,j)=>j+baseCount).filter(j=>group(j)===i):[]
- if(!matches.length&&!improve.length)return start(i)
- const el=document.querySelector('dialog'), close="this.closest('dialog').close();"
- // Use a double-quoted attribute via btn(), with safe single-quoted JS within it.
- el.innerHTML='<form method=dialog><button>Close</button></form><h2>'+bank[i].name+'</h2><div class=round-picker>'+
-   btn('New round · 10 questions',close+'start('+i+')','blue')+
-   matches.slice().reverse().map(j=>btn(packs[j-baseCount].setId,close+'start('+j+')')).join('')+'</div>'+
-   (improve.length?'<h3>Improve a round</h3><div class=round-picker>'+improve.map(r=>btn('<span>Round '+r.number+(hasReplay(i,r)?'':' · Current skill set')+'</span><span class="round-score '+roundColour(r)+'">'+roundPercent(r)+'%</span>',close+'retryRound('+i+','+r.number+')')).join('')+'</div>':'')
+ const el=document.querySelector('dialog'),close="this.closest('dialog').close();"
+ const newAction=matches.length?"toggleSkillPanel(this,'skill-new-panel')":close+'start('+i+')'
+ el.innerHTML='<div class=skill-menu><div class=skill-menu-header><h2>'+bank[i].name+'</h2><form method=dialog><button aria-label="Close" title="Close">×</button></form></div><div class=skill-menu-actions>'+
+  skillOption('Resume',progress,close+'resumePractice()',!canResume)+
+  skillOption('New set',matches.length?'Choose a set':'10 questions',newAction,false,true,matches.length?'skill-new-panel':'')+
+  skillOption('Improve a round',improve.length?improve.length+' available':'No rounds to improve',"toggleSkillPanel(this,'skill-improve-panel')",!improve.length,false,improve.length?'skill-improve-panel':'')+'</div>'+
+  (matches.length?'<section id=skill-new-panel class=skill-panel hidden><h3>Choose a set</h3><div class=round-picker>'+btn('Ten-question set',close+'start('+i+')')+matches.slice().reverse().map(j=>btn(packs[j-baseCount].setId,close+'start('+j+')')).join('')+'</div></section>':'')+
+  (improve.length?'<section id=skill-improve-panel class=skill-panel hidden><h3>Select a round to improve</h3><div class=round-picker>'+improve.map(r=>btn('<span>Round '+r.number+(hasReplay(i,r)?'':' · Current skill set')+'</span><span class="round-score '+roundColour(r)+'">'+roundPercent(r)+'%</span>',close+'retryRound('+i+','+r.number+')')).join('')+'</div></section>':'')+'</div>'
  el.showModal()
 }
 function hasReplay(i,r){
@@ -829,14 +856,12 @@ function renderDashboard(run, done, points, accuracy) {
   }
   const resume=activePractice(run),progress=resume?run.rows.filter(r=>r.done).length+'/'+run.rows.length:''
   const resumeLabel='Resume · '+progress
-  const skillResume=resume&&run.i>=0?group(run.i):-1
   const tiles = dashboardGroups.map(([title, tint, ink], row) => {
     const startIndex = row * 7
     const buttons = bank.slice(startIndex, startIndex + 7).map((skill, column) => {
       const i = startIndex + column
       const score=tileStats(i)
-      const resuming=skillResume===i
-      return btn('<span>'+skill.name+'</span>'+score.html+(resuming?'<small class=resume-marker>▶ '+resumeLabel+'</small>':''),'choose('+i+')','skill-tile'+(score.mastered?' mastered':'')+(resuming?' resuming':''))
+      return btn('<span>'+skill.name+'</span>'+score.html,'choose('+i+')','skill-tile'+(score.mastered?' mastered':''))
     }).join('')
     return '<section class=skill-group style="--tint:' + tint + ';--ink:' + ink + '"><h3>' + title + '</h3>' + buttons + '</section>'
   }).join('')
