@@ -108,13 +108,13 @@ body:has(.dashboard){max-width:1660px}
 .set-instruction{margin:12px 0 20px;line-height:1.5;font-size:1rem;color:inherit}
 
 /* Compact practice rows, with completion status rather than explanation panels. */
-.line{margin:11px 0;gap:8px 16px;align-items:stretch}
-.line.completed{align-items:center}
+.line{margin:12px 0;gap:10px 16px;align-items:stretch;background:#F3F6FB;border:1px solid #C8D8EF;border-radius:22px;padding:12px;min-width:0}
+.line.completed{align-items:center;padding:8px 12px}
 .line:not(.completed) .q{align-self:stretch;align-content:center}
 .line:not(.completed) .choices.stack{justify-content:center}
-.line .q,.line .q:hover{padding:14px 17px;border-radius:17px}
+.line .q,.line .q:hover{padding:14px 17px;border-radius:15px}
 .line .q .hint:first-child{margin:0 0 5px;font-size:12px;font-weight:650}
-.line .choices{min-width:0}
+.line .choices{min-width:0;padding:2px 3px}
 .line .choices .vocab-options{display:flex;flex-direction:column;gap:4px;padding:0 4px;flex:none;font-size:clamp(14px,1.15vw,18px);line-height:1.4}
 .line .vocab-options span,.line .vocab-options div{display:block;padding-left:1em;position:relative}
 .line .vocab-options span::before,.line .vocab-options div::before{content:"•";position:absolute;left:0;color:#426dba}
@@ -127,7 +127,7 @@ body:has(.dashboard){max-width:1660px}
 .line.completed .q,.line.completed .q:hover{padding:9px 17px}
 .line.completed .choices{justify-content:flex-start;align-items:flex-start}
 .line.completed .answer-result{align-self:flex-start}
-@media(max-width:900px){.line{margin:13px 0}.line .choices{margin-top:8px}.line.completed .choices{margin-top:3px}}
+@media(max-width:900px){.line{margin:12px 0;padding:9px;border-radius:19px}.line .choices{margin-top:10px;margin-bottom:0;padding:0 3px 3px}.line.completed{padding:8px}.line.completed .choices{margin-top:5px;padding:0 3px}}
 </style><header></header><main><h1>Skills Lab</h1><p>This activity needs JavaScript. If you’re viewing a file preview, download this HTML file and open it in Safari or Chrome.</p></main><dialog></dialog><script src="backend/sets.js"></script><script>
 const live=window.LAB
 const bandNumber=live?.band??1
