@@ -135,3 +135,6 @@ Set 1: ten questions per band, typed missing marks and complete-sentence choices
 
 ## Meaningful option counts
 Use two alternatives when they adequately isolate the skill, particularly when punctuation changes meaning. Do not manufacture a third distractor. For restrictive/non-restrictive clauses, supply the intended meaning and contrast the same sentence with and without paired commas. Existing two- or three-choice validation applies; preserve IDs.
+
+## Grammar
+Set 1: ten items per band, typed word choices and complete sentence choices, two alternatives where sufficient. Progress from agreement, irregular verbs, pronouns and tense to fragments, dangling and misplaced modifiers, parallelism, logical comparisons and clear pronoun references. Reinforce sentence starts taught in other skills. Senior English contexts. Preserve IDs. Set 1 content generation complete; comprehensive semantic, runtime and scoring audit remains outstanding.
