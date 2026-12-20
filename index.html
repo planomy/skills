@@ -193,6 +193,14 @@ dialog:has(.skill-menu){width:min(650px,94%);padding:20px;max-height:85vh;overfl
 .skill-menu .skill-panel h3{font-size:16px;margin:0 0 10px;color:#334e73}
 .skill-menu [hidden]{display:none!important}
 @media(max-width:480px){dialog:has(.skill-menu){padding:14px}.skill-menu-actions{gap:5px}.skill-menu-actions .skill-option{min-height:80px;padding:7px 4px;border-radius:10px}}
+/* Teacher workspace: white panels on a soft grey canvas. */
+html:has(.teacher),body:has(.teacher),main:has(.teacher){background:#f2f4f7}
+body:has(.teacher){min-height:100vh}
+body:has(.teacher) header{background:#fff}
+.teacher .box,.teacher details,.teacher .scroll{background:#fff}
+.teacher .box{box-shadow:0 2px 6px #152a4810}
+.teacher .scroll{border:1px solid #d8e4fa;border-radius:14px}
+.teacher nav{background:#e9f1fc}
 </style><header></header><main><h1>Skills Lab</h1><p>This activity needs JavaScript. If you’re viewing a file preview, download this HTML file and open it in Safari or Chrome.</p></main><dialog></dialog><script src="backend/sets.js"></script><script>
 const live=window.LAB
 const registeredBand=live?.band??1
