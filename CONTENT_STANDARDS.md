@@ -117,3 +117,6 @@ Set 1: ten techniques per band (unexplained sensory detail, broken pattern, with
 
 ## Persuasive Hooks
 Set 1: ten techniques per band: rhetorical question, direct address, personification, metaphor, sound, scenario, imperative, contrast, paradox and provocative statement. Topic and requested technique supplied; select one of three complete persuasive openings. Multiple choice, not typed. Distractors should model credible openings without demonstrating the requested technique as their primary device. Preserve stable IDs.
+
+## Connectives
+Set 1: two connected ideas, not isolated connective recognition. Typed connective / multiple-choice full continuation distribution by band: 8/2, 6/4, 5/5, 3/7, 2/8. Continuations test conceptual as well as grammatical cohesion. Junior contexts mixed, senior English analysis and persuasion. Preserve stable IDs and scoring.
