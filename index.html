@@ -295,7 +295,7 @@ if (d.run) {
   const validRows = Array.isArray(d.run.rows) && d.run.rows.length > 0 &&
     d.run.rows.every(row => row && ids.includes(row.id) && Array.isArray(row.opts) &&
       row.opts.includes(pair(row.id)[1]) &&
-      (pair(row.id).length !== 4 || row.opts.every(option => pair(row.id).slice(1).includes(option))))
+      (!itemFor(row.id)?.wrong || (row.opts.length === pair(row.id).length - 1 && row.opts.every(option => pair(row.id).slice(1).includes(option)))))
   if (!validRows) d.run = null
 }
 function validate(a){
