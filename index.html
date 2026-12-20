@@ -313,6 +313,20 @@ function separatedInstruction(r){
  }else body=escapeStop(body)
  return {heading,body}
 }
+const authorDefinitions={"action":["Shows what a character physically does or what happens in the scene.","Lachlan slammed the gate and sprinted down the path.","She gathered the documents, turned towards the exit and disappeared into the crowd."],"thinking":["Reveals a character's thoughts, questions, decisions or internal reasoning.","Could the missing key be beneath the cushion?","Perhaps his resentment had prevented him from recognising her kindness."],"feeling":["Communicates a character's emotion or internal emotional response.","A wave of relief washed over Mia.","An unfamiliar tenderness surfaced beneath her lingering resentment."],"description":["Describes the appearance or sensory qualities of a person, place or object.","Tiny silver scales covered the fish's slippery body.","Cracked marble tiles bordered the intricately carved wooden doors."],"atmosphere":["Creates the mood of a scene through its surroundings, rather than simply listing what is there.","An eerie silence hung over the empty playground.","A suffocating unease permeated the otherwise orderly courtroom."],"story":["Adds background, history or meaningful information beyond what is happening in the immediate scene.","Three years earlier, his family had moved from Darwin.","For decades, the family had concealed the circumstances surrounding their departure."],"dialogue":["Shows what a character says aloud, revealing information, personality or relationships.","“Wait for me!” Ella called.","“You have mistaken my silence for agreement,” she replied."]}
+function authorInstruction(r){
+ if(topic(r.id)!==25)return null
+ const m=(itemFor(r.id)?.prompt||pair(r.id)[0]).match(/^(.+?)\s*·\s*Choose (a|an) (\w+) sentence\.$/)
+ return m&&Object.hasOwn(authorDefinitions,m[3])?{scenario:m[1],article:m[2],type:m[3]}:null
+}
+function authorExample(type){return authorDefinitions[type][bandNumber>=3?2:1]}
+function renderAuthorPrompt(author,j){
+ const {scenario,article,type}=author
+ return escapeStop(scenario)+'<span class=hook-instruction style="display:block">Choose '+article+' <span class=hook-term-wrap><button type=button class=hook-term aria-expanded=false aria-describedby="author-tip-'+j+'" onclick="toggleHookTip(this)" onkeydown="closeHookTip(event,this)">'+escapeStop(type)+' sentence</button><span class=hook-tip id="author-tip-'+j+'" role=tooltip><b>'+escapeStop(type.charAt(0).toUpperCase()+type.slice(1))+' sentence</b>'+escapeStop(authorDefinitions[type][0])+'<br><i>Example: '+escapeStop(authorExample(type))+'</i></span></span>.</span>'
+}
+function authorGuide(){
+ return '<p>Authors use different sentence types to develop a story. Choose the sentence whose main purpose matches the requested type. A sentence may have several effects; focus on its primary function.</p><dl class=hook-guide>'+Object.entries(authorDefinitions).map(([type,[definition]])=>'<div><dt>'+escapeStop(type.charAt(0).toUpperCase()+type.slice(1))+' sentence</dt><dd>'+escapeStop(definition)+'</dd><dd class=hook-example>'+escapeStop(authorExample(type))+'</dd></div>').join('')+'</dl>'
+}
 function displayPrompt(r){
  const q=itemFor(r.id),raw=q?.prompt||pair(r.id)[0]
  if(topic(r.id)===25){
@@ -407,8 +421,9 @@ function practiceRow(r,j,gain){
  const q=itemFor(r.id),attempts=r.tried?.length||0
  if(q.stopActivity)return stopWordRow(r,j,q)
  let text=displayPrompt(r).replace(/\[([^\]]+)\]/g,'<mark>$1</mark>').replace('__','<mark>　?　</mark>')
- const strip=questionLabel(r,j),hook=hookInstruction(r)
+ const strip=questionLabel(r,j),hook=hookInstruction(r),author=authorInstruction(r)
  if(hook)text=renderHookPrompt(hook,j)
+ if(author)text=renderAuthorPrompt(author,j)
  let body=''
  if(q.allValid&&r.done&&r.selected)text=displayPrompt(r).replace(/\[([^\]]+)\]/g,'<mark>'+r.selected+'</mark>').replace('__','<mark>'+r.selected+'</mark>')
  if(q.typedChoice&&r.done)text=displayPrompt(r).replace('__','<mark>'+q.answer+'</mark>')
@@ -620,7 +635,7 @@ function retryRound(i,number){
 }
 function help(i){
 let el=document.querySelector('dialog')
-el.innerHTML='<form method=dialog><button style="float:right">Close</button></form><h2>'+bank[i].name+'</h2>'+(group(i)===28?hookGuide():group(i)===30?deviceGuide():'<p>'+(courses[bandNumber][i]?.tip||tips[i])+'</p>')
+el.innerHTML='<form method=dialog><button style="float:right">Close</button></form><h2>'+bank[i].name+'</h2>'+(group(i)===25?authorGuide():group(i)===28?hookGuide():group(i)===30?deviceGuide():'<p>'+(courses[bandNumber][i]?.tip||tips[i])+'</p>')
 el.showModal()
 }
 function clue(r){
