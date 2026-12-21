@@ -217,6 +217,15 @@ body:has(.dashboard) header{background:#fff}
 .dashboard .skill-tile:hover{border-color:var(--ink)}
 .dashboard .dashboard-tools button,#practice-level{border-color:#dfe3e8}
 .dashboard .dashboard-tools button:hover,#practice-level:hover{border-color:#245a96}
+/* Align the overview sidebar and statistics independently of the filter height. */
+@media(min-width:1081px){
+ .teacher-overview{grid-template-rows:auto 1fr;row-gap:12px}
+ .teacher-overview>nav{grid-column:1;grid-row:2}
+ .teacher-overview>div{display:contents}
+ .teacher-overview>div>.bar{grid-column:2;grid-row:1;margin:0}
+ .teacher-overview .teacher-content{grid-column:2;grid-row:2;min-width:0}
+ .teacher-overview .teacher-content>.cards:first-child{margin-top:0}
+}
 </style><header></header><main><h1>Skills Lab</h1><p>This activity needs JavaScript. If you’re viewing a file preview, download this HTML file and open it in Safari or Chrome.</p></main><dialog></dialog><script src="backend/sets.js"></script><script>
 const live=window.LAB
 const registeredBand=live?.band??1
@@ -1068,9 +1077,9 @@ function teacherView(){
   const rows=allRounds.filter(r=>r.day<period),people=roster.map(studentData)
   const view=[overview,students,skillsReport,activities,accounts][page]
   const nav=sections.map((title,i)=>btn('<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons[i]+'"/></svg>'+title,'navigate('+i+')',i===page?'selected':'')).join('')
-  m.innerHTML=`<div class=teacher><nav aria-label="Teacher menu">${nav}</nav><div style="min-width:0">
+  m.innerHTML=`<div class="teacher${page===0?' teacher-overview':''}"><nav aria-label="Teacher menu">${nav}</nav><div style="min-width:0">
   <div class=bar>${page===0?'<span style="margin-right:auto" aria-hidden="true"></span>':'<h1>'+sections[page]+'</h1>'}${page===3||selected===-1?(live?badge('Shared question bank'):badge('Local data')):live?badge(roster.length+' accounts · Live updates'):badge('Demo · 30 fictional students')}${page<3&&selected!==-1?selectMenu('Reporting period',['Last 7 days','Last 28 days'],'Last '+period+' days','period=this.selectedIndex?28:7;teacherView()'):''}</div>
-  ${view(people,rows)}</div></div>`
+  <div class=teacher-content>${view(people,rows)}</div></div></div>`
   if(page===3)panel()
 }
 
