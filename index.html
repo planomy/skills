@@ -1401,7 +1401,7 @@ function overview(people,rows){
  const genres=genreNames.map((name,i)=>{const r=records.filter(r=>r.genre===i);return {name,...paragraphStats(r,paragraphRange())}})
  const bar=g=>'<div class=entry><span>'+g.name+'</span><span class=track><i style="width:'+(g.rate||0)+'%"></i></span><b>'+g.accuracy+'</b></div>'
  return `<div class=cards>
- ${shortcutCard('Participation',active+' / '+people.length,period===Infinity?'Students who practised · All time':'Students who practised in the last '+period+' days','View participating students',"navigate(1,'Practised')")}
+ ${shortcutCard(period===Infinity?'Participation · All time':'Participation in the last '+period+' days',active+' / '+people.length,'','View participating students',"navigate(1,'Practised')")}
  ${shortcutCard('Skill questions',t.n.toLocaleString('en-AU'),t.accuracy+' accuracy','View skill results',"resultsTab='skills';navigate(2)")}
  ${shortcutCard('Paragraphs completed',p.completed,p.rate===null?'No accuracy data':p.accuracy+' accuracy','View paragraph results',"resultsTab='paragraphs';paragraphScope='period';paragraphReportBand='All levels';navigate(2)")}
  ${onlineCard(online.length)}
