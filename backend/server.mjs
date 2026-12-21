@@ -110,7 +110,7 @@ const isName=s=>typeof s==='string'&&/^[\p{L}\p{M} ’'.-]{1,45}$/u.test(s)&&/\p
 const strong=p=>typeof p==='string'&&p.length>=8&&p.length<=128
 const validNumber=n=>Number.isSafeInteger(n)&&n>=0
 const validBand=n=>Number.isInteger(n)&&n>=0&&n<5
-const paragraphCounts=[[6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6],[8,7,7,7,7,7,7,7,7,7,7,7,7,8,8,7,7,7,6,6],[9,9,9,9,9,9,9,9,9,9,9,9,10,10,9,10],[11,11,11,10,11,11,11,12,12,12,11,12,12,12,11,12],[13,13,13,13,13,14,13,14,14,14,14,14,13,13,13,14]]
+const paragraphCounts=[[6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6],[8,7,7,7,7,7,7,7,7,7,7,7,7,8,8,7,7,7,6,6],[9,9,9,9,9,9,9,9,9,9,9,9,10,10,9,10,9,9,9,8],[11,11,11,10,11,11,11,12,12,12,11,12,12,12,11,12],[13,13,13,13,13,14,13,14,14,14,14,14,13,13,13,14]]
 function validateParagraphs(records,band){
  check(records&&typeof records==='object'&&!Array.isArray(records)&&Object.keys(records).every(k=>/^(0|[1-9]\d*)$/.test(k)&&paragraphCounts[band][Number(k)]>0))
  for(const [key,r] of Object.entries(records)){
@@ -148,10 +148,25 @@ function currentPresence(id){
  const p=presence.get(id)
  return p&&now()-p.at<45000?p:null
 }
+// Paragraphs are saved separately from timestamped skill logs. Report all-time
+// summaries from existing progress without inventing attempt dates or exposing answers.
+function reportParagraphs(state,registered){
+ const levels=state?.levels||{[registered]:state}
+ return Object.entries(levels).flatMap(([band,level])=>Object.entries(level?.paragraphs||{}).flatMap(([key,r])=>{
+  const b=Number(band),k=Number(key),total=paragraphCounts[b]?.[k]
+  if(!total||!Array.isArray(r?.locked)||!Array.isArray(r?.tries)||!Array.isArray(r?.answers))return []
+  const checked=r.tries.some(n=>n>0)
+  if(!checked&&!r.answers.some(x=>x!==null))return []
+  const done=r.locked.filter(Boolean).length
+  const first=r.locked.filter((v,i)=>v&&r.tries[i]===1).length
+  const points=r.locked.reduce((n,v,i)=>n+(v?(r.tries[i]===1?20:r.tries[i]===2?10:0):0),0)
+  return [{band:b,genre:k%4,set:Math.floor(k/4),total,done,checked,first,points}]
+ }))
+}
 function report(){
  const extra=JSON.parse(setting("packs")||"[]")
  return sql('SELECT id,name,username,year,verified,paused,state,seen FROM students ORDER BY name').all().map((p,id)=>{
-  const log=reportLog(JSON.parse(p.state),Math.floor((p.year-3)/2)), rounds=[]
+  const state=JSON.parse(p.state),registered=Math.floor((p.year-3)/2),log=reportLog(state,registered), rounds=[]
   const date=t=>Math.floor((t+10*hour)/day)
   let previous=0
   for(const x of log){
@@ -163,7 +178,7 @@ function report(){
    previous=x.time
    rounds.push({day:elapsed,skill,band:x.band,correct:Number(x.ok),minutes:delta>0&&delta<=120000?delta/60000:0,completed:x.completed===true})
   }
-  return {lastDay:log.length?date(now())-date(log.at(-1).time):null,id,uid:p.id,name:p.name,username:p.username,band:Math.floor((p.year-3)/2),verified:p.verified,paused:p.paused,online:!!currentPresence(p.id),activity:currentPresence(p.id),rounds}
+  return {lastDay:log.length?date(now())-date(log.at(-1).time):null,id,uid:p.id,name:p.name,username:p.username,band:Math.floor((p.year-3)/2),verified:p.verified,paused:p.paused,online:!!currentPresence(p.id),activity:currentPresence(p.id),rounds,paragraphs:reportParagraphs(state,registered)}
  })
 }
 const server=http.createServer(async(req,res)=>{

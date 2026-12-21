@@ -154,4 +154,7 @@ Before committing each batch:
 2. Check word length, gap number, unique gap texts, unique model paragraphs, exact model reconstruction and stable record identifiers across the entire bank. Check punctuation and initial capitals in context.
 3. Read every completed model and consider every plausible alternative placement. Revise ambiguous gaps rather than penalise defensible arrangements; automated checks cannot prove semantic uniqueness.
 4. Validate student menu, bank placement, correction, first-attempt accuracy, double points, persistence and the teacher's completed-model preview. Do not claim visual or linguistic validation beyond checks actually performed.
-The teacher Activities > Paragraph bank view is the audit surface; it shows full models with extracted components highlighted and a list in placement order. Add new paragraphs in reviewable batches; keep earlier content and earned results stable unless the owner requests a correction.
+The teacher Paragraphs > Paragraph bank view is the audit surface; it shows full models with extracted components highlighted and a list in placement order. Add new paragraphs in reviewable batches; keep earlier content and earned results stable unless the owner requests a correction.
+
+### Teacher paragraph reporting
+Paragraphs > Student results and each student's detail show all-time completion, checked gaps, first-check accuracy and earned points separately from date-filtered skill-question reports. Existing saved paragraph records have no attempt timestamps; do not infer dates or include them in period-based skill totals. Report derived summaries only, not student answer arrays.
