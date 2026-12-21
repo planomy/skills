@@ -88,7 +88,7 @@ body:has(.dashboard){max-width:1660px}
 .teacher .cards b{display:block;font-size:clamp(29px,3vw,44px);color:inherit;letter-spacing:-1.6px;line-height:1.4}
 .teacher .cards label{font-weight:700}
 .teacher .cards .online-card{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;text-align:left;font:inherit;padding:17px;border-radius:17px;cursor:pointer}
-.teacher .online-card .online-title{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;font-weight:700}
+.teacher .overview-shortcut .shortcut-link{margin-top:auto;padding-top:8px;text-decoration:underline}.teacher .overview-shortcut:first-child:hover{background:#1245b7;color:white}.teacher .overview-shortcut:first-child:focus-visible{outline-offset:3px}.teacher .online-card .online-title{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;font-weight:700}
 .teacher .online-dot{width:9px;height:9px;border-radius:50%;background:#8995a7;flex:none}.teacher .online-dot.active{background:#219b68}
 .teacher .cards .online-card:hover{border-color:#a2bbec;background:#f8faff}.teacher .online-card:hover small{text-decoration:underline}.teacher .online-card:focus-visible{outline:3px solid #1455c5;outline-offset:2px}
 @media(max-width:800px){.teacher .cards .online-card{padding:11px}}
@@ -1347,6 +1347,7 @@ const lowFirst=(a,b)=>(a.rate??101)-(b.rate??101)||b.n-a.n
 const link=(name,action)=>btn(name,action,'link')
 const badge=(name,style='')=>'<span class="pill '+style+'">'+name+'</span>'
 const card=(title,value,note,ring='')=>'<div class=box><label>'+title+'</label>'+ring+'<b>'+value+'</b><small>'+note+'</small></div>'
+const shortcutCard=(title,value,note,label,action)=>'<button type=button class="box online-card overview-shortcut" onclick="'+action+'"><span class=online-title>'+title+'</span><b>'+value+'</b><small>'+note+'</small><small class=shortcut-link>'+label+' →</small></button>'
 const onlineCard=count=>'<button type=button class="box online-card" onclick="navigate(1,\'Online now\')" aria-label="View '+count+' online '+(count===1?'student':'students')+'"><span class=online-title>Online now<span class="online-dot'+(count?' active':'')+'" aria-hidden=true></span></span><b>'+count+'</b><small>View online students →</small></button>'
 const ring=rate=>'<span class=ring style="--val:'+(rate||0)+'%"></span>'
 const table=(titles,rows)=>'<div class=scroll><table><thead><tr>'+titles.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(cell=>'<td>'+cell+'</td>').join('')+'</tr>').join('')+'</tbody></table>'+(rows.length?'':'<p>No matches for this filter.</p>')+'</div>'
@@ -1400,9 +1401,9 @@ function overview(people,rows){
  const genres=genreNames.map((name,i)=>{const r=records.filter(r=>r.genre===i);return {name,...paragraphStats(r,paragraphRange())}})
  const bar=g=>'<div class=entry><span>'+g.name+'</span><span class=track><i style="width:'+(g.rate||0)+'%"></i></span><b>'+g.accuracy+'</b></div>'
  return `<div class=cards>
- ${card('Participation',active+' / '+people.length,period===Infinity?'Students who practised · All time':'Students who practised in the last '+period+' days')}
- ${card('Skill questions',t.n.toLocaleString('en-AU'),t.accuracy+' accuracy · '+(live?t.completed:rows.length)+' rounds')}
- ${card('Paragraphs completed',p.completed,p.rate===null?'No accuracy data':p.accuracy+' accuracy')}
+ ${shortcutCard('Participation',active+' / '+people.length,period===Infinity?'Students who practised · All time':'Students who practised in the last '+period+' days','View participating students',"navigate(1,'Practised')")}
+ ${shortcutCard('Skill questions',t.n.toLocaleString('en-AU'),t.accuracy+' accuracy · '+(live?t.completed:rows.length)+' rounds','View skill results',"resultsTab='skills';navigate(2)")}
+ ${shortcutCard('Paragraphs completed',p.completed,p.rate===null?'No accuracy data':p.accuracy+' accuracy','View paragraph results',"resultsTab='paragraphs';paragraphScope='period';paragraphReportBand='All levels';navigate(2)")}
  ${onlineCard(online.length)}
  </div>
  <div class=split><section class=box><div class=bar><h2>Skill questions answered</h2><small>${plan.caption}</small></div>${plot(rows,live?1:5,plan)}</section>
