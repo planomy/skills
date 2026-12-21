@@ -257,7 +257,7 @@ body:has(.dashboard) header{background:#fff}
 .paragraph-gap.correct,.paragraph-gap.correct:hover{background:#d9f5e5;color:#09623e;opacity:1}
 .paragraph-gap:focus-visible{outline:2px solid white;outline-offset:2px}
 .paragraph-bank{background:#fff;border:1px solid #e0e4e9;border-radius:18px;padding:15px;box-shadow:0 3px 12px #20304712;display:grid;gap:7px}
-.paragraph-bank h3{margin:0;color:#29366c;font-size:17px}
+.paragraph-bank h3{margin:0;color:#29366c;font-size:17px}.paragraph-bank-list{display:grid;gap:7px;min-width:0}.paragraph-target{display:none}
 .paragraph-bank .phrase{display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;width:100%;font-size:clamp(14px,1vw,17px);font-weight:550;padding:10px 12px;border-radius:10px;background:#f5f7fc;border:1px solid #dee4f3}
 .paragraph-bank .phrase:hover{background:#e5ebff;border-color:#8b9cde}
 .paragraph-bank .phrase.used{background:#edf0f7;color:#526078}
@@ -271,6 +271,34 @@ body:has(.dashboard) header{background:#fff}
 @media(max-width:820px){.paragraph-layout{grid-template-columns:1fr;gap:12px}.paragraph-paper{padding:16px}.paragraph-bank{padding:12px}}
 .genre-tile .genre-progress{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%}.genre-progress strong{font-size:14px;letter-spacing:0;margin:0 0 0 auto;color:#fff;font-variant-numeric:tabular-nums;text-align:right}
 .paragraph-audit{margin:12px 0}.paragraph-audit details{margin:9px 0;box-shadow:none}.audit-model{font-size:16px;line-height:1.9;margin:14px 0}.audit-model mark{color:#24376b;background:#e3eaff;font-weight:650;padding:2px 4px}.audit-phrases{columns:2;column-gap:24px;margin:8px 0;padding-left:26px}.audit-phrases li{break-inside:avoid;padding:3px 0}@media(max-width:700px){.audit-phrases{columns:1}}
+/* Touch and narrow-screen refinements. Keep the desktop layout unchanged. */
+@media(max-width:900px),(pointer:coarse){
+ .line .word input,.line .word button,.stop-copy textarea{font-size:16px;min-height:44px}
+ .line .choices>button,.paragraph-bank .phrase,.paragraph-bank .blue,.dashboard-tools button,#practice-level,.teacher nav button,.teacher .bar button,.teacher .bar select,.teacher .scroll button{min-height:44px}
+ .teacher input,.teacher select{font-size:16px}
+ .skill-menu-header button{width:44px;height:44px}
+ .paragraph-gap,.paragraph-gap:hover{padding:4px 7px;line-height:1.5}
+}
+@media(max-width:640px){
+ .line:not(.completed) .choices:has(>button){flex-direction:column;align-items:stretch}
+ .line .choices>button{width:100%;font-size:16px;padding:12px}
+ .line .choices .vocab-options{font-size:16px}
+}
+@media(max-width:820px){
+ .paragraph-layout{gap:10px}
+ .paragraph-paper{max-height:clamp(150px,34vh,280px);max-height:clamp(150px,34dvh,280px);overflow-y:auto;scroll-padding:16px;min-width:0;overflow-wrap:anywhere}
+ .paragraph-gap{max-width:100%;overflow-wrap:anywhere}
+ .paragraph-bank-list{max-height:clamp(100px,26vh,240px);max-height:clamp(100px,26dvh,240px);overflow-y:auto;padding:2px;scroll-padding:2px}
+ .paragraph-bank .phrase{font-size:16px;overflow-wrap:anywhere}
+ .paragraph-bank h3{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px;font-size:16px}
+ .paragraph-target{display:inline;font-size:12px;color:#52658a;font-weight:650}
+ .paragraph-status{font-size:13px;min-height:0}
+ .paragraph-bank .blue{margin-top:0}
+}
+@media(max-width:480px){
+ .dashboard-kpis .stat-number{font-size:clamp(21px,6vw,26px);overflow-wrap:anywhere}
+ .dashboard-kpis .stat-card h2{overflow-wrap:anywhere}
+}
 </style><header></header><main><h1>Skills Lab</h1><p>This activity needs JavaScript. If you’re viewing a file preview, download this HTML file and open it in Safari or Chrome.</p></main><dialog></dialog><script src="backend/sets.js"></script><script>
 const live=window.LAB
 const registeredBand=live?.band??1
@@ -954,7 +982,7 @@ function dashboardCharts(summary, points, accuracy, now = new Date()) {
     (tried / baseCount * 100) + '%"><span></span></div></section></div>' +
     '<div class=dashboard-charts><section class=stat-card><div class=chart-heading><h2>Practice activity · all levels</h2><small>' +
     weeklyTotal + (weeklyTotal === 1 ? ' attempt' : ' attempts') + ' in the last 7 days</small></div><ul class=daily-chart>' +
-    daily + '</ul></section><section class=stat-card><div class=chart-heading><h2>Skills completed by group</h2><small>At least one round</small></div><ul class=coverage-list>' +
+    daily + '</ul></section><section class=stat-card><div class=chart-heading><h2>Skills completed by group</h2></div><ul class=coverage-list>' +
     coverage + '</ul></section></div>'
 }
 
@@ -1001,18 +1029,37 @@ function openParagraph(i,set=0){
  const n=paragraphSpec(bandNumber,i,set).words.length
  const record=d.paragraphs[paragraphKey(i,set)]??={answers:Array(n).fill(null),tries:Array(n).fill(0),locked:Array(n).fill(false),order:mix(Array.from({length:n},(_,j)=>j))}
  paragraphGap=record.locked.findIndex(v=>!v);paragraphMessage=''
- draw('paragraph');focusScreen()
+ draw('paragraph');focusScreen();restoreParagraphScroll()
+}
+// Preserve each pane's scroll position when the paragraph is redrawn. On narrow
+// screens, bring the selected gap into view within the paragraph pane only.
+function paragraphScrollPositions(){
+ return {paper:m.querySelector('.paragraph-paper')?.scrollTop||0,bank:m.querySelector('.paragraph-bank-list')?.scrollTop||0}
+}
+function restoreParagraphScroll(scroll={paper:0,bank:0}){
+ const paper=m.querySelector('.paragraph-paper'),bankList=m.querySelector('.paragraph-bank-list')
+ if(bankList)bankList.scrollTop=scroll.bank
+ if(!paper)return
+ paper.scrollTop=scroll.paper
+ const gap=document.getElementById('paragraph-gap-'+paragraphGap)
+ if(!gap||paper.scrollHeight<=paper.clientHeight)return
+ const p=paper.getBoundingClientRect(),g=gap.getBoundingClientRect(),inset=12
+ if(g.top<p.top+inset)paper.scrollTop+=g.top-p.top-inset
+ else if(g.bottom>p.bottom-inset)paper.scrollTop+=g.bottom-p.bottom+inset
 }
 function selectParagraphGap(i){
  const r=paragraphRecord()
  if(!r||r.locked[i])return
+ const scroll=paragraphScrollPositions()
  paragraphGap=i;paragraphMessage=''
  m.innerHTML=renderParagraph()
+ restoreParagraphScroll(scroll)
  document.getElementById('paragraph-gap-'+i)?.focus({preventScroll:true})
 }
 function placeParagraphPhrase(k){
  const r=paragraphRecord(),i=paragraphGap
  if(!r||i<0||r.locked[i]||!r.order.includes(k))return
+ const scroll=paragraphScrollPositions()
  const previous=r.answers.indexOf(k)
  if(previous>=0&&r.locked[previous])return
  const old=r.answers[i]
@@ -1022,10 +1069,12 @@ function placeParagraphPhrase(k){
  if(next<0)next=r.locked.findIndex((v,j)=>!v&&j!==i)
  paragraphGap=next<0?i:next;paragraphMessage=''
  draw('paragraph')
+ restoreParagraphScroll(scroll)
  document.getElementById('paragraph-gap-'+paragraphGap)?.focus({preventScroll:true})
 }
 function checkParagraph(){
  const r=paragraphRecord();if(!r||r.answers.some(v=>v===null)||r.locked.every(Boolean))return
+ const scroll=paragraphScrollPositions()
  const before=paragraphPoints(r)
  r.checkCount=(r.checkCount||0)+1
  for(let i=0;i<r.answers.length;i++)if(!r.locked[i]){
@@ -1035,7 +1084,7 @@ function checkParagraph(){
  const earned=paragraphPoints(r)-before,left=r.locked.filter(x=>!x).length
  paragraphGap=r.locked.findIndex(x=>!x)
  paragraphMessage=left?left+' gap'+(left===1?'':'s')+' left to correct. '+(earned?'+'+earned+' points earned.':''):'Paragraph complete! '+paragraphPoints(r)+' points earned.'
- draw('paragraph');document.getElementById('paragraph-check')?.focus({preventScroll:true})
+ draw('paragraph');restoreParagraphScroll(scroll);document.getElementById('paragraph-check')?.focus({preventScroll:true})
 }
 function renderParagraph(){
  const r=paragraphRecord(),{parts,words}=paragraphSpec(bandNumber,paragraphGenre,paragraphSet),n=words.length,done=r.locked.filter(Boolean).length,complete=done===n
@@ -1049,7 +1098,7 @@ function renderParagraph(){
   const used=r.answers.indexOf(k),locked=used>=0&&r.locked[used]
   return '<button type=button class="phrase'+(used>=0?' used':'')+'" '+(locked?'disabled':'onclick="placeParagraphPhrase('+k+')"')+'><span>'+escapeStop(words[k])+'</span>'+(used>=0?'<small>'+(locked?'✓ ':'')+'Gap '+(used+1)+'</small>':'')+'</button>'
  }).join('')
- return '<div class=paragraph-work><div class=bar>'+btn('← Skills','draw(0)')+'<h2>'+genreNames[paragraphGenre]+' · Paragraph '+(paragraphSet+1)+' <small>Years '+bands[bandNumber]+'</small></h2><b>'+done+' of '+n+' correct</b></div><div class=paragraph-caption><span>Choose a gap, then an item from the bank. Items can be moved before checking.</span><span>Double points · '+paragraphPoints(r)+' earned</span></div><div class=paragraph-layout><section class=paragraph-paper aria-label="Complete the paragraph"><p>'+text+'</p></section><section class=paragraph-bank><h3>Word &amp; phrase bank</h3>'+list+'<p class=paragraph-status role=status>'+escapeStop(paragraphMessage||(complete?'Paragraph complete!':'When all gaps are filled, check your paragraph.'))+'</p>'+(complete?btn('Back to skills','draw(0)','blue'):'<button type=button class=blue id=paragraph-check onclick="checkParagraph()"'+(r.answers.some(x=>x===null)?' disabled':'')+'>Check paragraph</button>')+'</section></div></div>'
+ return '<div class=paragraph-work><div class=bar>'+btn('← Skills','draw(0)')+'<h2>'+genreNames[paragraphGenre]+' · Paragraph '+(paragraphSet+1)+' <small>Years '+bands[bandNumber]+'</small></h2><b>'+done+' of '+n+' correct</b></div><div class=paragraph-caption><span>Choose a gap, then an item from the bank. Items can be moved before checking.</span><span>Double points · '+paragraphPoints(r)+' earned</span></div><div class=paragraph-layout><section class=paragraph-paper aria-label="Complete the paragraph"><p>'+text+'</p></section><section class=paragraph-bank><h3>Word &amp; phrase bank'+(complete?'':'<span class=paragraph-target>Gap '+(paragraphGap+1)+' of '+n+'</span>')+'</h3><div class=paragraph-bank-list aria-label="Word and phrase choices">'+list+'</div><p class=paragraph-status role=status>'+escapeStop(paragraphMessage||(complete?'Paragraph complete!':'When all gaps are filled, check your paragraph.'))+'</p>'+(complete?btn('Back to skills','draw(0)','blue'):'<button type=button class=blue id=paragraph-check onclick="checkParagraph()"'+(r.answers.some(x=>x===null)?' disabled':'')+'>Check paragraph</button>')+'</section></div></div>'
 }
 
 function renderDashboard(run, done, points, accuracy) {
