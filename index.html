@@ -57,11 +57,12 @@ body:has(.dashboard){max-width:1660px}
 .skill-tile .rounds{width:100%;margin-top:auto;display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#50668a}
 .rounds strong{color:var(--ink);font-size:14px;margin:0 0 0 auto;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .skill-tile .rounds{gap:6px}
-.round-track .red{background:#DC4444}.round-track .amber{background:#E9A326}.round-track .green{background:#219B68}.round-track .unknown{background:#8495AE}
+.round-track .red{background:#DC4444}.round-track .amber{background:#E9A326}.round-track .green{background:#219B68}.round-track .unknown{background:#b6c1d1}.round-track .in-progress{background:#8995a7}
 .round-picker{display:grid;gap:8px;margin:12px 0}.round-picker button{text-align:left;display:flex;justify-content:space-between;gap:12px;width:100%;align-items:center}.round-picker .round-score{font-weight:750;white-space:nowrap}.round-picker .red{color:#B32929}.round-picker .amber{color:#8A5A00}.round-picker .green{color:#087F52}.round-legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:#50668a}.round-legend span{display:flex;gap:4px;align-items:center}.round-legend i{width:12px;height:5px;border-radius:4px;display:inline-block}
 .round-track{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;width:100%}
 .round-track i{height:4px;border-radius:4px;background:#e5ecf8}
 .round-track .filled{background:var(--ink)}
+.skill-tile-wrap{position:relative;min-width:0}.skill-tile-wrap>.skill-tile{width:100%;height:100%}.resume-dash-track{position:absolute;left:10px;right:10px;bottom:0;display:grid;gap:3px;pointer-events:none}.resume-dash-track .resume-dash{pointer-events:auto;min-width:0;height:19px;padding:0;border:0;border-radius:4px;background:transparent;cursor:pointer}.resume-dash-track .resume-dash:hover{background:#8995a726}.resume-dash-track .resume-dash:focus-visible{outline:2px solid #1455c5;outline-offset:0}
 .skill-tile.mastered{border-color:#36a894}
 .skill-tile.mastered strong{color:#007665}
 .skill-tile.resuming{background:#eff5ff;border-color:#2563cf}.skill-tile .resume-marker{color:#1455c5;font-weight:750;font-size:11px;line-height:1.2;margin-top:2px}.dashboard-tools .resume-action{border-color:#2563cf;color:#1455c5;background:#eff5ff}
@@ -730,6 +731,7 @@ box.append(b)
 }
 function activePractice(run=d.run){return !!(run&&run.rows?.length&&run.rows.some(r=>!r.done))}
 function resumePractice(){if(activePractice()){draw(1);focusScreen()}}
+function resumeSkill(i){if(activePractice()&&d.run.i>=0&&group(d.run.i)===i)resumePractice()}
 function toggleSkillPanel(button,id){
  const menu=button.closest('.skill-menu'),panel=menu.querySelector('#'+id),open=panel.hidden
  menu.querySelectorAll('.skill-panel').forEach(p=>p.hidden=true)
@@ -881,18 +883,24 @@ function tileStats(i){
  const history=roundHistory(item),recent=history.slice(-5)
  const percent=recent.length?Math.round(100*recent.reduce((a,b)=>a+b.correct,0)/recent.reduce((a,b)=>a+b.total,0)):null
  const mastered=count>=5&&percent>=90
- const goal=count<=5?5:count<=10?10:15
+ const run=activePractice()&&d.run.i>=0&&group(d.run.i)===i?d.run:null
+ const inProgress=run?(Number.isInteger(run.retry)?run.retry:count+1):null
+ const span=Math.max(count,inProgress||0),goal=span<=5?5:span<=10?10:15
  const medal=count>=15?'🥇':count>=10?'🥈':count>=5?'🥉':''
  const label=count>15?count+' ✓':count+'/'+goal
- const offset=Math.max(0,count-goal)
+ const offset=Math.max(0,span-goal)
+ const numbers=Array.from({length:goal},(_,j)=>offset+j+1)
+ // A retry of an older round must remain reachable even outside the latest 15.
+ if(inProgress!==null&&!numbers.includes(inProgress))numbers[0]=inProgress
+ const activeIndex=numbers.indexOf(inProgress)
  const description=count+(count===1?' completed round. ':' completed rounds. ')+(count?'Best first-try results over the latest '+recent.length+' recorded rounds. ':'')+(mastered?'Mastered. ':'')+(count>15?'Showing the latest 15 rounds. ':'')
- const bars=Array.from({length:goal},(_,j)=>{
-   const number=offset+j+1,r=history.find(x=>x.number===number)
-   const color=r?roundColour(r):number<=count?'unknown':''
-   const title=r?'Round '+number+' · '+roundPercent(r)+'%':number<=count?'Round '+number+' · Score unavailable':'Round '+number+' · Not attempted'
+ const bars=numbers.map(number=>{
+   const r=history.find(x=>x.number===number),active=number===inProgress
+   const color=active?'in-progress':r?roundColour(r):number<=count?'unknown':''
+   const title=active?'Round '+number+' · In progress · '+run.rows.filter(row=>row.done).length+'/'+run.rows.length+' completed'+(r?' · Best result '+roundPercent(r)+'%':''):r?'Round '+number+' · '+roundPercent(r)+'%':number<=count?'Round '+number+' · Score unavailable':'Round '+number+' · Not attempted'
    return '<i class="'+color+'" title="'+title+'" aria-label="'+title+'"></i>'
  }).join('')
- return {mastered,html:'<small class="rounds" title="'+description+'"><span>'+medal+label+'</span><strong>'+(mastered?'✓ ':'')+(percent===null?'—':percent+'%')+'</strong></small><span class="round-track" style="grid-template-columns:repeat('+goal+',1fr)">'+bars+'</span>'}
+ return {mastered,goal,activeIndex,inProgress,html:'<small class="rounds" title="'+description+'"><span>'+medal+label+'</span><strong>'+(mastered?'✓ ':'')+(percent===null?'—':percent+'%')+'</strong></small><span class="round-track" style="grid-template-columns:repeat('+goal+',1fr)">'+bars+'</span>'}
 }
 function answer(j,k){let r=d.run.rows[j];if(r.done||r.tried?.includes(k))return;let q=itemFor(r.id),ok=q?.allValid?Object.hasOwn(q.feedback,r.opts[k]):r.opts[k]==pair(r.id)[1];if(ok&&q?.allValid)r.selected=r.opts[k];if(!r.tried){d.log.push({id:r.id,ok,p:ok?10:0,time:Date.now()});d.miss=d.miss.filter(x=>x!=r.id);if(!ok)d.miss.push(r.id);r.tried=[]}if(ok){flash=[j,[10,5,0][r.tried.length]];r.done=true;if(r.tried.length==1)d.log.slice().reverse().find(x=>x.id==r.id).p=5}else r.tried.push(k);recordRound(d.run);draw('play')
   if (d.run.rows.every(row => row.done)) m.querySelector('.completion .blue')?.focus()}
@@ -1054,7 +1062,8 @@ function renderDashboard(run, done, points, accuracy) {
     const buttons = bank.slice(startIndex, startIndex + 7).map((skill, column) => {
       const i = startIndex + column
       const score=tileStats(i)
-      return btn('<span>'+skill.name+'</span>'+score.html,'choose('+i+')','skill-tile'+(score.mastered?' mastered':''))
+      const tile=btn('<span>'+skill.name+'</span>'+score.html,'choose('+i+')','skill-tile'+(score.mastered?' mastered':''))
+      return score.activeIndex<0?tile:'<div class=skill-tile-wrap>'+tile+'<div class=resume-dash-track style="grid-template-columns:repeat('+score.goal+',1fr)"><button type=button class=resume-dash style="grid-column:'+(score.activeIndex+1)+'" onclick="resumeSkill('+i+')" aria-label="Resume '+skill.name+' round '+score.inProgress+'" title="Resume round '+score.inProgress+'"></button></div></div>'
     }).join('')
     return '<section class=skill-group style="--tint:' + tint + ';--ink:' + ink + '"><h3>' + title + '</h3>' + buttons + '</section>'
   }).join('')
@@ -1063,7 +1072,7 @@ function renderDashboard(run, done, points, accuracy) {
     (resume&&run.i===-1?btn('Mixed practice · '+resumeLabel,'resumePractice()','resume-action'):btn('Mixed practice','start(-1)')) +
     (resume&&run.i===-2?btn('Review mistakes · '+resumeLabel,'resumePractice()','resume-action'):d.miss.length?btn('Review mistakes · '+d.miss.length,'start(-2)'):'<button disabled>Review mistakes</button>') +
     btn('Surprise me','start(Math.floor(Math.random()*baseCount))') +
-    '</div><div class=round-legend><span><i style="background:#DC4444"></i>Below 70%</span><span><i style="background:#E9A326"></i>70–89%</span><span><i style="background:#219B68"></i>90–100%</span><span><i style="background:#E2E9F4"></i>Not attempted</span></div><div class=dashboard-groups>' + tiles + paragraphMenu() + '</div></div>'
+    '</div><div class=round-legend><span><i style="background:#DC4444"></i>Below 70%</span><span><i style="background:#E9A326"></i>70–89%</span><span><i style="background:#219B68"></i>90–100%</span><span><i style="background:#8995a7"></i>In progress</span><span><i style="background:#E2E9F4"></i>Not attempted</span></div><div class=dashboard-groups>' + tiles + paragraphMenu() + '</div></div>'
 }
 
 // Fictional class. Never write sample answers to the student's practice log.
