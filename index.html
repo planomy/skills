@@ -302,6 +302,7 @@ body:has(.dashboard) header{background:#fff}
 /* Save feedback stays visible without interrupting practice. */
 .save-status{font-size:12px;color:#52658a}.save-status[data-kind=saved]{color:#08734f}.save-status[data-kind=warning]{flex-basis:100%;display:flex;align-items:center;flex-wrap:wrap;gap:8px;background:#fff4d6;color:#754d00;padding:10px 12px;border-radius:10px}.save-status[data-kind=error]{flex-basis:100%;display:flex;align-items:center;flex-wrap:wrap;gap:8px;background:#fde8e8;color:#942a17;padding:10px 12px;border-radius:10px}.save-status button{font-size:12px;padding:6px 10px;border-radius:8px}
 .teacher .most-active{margin-top:12px}.teacher .most-active .entry{display:grid;grid-template-columns:18px minmax(0,1fr) minmax(35px,30%) auto;gap:8px;align-items:center}.teacher .most-active .entry .link{min-width:0;overflow-wrap:anywhere;text-align:left}.teacher .most-active .activity-rank{color:#52658a;font-size:13px}.teacher .most-active>small{display:block;margin-top:8px}
+.teacher .engagement-preview{padding:0;overflow:hidden;max-width:850px;margin:16px auto}.engagement-banner{background:#104ed2;color:white;padding:20px}.engagement-banner h2,.engagement-banner p{color:white;margin:0}.engagement-body{padding:20px}.engagement-body .cards{grid-template-columns:repeat(2,minmax(0,1fr))}.engagement-body .cards .box:first-child{background:white;color:inherit;border-color:#dce6f7}.engagement-body .cards .box:first-child small{color:#52658a}
 </style><header></header><main><div role="status" style="text-align:center;padding:12vh 16px;color:#245dcc"><p>Loading Skills Lab...</p></div><noscript><style>main [role=status]{display:none}</style><p>Please enable JavaScript in your browser to use Skills Lab.</p></noscript></main><dialog></dialog><script src="backend/sets.js"></script><script>
 const live=window.LAB
 const registeredBand=live?.band??1
@@ -1278,8 +1279,8 @@ function renderDashboard(run, done, points, accuracy) {
 }
 
 // Fictional class. Never write sample answers to the student's practice log.
-const sections=['Overview','Students','Results','Activities','Accounts','Paragraphs']
-const icons=['M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z','M3 20v-2a6 6 0 0 1 12 0v2 M9 4a3 3 0 1 0 .01 6A3 3 0 0 0 9 4 M16 5a3 3 0 0 1 0 6 M17 13q5 1 4 7','M3 20h18 M6 16v-5 M12 16V4 M18 16V8','M4 4h16v16H4z M8 9h8 M8 14h5','M3 12l4 4L20 3 M4 21h16','M5 3h14v18H5z M8 7h8 M8 11h8 M8 15h5']
+const sections=['Overview','Students','Results','Activities','Accounts','Paragraphs','Engagement']
+const icons=['M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z','M3 20v-2a6 6 0 0 1 12 0v2 M9 4a3 3 0 1 0 .01 6A3 3 0 0 0 9 4 M16 5a3 3 0 0 1 0 6 M17 13q5 1 4 7','M3 20h18 M6 16v-5 M12 16V4 M18 16V8','M4 4h16v16H4z M8 9h8 M8 14h5','M3 12l4 4L20 3 M4 21h16','M5 3h14v18H5z M8 7h8 M8 11h8 M8 15h5','M3 5h18v14H3z M3 6l9 7 9-7']
 const bands=['3–4','5–6','7–8','9–10','11–12']
 const names='Amelia Kai Mia Noah Isla Leo Ava Jack Chloe Lucas Sienna Ruby Ethan Maya Zara Thomas Sophie Henry Ella Oscar Grace Aria Theo Max Lily Evie Hugo Finn Alice Mason'.split(' ')
 let seed=872
@@ -1482,10 +1483,29 @@ function resultsView(people,rows){
  return tabs+'<div class=bar><h2>Paragraph results</h2>'+selectMenu('Practice level',['All levels',...bands],paragraphReportBand,'paragraphReportBand=this.value;teacherView()')+selectMenu('Paragraph result scope',['Selected period','Lifetime'],paragraphScope==='period'?'Selected period':'Lifetime',"paragraphScope=this.selectedIndex?'lifetime':'period';teacherView()")+'</div><small>Older undated paragraph results are available under Lifetime. Progress and status are current; accuracy and points use the selected scope.</small>'+paragraphResultTable(people,paragraphReportBand,true,paragraphScope==='period'?paragraphRange():null)
 }
 function paragraphsView(){return paragraphLibraryView()}
+let engagementStudent=null
+function engagementView(people){
+ const eligible=people.filter(p=>!p.paused).sort((a,b)=>a.name.localeCompare(b.name))
+ const p=eligible.find(p=>String(p.id)===String(engagementStudent))||eligible[0]
+ if(!p)return '<section class=box>No active student accounts available.</section>'
+ const current=totals(p.rounds.filter(r=>r.day>=0&&r.day<7)),previous=totals(p.rounds.filter(r=>r.day>=7&&r.day<14))
+ const para=paragraphStats(p.paragraphs||[],7),prior=paragraphStats(p.paragraphs||[],14,7)
+ const n=current.n+para.total,oldN=previous.n+prior.total
+ const correct=p.rounds.filter(r=>r.day>=0&&r.day<7).reduce((a,r)=>a+r.correct,0)+para.first
+ const oldCorrect=p.rounds.filter(r=>r.day>=7&&r.day<14).reduce((a,r)=>a+r.correct,0)+prior.first
+ const accuracy=n?Math.round(100*correct/n):null,oldAccuracy=oldN?Math.round(100*oldCorrect/oldN):null
+ const awards=[]
+ if(n>=50)awards.push('Practice Champion')
+ if(n>=20&&accuracy>=90)awards.push('Precision Writer')
+ if(n>=20&&oldN>=20&&accuracy-oldAccuracy>=10)awards.push('Most Improved')
+ if(para.completed>=3)awards.push('Paragraph Master')
+ const safe=escapeStop(p.name)
+ return '<section class=box><div class=bar><h2>Weekly report preview</h2><span class=pill>Preview only · Sending disabled</span></div><p>Rolling seven-day preview. No emails are sent and no awards are issued from this screen.</p><select aria-label="Preview student" onchange="engagementStudent=this.value;teacherView()">'+eligible.map(x=>'<option value="'+escapeStop(String(x.id))+'"'+(x.id===p.id?' selected':'')+'>'+escapeStop(x.name)+'</option>').join('')+'</select></section><section class="box engagement-preview"><div class=engagement-banner><h2>Mr C’s Skills Lab</h2><p>Your weekly writing report</p></div><div class=engagement-body><h2>'+ (n?'Well done, ':'Ready for a fresh start, ')+safe+'!</h2><p>'+(n?'Here is what you have achieved over the last seven days.':'Try a short writing activity this week to get started again.')+'</p><div class=cards>'+card('Skill questions',current.n,'Answered')+card('Accuracy',accuracy===null?'—':accuracy+'%','Skills and paragraph gaps')+card('Paragraphs',para.completed,'Completed')+card('Paragraph gaps',para.total,'First checked')+'</div><h3>Accuracy compared with last week</h3><p>'+(oldAccuracy===null?'No previous accuracy data':oldAccuracy+'%')+' → '+(accuracy===null?'No current accuracy data':accuracy+'%')+'</p><h3>Achievements</h3><p>'+(awards.length?awards.join(' · '):'Keep practising towards your next achievement.')+'</p><p><a href="https://skills.scribblers.au">Return to Skills Lab</a></p></div></section>'
+}
 function teacherView(){
   const rows=allRounds.filter(r=>r.day<period),people=roster.map(studentData)
-  const view=[overview,students,resultsView,activities,accounts,paragraphsView][page]
-  const nav=[0,1,2,3,5,4].map(i=>btn('<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons[i]+'"/></svg>'+sections[i],'navigate('+i+')',i===page?'selected':'')).join('')
+  const view=[overview,students,resultsView,activities,accounts,paragraphsView,engagementView][page]
+  const nav=[0,1,2,3,5,6,4].map(i=>btn('<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons[i]+'"/></svg>'+sections[i],'navigate('+i+')',i===page?'selected':'')).join('')
   m.innerHTML=`<div class="teacher${page===0?' teacher-overview':''}"><nav aria-label="Teacher menu">${nav}</nav><div style="min-width:0">
   <div class=bar>${page===0?'<span style="margin-right:auto" aria-hidden="true"></span>':'<h1>'+sections[page]+'</h1>'}${page===3||page===5||selected===-1?(live?badge('Shared question bank'):badge('Local data')):live?badge(roster.length+' accounts · Live updates'):badge('Demo · 30 fictional students')}${page<3&&selected!==-1?selectMenu('Reporting period',reportingPeriods.map(periodLabel),periodLabel(period),'setReportingPeriod(this.selectedIndex)'):''}</div>
   <div class=teacher-content>${view(people,rows)}</div></div></div>`
