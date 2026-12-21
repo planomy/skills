@@ -226,6 +226,15 @@ body:has(.dashboard) header{background:#fff}
  .teacher-overview .teacher-content{grid-column:2;grid-row:2;min-width:0}
  .teacher-overview .teacher-content>.cards:first-child{margin-top:0}
 }
+/* Paragraph practice is visually separate from the 35 isolated skills. */
+.putting-group{--ink:#252b63}
+.putting-group h3{background:#252b63;border-color:#252b63;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:4px}
+.putting-group h3 small{color:#d5dcff;font-size:11px;font-weight:500}
+.genre-tiles{grid-column:2/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.genre-tile,.genre-tile:disabled,.genre-tile:hover{background:#343d78;color:#fff;border:1px solid transparent;border-radius:12px;min-height:62px;padding:9px 12px;text-align:left;opacity:1;font-size:clamp(13px,1.1vw,17px);font-weight:650;box-shadow:0 3px 12px #20304712,0 1px 3px #20304708}
+.genre-tile:disabled{cursor:default}
+@media(max-width:1050px){.genre-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.genre-tiles{grid-column:1/-1}}
 </style><header></header><main><h1>Skills Lab</h1><p>This activity needs JavaScript. If you’re viewing a file preview, download this HTML file and open it in Safari or Chrome.</p></main><dialog></dialog><script src="backend/sets.js"></script><script>
 const live=window.LAB
 const registeredBand=live?.band??1
@@ -906,6 +915,10 @@ function dashboardCharts(summary, points, accuracy, now = new Date()) {
     coverage + '</ul></section></div>'
 }
 
+function paragraphMenu(){
+  return '<section class="skill-group putting-group" aria-label="Putting it together"><h3>Putting it together <small>Coming soon</small></h3><div class=genre-tiles>'+['Narrative','Persuasive','Informative','Analytical'].map(name=>'<button type=button class=genre-tile disabled>'+name+'</button>').join('')+'</div></section>'
+}
+
 function renderDashboard(run, done, points, accuracy) {
   const summary = Array.from({length: baseCount}, (_,i) => ({attempted: 0, correct: 0, completed:(d.rounds[i]?.count||0)>0}))
   for (const entry of d.log) {
@@ -930,7 +943,7 @@ function renderDashboard(run, done, points, accuracy) {
     (resume&&run.i===-1?btn('Mixed practice · '+resumeLabel,'resumePractice()','resume-action'):btn('Mixed practice','start(-1)')) +
     (resume&&run.i===-2?btn('Review mistakes · '+resumeLabel,'resumePractice()','resume-action'):d.miss.length?btn('Review mistakes · '+d.miss.length,'start(-2)'):'<button disabled>Review mistakes</button>') +
     btn('Surprise me','start(Math.floor(Math.random()*baseCount))') +
-    '</div><div class=round-legend><span><i style="background:#DC4444"></i>Below 70%</span><span><i style="background:#E9A326"></i>70–89%</span><span><i style="background:#219B68"></i>90–100%</span><span><i style="background:#E2E9F4"></i>Not attempted</span></div><div class=dashboard-groups>' + tiles + '</div></div>'
+    '</div><div class=round-legend><span><i style="background:#DC4444"></i>Below 70%</span><span><i style="background:#E9A326"></i>70–89%</span><span><i style="background:#219B68"></i>90–100%</span><span><i style="background:#E2E9F4"></i>Not attempted</span></div><div class=dashboard-groups>' + tiles + paragraphMenu() + '</div></div>'
 }
 
 // Fictional class. Never write sample answers to the student's practice log.
