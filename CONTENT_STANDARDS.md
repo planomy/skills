@@ -146,3 +146,12 @@ Set 1: ten items per band, typed word choices and complete sentence choices, two
 - Include diverse skills across the genre: precise vocabulary, contextual and other sentence starts, cohesion, information adding, purposeful phrasing, imagery, narrative craft and persuasive or analytical techniques. Not every skill belongs in every paragraph.
 - Use a shuffled bank containing only the extracted words or phrases, each once. Inspect every gap against every other item for potential legitimate alternative placements before expanding the bank. Do not rely on capitalisation alone to distinguish choices.
 - Correct placements lock on submission; students may correct remaining gaps. Score each gap at 20 points on first check, 10 on second, zero subsequently. Store paragraph progress separately by year band and genre; count earned points towards lifetime points without crediting individual skill rounds. No external AI assessment or teacher marking.
+
+### Paragraph set expansion and audit gates
+Target five distinct paragraphs per genre and year band (100 in total), with stable paragraph identifiers and independent saved progress for each. Set numbers do not imply harder scoring; use varied themes and authentic contexts, with age-band progression in language, length and complexity.
+Before committing each batch:
+1. Compose and review the full paragraph before removing components. Check coherence, genre, Australian English, factual accuracy, age appropriateness, meaningful skill variety and the combined noun/verb-start limit of 50%. Avoid forcing every sentence to begin with a contextual phrase.
+2. Check word length, gap number, unique gap texts, unique model paragraphs, exact model reconstruction and stable record identifiers across the entire bank. Check punctuation and initial capitals in context.
+3. Read every completed model and consider every plausible alternative placement. Revise ambiguous gaps rather than penalise defensible arrangements; automated checks cannot prove semantic uniqueness.
+4. Validate student menu, bank placement, correction, first-attempt accuracy, double points, persistence and the teacher's completed-model preview. Do not claim visual or linguistic validation beyond checks actually performed.
+The teacher Activities > Paragraph bank view is the audit surface; it shows full models with extracted components highlighted and a list in placement order. Add new paragraphs in reviewable batches; keep earlier content and earned results stable unless the owner requests a correction.

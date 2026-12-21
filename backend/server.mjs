@@ -110,9 +110,9 @@ const isName=s=>typeof s==='string'&&/^[\p{L}\p{M} ’'.-]{1,45}$/u.test(s)&&/\p
 const strong=p=>typeof p==='string'&&p.length>=8&&p.length<=128
 const validNumber=n=>Number.isSafeInteger(n)&&n>=0
 const validBand=n=>Number.isInteger(n)&&n>=0&&n<5
-const paragraphCounts=[[6,6,6,6],[8,7,7,7],[9,9,9,9],[11,11,11,10],[13,13,13,13]]
+const paragraphCounts=[[6,6,6,6,6,6,6,6],[8,7,7,7],[9,9,9,9],[11,11,11,10],[13,13,13,13]]
 function validateParagraphs(records,band){
- check(records&&typeof records==='object'&&!Array.isArray(records)&&Object.keys(records).every(k=>/^[0-3]$/.test(k)))
+ check(records&&typeof records==='object'&&!Array.isArray(records)&&Object.keys(records).every(k=>/^(0|[1-9]\d*)$/.test(k)&&paragraphCounts[band][Number(k)]>0))
  for(const [key,r] of Object.entries(records)){
   const n=paragraphCounts[band][Number(key)],index=x=>Number.isInteger(x)&&x>=0&&x<n
   check(r&&['answers','tries','locked','order'].every(k=>Array.isArray(r[k])&&r[k].length===n))
