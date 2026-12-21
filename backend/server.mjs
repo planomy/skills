@@ -184,21 +184,28 @@ function reportParagraphs(state,registered){
   return [{band:b,genre:k%4,set:Math.floor(k/4),total,done,checked,first,points,events}]
  }))
 }
-function report(){
+function report(summary=false){
  const extra=JSON.parse(setting("packs")||"[]")
  return sql('SELECT id,name,username,year,verified,paused,state,seen FROM students ORDER BY name').all().map((p,id)=>{
-  const state=JSON.parse(p.state),registered=Math.floor((p.year-3)/2),log=reportLog(state,registered), rounds=[]
+  const state=JSON.parse(p.state),registered=Math.floor((p.year-3)/2),log=reportLog(state,registered), rounds=[],daily=new Map()
   const date=t=>Math.floor((t+10*hour)/day)
   let previous=0
   for(const x of log){
    const elapsed=date(now())-date(x.time)
-   if(elapsed<0||elapsed>=56)continue
+   if(elapsed<0||(!summary&&elapsed>=56))continue
    let skill=x.id>=1000000?Math.floor((x.id-1000000)%350/10):Math.floor(x.id/5)
    if(skill>=35){const name=extra[skill-35]?.skill;skill=name==='Building Tension'?27:bankNames.indexOf(name)}
    const delta=x.time-previous
    previous=x.time
-   rounds.push({day:elapsed,skill,band:x.band,correct:Number(x.ok),minutes:delta>0&&delta<=120000?delta/60000:0,completed:x.completed===true})
+   const minutes=delta>0&&delta<=120000?delta/60000:0
+   if(summary){
+    const key=elapsed+':'+skill+':'+x.band
+    let item=daily.get(key)
+    if(!item){item={day:elapsed,skill,band:x.band,n:0,correct:0,minutes:0,completedCount:0};daily.set(key,item)}
+    item.n++;item.correct+=Number(x.ok);item.minutes+=minutes;item.completedCount+=Number(x.completed===true)
+   }else rounds.push({day:elapsed,skill,band:x.band,correct:Number(x.ok),minutes,completed:x.completed===true})
   }
+  if(summary)for(const item of daily.values())rounds.push(item)
   const paragraphs=reportParagraphs(state,registered),days=[...(log.length?[date(now())-date(log.at(-1).time)]:[]),...paragraphs.flatMap(r=>r.events.map(e=>e.day))]
   return {lastDay:days.length?Math.min(...days):null,id,uid:p.id,name:p.name,username:p.username,band:Math.floor((p.year-3)/2),verified:p.verified,paused:p.paused,online:!!currentPresence(p.id),activity:currentPresence(p.id),rounds,paragraphs}
  })
@@ -223,7 +230,7 @@ const server=http.createServer(async(req,res)=>{
   const active=user?.verified&&!user.paused
   if(req.method==='GET'&&path==='/'){
    if(!admin&&!active)return reply(authPage,200,true)
-   const info=admin?{admin:true,roster:report(),code:code(),ready:mailReady}:{name:user.name,band:Math.floor((user.year-3)/2),uid:user.id,state:JSON.parse(user.state),rev:user.revision}
+   const info=admin?{admin:true,roster:report(true),code:code(),ready:mailReady}:{name:user.name,band:Math.floor((user.year-3)/2),uid:user.id,state:JSON.parse(user.state),rev:user.revision}
    info.packs=JSON.parse(setting('packs')||'[]')
    return reply(app.replace('<script>',()=>'<script>window.LAB='+safe(info)+';'),200,true)
   }
@@ -253,7 +260,7 @@ const server=http.createServer(async(req,res)=>{
   }
   if(path==='/api/roster'){
    check(admin,'Teacher access required',403)
-   return reply({roster:report()})
+   return reply({roster:report(b.summary===true)})
   }
   if(path==='/api/save'){
    check(active&&user.id===b.uid,'Session ended. Please log in again.',401)
