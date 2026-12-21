@@ -87,6 +87,11 @@ body:has(.dashboard){max-width:1660px}
 .teacher .cards .box:first-child small{color:#edf6ff}
 .teacher .cards b{display:block;font-size:clamp(29px,3vw,44px);color:inherit;letter-spacing:-1.6px;line-height:1.4}
 .teacher .cards label{font-weight:700}
+.teacher .cards .online-card{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;text-align:left;font:inherit;padding:17px;border-radius:17px;cursor:pointer}
+.teacher .online-card .online-title{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;font-weight:700}
+.teacher .online-dot{width:9px;height:9px;border-radius:50%;background:#8995a7;flex:none}.teacher .online-dot.active{background:#219b68}
+.teacher .cards .online-card:hover{border-color:#a2bbec;background:#f8faff}.teacher .online-card:hover small{text-decoration:underline}.teacher .online-card:focus-visible{outline:3px solid #1455c5;outline-offset:2px}
+@media(max-width:800px){.teacher .cards .online-card{padding:11px}}
 .teacher .ring{float:right;width:43px;aspect-ratio:1;border-radius:50%;background:radial-gradient(closest-side,white 75%,transparent 77%),conic-gradient(#008379 var(--val),#e6eefb 0);margin-top:7px}
 .teacher .link{background:none;border:0;padding:4px 0;color:#104ab5;text-align:left}
 .teacher .link:hover{text-decoration:underline}
@@ -1137,6 +1142,7 @@ const lowFirst=(a,b)=>(a.rate??101)-(b.rate??101)||b.n-a.n
 const link=(name,action)=>btn(name,action,'link')
 const badge=(name,style='')=>'<span class="pill '+style+'">'+name+'</span>'
 const card=(title,value,note,ring='')=>'<div class=box><label>'+title+'</label>'+ring+'<b>'+value+'</b><small>'+note+'</small></div>'
+const onlineCard=count=>'<button type=button class="box online-card" onclick="navigate(1,\'Online now\')" aria-label="View '+count+' online '+(count===1?'student':'students')+'"><span class=online-title>Online now<span class="online-dot'+(count?' active':'')+'" aria-hidden=true></span></span><b>'+count+'</b><small>View online students →</small></button>'
 const ring=rate=>'<span class=ring style="--val:'+(rate||0)+'%"></span>'
 const table=(titles,rows)=>'<div class=scroll><table><thead><tr>'+titles.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(cell=>'<td>'+cell+'</td>').join('')+'</tr>').join('')+'</tbody></table>'+(rows.length?'':'<p>No matches for this filter.</p>')+'</div>'
 const selectMenu=(label,options,value,action)=>'<select aria-label="'+label+'" onchange="'+action+'">'+options.map(x=>'<option'+(value===x?' selected':'')+'>'+x+'</option>').join('')+'</select>'
@@ -1170,7 +1176,7 @@ function overview(people,rows){
  ${card('Participation',active+' / '+people.length,'Students who practised')}
  ${card('Skill questions',t.n.toLocaleString('en-AU'),t.accuracy+' accuracy · '+(live?t.completed:rows.length)+' rounds')}
  ${card('Paragraphs completed',p.completed,p.accuracy+' accuracy · '+life.completed+' lifetime')}
- ${card('Online now',online.length,online.map(p=>p.name).join(' · ')||'Nobody online')}
+ ${onlineCard(online.length)}
  </div>
  <div class=split><section class=box><div class=bar><h2>Skill questions answered</h2><small>${period===7?'Daily':'Four-day totals'}</small></div>${plot(rows)}</section>
  <section class=box><div class=bar><h2>Paragraph checks</h2><small>${period===7?'Daily':'Four-day totals'}</small></div>${plot(records.flatMap(r=>r.events||[]),1)}</section></div>
