@@ -1173,7 +1173,7 @@ function overview(people,rows){
  const genres=genreNames.map((name,i)=>{const r=records.filter(r=>r.genre===i);return {name,...paragraphStats(r,period),lifetime:paragraphStats(r).accuracy}})
  const bar=g=>'<div class=entry><span>'+g.name+(g.lifetime?' <small>· lifetime '+g.lifetime+'</small>':'')+'</span><span class=track><i style="width:'+(g.rate||0)+'%"></i></span><b>'+g.accuracy+'</b></div>'
  return `<div class=cards>
- ${card('Participation',active+' / '+people.length,'Students who practised')}
+ ${card('Participation',active+' / '+people.length,'Students who practised in the last '+period+' days')}
  ${card('Skill questions',t.n.toLocaleString('en-AU'),t.accuracy+' accuracy · '+(live?t.completed:rows.length)+' rounds')}
  ${card('Paragraphs completed',p.completed,p.rate===null?'No accuracy data':p.accuracy+' accuracy')}
  ${onlineCard(online.length)}
