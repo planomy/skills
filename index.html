@@ -1168,14 +1168,14 @@ const filters={
 }
 function overview(people,rows){
  const t=totals(rows),active=people.filter(filters.Practised).length,online=people.filter(filters['Online now']),skills=skillData(rows)
- const records=people.flatMap(p=>p.paragraphs||[]),p=paragraphStats(records,period),life=paragraphStats(records)
+ const records=people.flatMap(p=>p.paragraphs||[]),p=paragraphStats(records,period)
  const groups=dashboardGroups.map(([name],i)=>({name,...totals(rows.filter(r=>Math.floor(r.skill/7)===i))}))
  const genres=genreNames.map((name,i)=>{const r=records.filter(r=>r.genre===i);return {name,...paragraphStats(r,period),lifetime:paragraphStats(r).accuracy}})
  const bar=g=>'<div class=entry><span>'+g.name+(g.lifetime?' <small>· lifetime '+g.lifetime+'</small>':'')+'</span><span class=track><i style="width:'+(g.rate||0)+'%"></i></span><b>'+g.accuracy+'</b></div>'
  return `<div class=cards>
  ${card('Participation',active+' / '+people.length,'Students who practised')}
  ${card('Skill questions',t.n.toLocaleString('en-AU'),t.accuracy+' accuracy · '+(live?t.completed:rows.length)+' rounds')}
- ${card('Paragraphs completed',p.completed,p.accuracy+' accuracy · '+life.completed+' lifetime')}
+ ${card('Paragraphs completed',p.completed,p.rate===null?'No accuracy data':p.accuracy+' accuracy')}
  ${onlineCard(online.length)}
  </div>
  <div class=split><section class=box><div class=bar><h2>Skill questions answered</h2><small>${period===7?'Daily':'Four-day totals'}</small></div>${plot(rows)}</section>
