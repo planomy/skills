@@ -1491,6 +1491,10 @@ function teacherView(){
 
 function draw(v){mode=v;if(live){if(!live.admin){if(v==='admin')return;syncProgress();sendPresence()}}else try{saveLocal();local=true}catch{local=false}
 let [n,a]=stats(d.log),p=stats(allLog())[2]+lifetimeParagraphPoints(),run=d.run,done=run?.rows.every(r=>r.done),per=i=>stats(d.log.filter(x=>group(topic(x.id))==i))
+const checkedParagraphs=Object.values(d.paragraphs||{}).filter(r=>r.tries.some(t=>t>0))
+const paragraphGaps=checkedParagraphs.reduce((sum,r)=>sum+r.tries.length,0)
+const firstCorrect=checkedParagraphs.reduce((sum,r)=>sum+r.locked.filter((locked,i)=>locked&&r.tries[i]===1).length,0)
+if(paragraphGaps){a=Math.round(100*(d.log.filter(x=>x.ok).length+firstCorrect)/(n+paragraphGaps))+'%'}
 document.querySelector('header').innerHTML='<strong><em>✒</em> Mr C’s　| <em>Skills Lab</em></strong>'+(v==='home'?'':'<span><b>'+p+'</b> all-time points</span><span><b>'+a+'</b> level accuracy</span>')+' Oliver '+(v=='play'?'':btn(v=='admin'?'Student':'Admin',v=='admin'?'draw(0)':'draw(2)'))+(local?'':'<small>Session only</small>')
 if(v==='admin')document.querySelector('header').innerHTML='<strong><em>✒</em> Mr C’s　| <em>Skills Lab</em></strong> Teacher demo '+btn('Student view','draw(0)')+(local?'':'<small>Session only</small>')
 if(live)document.querySelector('header').innerHTML='<strong>Mr C’s　| <em>Skills Lab</em></strong>'+(live.admin?'Teacher':live.name)+(live.admin?'':' <span id=save-status class=save-status role=status aria-live=polite></span>')+btn('Log out','logout()')
