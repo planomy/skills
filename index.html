@@ -301,6 +301,7 @@ body:has(.dashboard) header{background:#fff}
 }
 /* Save feedback stays visible without interrupting practice. */
 .save-status{font-size:12px;color:#52658a}.save-status[data-kind=saved]{color:#08734f}.save-status[data-kind=warning]{flex-basis:100%;display:flex;align-items:center;flex-wrap:wrap;gap:8px;background:#fff4d6;color:#754d00;padding:10px 12px;border-radius:10px}.save-status[data-kind=error]{flex-basis:100%;display:flex;align-items:center;flex-wrap:wrap;gap:8px;background:#fde8e8;color:#942a17;padding:10px 12px;border-radius:10px}.save-status button{font-size:12px;padding:6px 10px;border-radius:8px}
+.teacher .most-active{margin-top:12px}.teacher .most-active .entry{display:grid;grid-template-columns:18px minmax(0,1fr) minmax(35px,30%) auto;gap:8px;align-items:center}.teacher .most-active .entry .link{min-width:0;overflow-wrap:anywhere;text-align:left}.teacher .most-active .activity-rank{color:#52658a;font-size:13px}.teacher .most-active>small{display:block;margin-top:8px}
 </style><header></header><main><div role="status" style="text-align:center;padding:12vh 16px;color:#245dcc"><p>Loading Skills Lab...</p></div><noscript><style>main [role=status]{display:none}</style><p>Please enable JavaScript in your browser to use Skills Lab.</p></noscript></main><dialog></dialog><script src="backend/sets.js"></script><script>
 const live=window.LAB
 const registeredBand=live?.band??1
@@ -1397,6 +1398,7 @@ const filters={
 function overview(people,rows){
  const t=totals(rows),active=people.filter(filters.Practised).length,online=people.filter(filters['Online now']),skills=skillData(rows)
  const records=people.flatMap(p=>p.paragraphs||[]),p=paragraphStats(records,paragraphRange()),events=records.flatMap(r=>r.events||[]),plan=chartPlan([...rows,...events])
+ const mostActive=people.map(student=>({student,count:student.n+student.paragraph.total})).filter(x=>x.count>0).sort((a,b)=>b.count-a.count||a.student.name.localeCompare(b.student.name)).slice(0,3)
  const groups=dashboardGroups.map(([name],i)=>({name,...totals(rows.filter(r=>Math.floor(r.skill/7)===i))}))
  const genres=genreNames.map((name,i)=>{const r=records.filter(r=>r.genre===i);return {name,...paragraphStats(r,paragraphRange())}})
  const bar=g=>'<div class=entry><span>'+g.name+'</span><span class=track><i style="width:'+(g.rate||0)+'%"></i></span><b>'+g.accuracy+'</b></div>'
@@ -1411,7 +1413,7 @@ function overview(people,rows){
  <div class=split><section class=box><div class=bar><h2>Accuracy by group</h2>${link('Skill results →',"resultsTab='skills';navigate(2)")}</div>${groups.map(bar).join('')}
  <div class=bar><h2>Putting it together</h2>${link('Paragraph results →',"resultsTab='paragraphs';navigate(2)")}</div>${genres.map(bar).join('')}</section>
  <div><section class=box><h2>Class check-in</h2>${['Online now','No practice','Below 70%',...(period===Infinity?[]:['Improving'])].map(f=>`<div class=entry>${link(f+' →',"navigate(1,'"+f+"')")}${badge(people.filter(filters[f]).length+' students',f==='No practice'?'warn':'')}</div>`).join('')}</section>
- <section class=box><h2>Skills to revisit</h2><small>Lowest accuracy with at least 20 questions</small>${skills.filter(s=>s.n>=20).sort(lowFirst).slice(0,5).map(s=>`<div class=entry>${link(s.name,'navigate(2,filterBy,'+s.i+')')}${badge(s.accuracy,'warn')}</div>`).join('')}</section></div></div>`
+ <section class=box><h2>Skills to revisit</h2><small>Lowest accuracy with at least 20 questions</small>${skills.filter(s=>s.n>=20).sort(lowFirst).slice(0,5).map(s=>`<div class=entry>${link(s.name,'navigate(2,filterBy,'+s.i+')')}${badge(s.accuracy,'warn')}</div>`).join('')}</section><section class="box most-active"><div class=bar><h2>Most active students</h2><small>Top 3</small></div>${mostActive.length?mostActive.map(({student,count},i)=>`<div class=entry><span class=activity-rank>${i+1}</span>${studentLink(student)}<span class=track><i style="width:${100*count/mostActive[0].count}%"></i></span><b title="Skill answers and first-checked paragraph gaps">${count}</b></div>`).join(''):'<small>No practice in this period</small>'}<small>Skill answers + paragraph gaps attempted</small></section></div></div>`
 }
 function activityLabel(p){
  if(!p.active||!p.activity)return '—'
