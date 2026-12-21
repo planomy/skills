@@ -1014,6 +1014,7 @@ function placeParagraphPhrase(k){
 function checkParagraph(){
  const r=paragraphRecord();if(!r||r.answers.some(v=>v===null)||r.locked.every(Boolean))return
  const before=paragraphPoints(r)
+ r.checkCount=(r.checkCount||0)+1
  for(let i=0;i<r.answers.length;i++)if(!r.locked[i]){
   r.tries[i]=Math.min(3,r.tries[i]+1)
   if(r.answers[i]===i)r.locked[i]=true
@@ -1066,7 +1067,7 @@ function renderDashboard(run, done, points, accuracy) {
 }
 
 // Fictional class. Never write sample answers to the student's practice log.
-const sections=['Overview','Students','Skills','Activities','Accounts','Paragraphs']
+const sections=['Overview','Students','Results','Activities','Accounts','Paragraphs']
 const icons=['M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z','M3 20v-2a6 6 0 0 1 12 0v2 M9 4a3 3 0 1 0 .01 6A3 3 0 0 0 9 4 M16 5a3 3 0 0 1 0 6 M17 13q5 1 4 7','M3 20h18 M6 16v-5 M12 16V4 M18 16V8','M4 4h16v16H4z M8 9h8 M8 14h5','M3 12l4 4L20 3 M4 21h16','M5 3h14v18H5z M8 7h8 M8 11h8 M8 15h5']
 const bands=['3–4','5–6','7–8','9–10','11–12']
 const names='Amelia Kai Mia Noah Isla Leo Ava Jack Chloe Lucas Sienna Ruby Ethan Maya Zara Thomas Sophie Henry Ella Oscar Grace Aria Theo Max Lily Evie Hugo Finn Alice Mason'.split(' ')
@@ -1101,7 +1102,7 @@ function updateProfile(id,key,value){
   try{localStorage.setItem('skillsDemoProfiles',JSON.stringify(profiles))}catch{local=false}
   teacherView()
 }
-let page=0,filterBy='All students',period=7,selected=null,skillOrder='Lowest accuracy',reportBand='All levels'
+let page=0,filterBy='All students',period=7,selected=null,skillOrder='Lowest accuracy',reportBand='All levels',resultsTab='skills',paragraphScope='period',paragraphReportBand='All levels'
 let allRounds=roster.flatMap(p=>p.rounds.map(r=>({...r,student:p.id})))
 function totals(rows){
   const n=rows.length*(live?1:5)
@@ -1112,8 +1113,10 @@ function studentData(p){
   const current=totals(p.rounds.filter(r=>r.day<period))
   const previous=totals(p.rounds.filter(r=>r.day>=period&&r.day<2*period))
   const change=current.n&&previous.n?current.rate-previous.rate:null
-  const day=live?p.lastDay:p.rounds[0]?.day
-  return {...p,...current,change,active:p.online&&!p.paused,last:day==null?'Never':day===0?'Today':day===1?'Yesterday':day+' days ago'}
+  const paragraph=paragraphStats(p.paragraphs||[],period),previousParagraph=paragraphStats(p.paragraphs||[],2*period,period)
+  const paragraphChange=paragraph.rate!==null&&previousParagraph.rate!==null?paragraph.rate-previousParagraph.rate:null
+  const lifetime=paragraphStats(p.paragraphs||[]),day=live?p.lastDay:p.rounds[0]?.day
+  return {...p,...current,change,paragraph,paragraphChange,lifetime,active:p.online&&!p.paused,last:day==null?(lifetime.started?'Date unknown':'Never'):day===0?'Today':day===1?'Yesterday':day+' days ago'}
 }
 function skillData(rows){
   return bank.slice(0,baseCount).map(({name},i)=>{
@@ -1129,42 +1132,43 @@ const ring=rate=>'<span class=ring style="--val:'+(rate||0)+'%"></span>'
 const table=(titles,rows)=>'<div class=scroll><table><thead><tr>'+titles.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(cell=>'<td>'+cell+'</td>').join('')+'</tr>').join('')+'</tbody></table>'+(rows.length?'':'<p>No matches for this filter.</p>')+'</div>'
 const selectMenu=(label,options,value,action)=>'<select aria-label="'+label+'" onchange="'+action+'">'+options.map(x=>'<option'+(value===x?' selected':'')+'>'+x+'</option>').join('')+'</select>'
 function navigate(index,filter='All students',id=null){
-  page=index;filterBy=filter;selected=id;reportBand='All levels';teacherView();window.scrollTo(0,0)
-   if((page===1&&selected===null)||(page===5&&paragraphTab==='results'))refreshRoster()
+  page=index;filterBy=filter;selected=id;reportBand='All levels';if(page===2&&id!==null)resultsTab='skills';teacherView();window.scrollTo(0,0)
+   if(page<3)refreshRoster()
 }
 function studentLink(p){return link(p.name,'navigate(1,filterBy,'+p.id+')')}
-function plot(rows){
+function plot(rows,multiplier=live?1:5){
   const labels=[],values=[]
   const step=period/7
   for(let i=6;i>=0;i--){
     const end=i*step,date=new Date()
     date.setDate(date.getDate()-end)
     labels.push(step===1?(i?date.toLocaleDateString('en-AU',{weekday:'short'}):'Today'):(date.getDate()+''))
-    values.push(rows.filter(r=>r.day>=end&&r.day<end+step).length*(live?1:5))
+    values.push(rows.filter(r=>r.day>=end&&r.day<end+step).reduce((n,r)=>n+(r.checks??multiplier),0))
   }
   return '<div class=plot>'+values.map(v=>'<div>'+v+'<i style="height:'+Math.round(145*v/Math.max(1,...values))+'px"></i></div>').join('')+'</div><div class=axis>'+labels.map(l=>'<small>'+l+'</small>').join('')+'</div>'
 }
 const filters={
- 'All students':()=>true,'Online now':p=>p.active,'Practised':p=>p.n>0,'No practice':p=>!p.n,
- 'Below 70%':p=>p.n&&p.rate<70,'Improving':p=>p.change>0
+ 'All students':()=>true,'Online now':p=>p.active,'Practised':p=>p.n>0||p.paragraph.checks>0,'No practice':p=>!p.n&&!p.paragraph.checks,
+ 'Below 70%':p=>(p.n&&p.rate<70)||(p.paragraph.rate!==null&&p.paragraph.rate<70),'Improving':p=>p.change>0||p.paragraphChange>0
 }
 function overview(people,rows){
-  const t=totals(rows),active=people.filter(filters.Practised).length
-  const online=people.filter(filters['Online now'])
-  const skills=skillData(rows)
-  const groups=dashboardGroups.map(([name],i)=>({name,...totals(rows.filter(r=>Math.floor(r.skill/7)===i))}))
-  return `<div class=cards>
-    ${card('Skill participation',active+' / '+people.length,'Students who practised skills')}
-    ${card('Skill questions',t.n.toLocaleString('en-AU'),(live?t.completed:rows.length)+' rounds')}
-    ${card('Skill accuracy',t.accuracy,'First attempts',ring(t.rate))}
-    ${card('Online now',online.length,online.map(p=>p.name).join(' · ')||'Nobody online')}
-  </div>
-  <div class=split><section class=box><div class=bar><h2>Questions answered</h2><small>${period===7?'Daily':'Four-day totals by end date'}</small></div>${plot(rows)}</section>
-  <section class=box><h2>Class check-in</h2>${['Online now','No practice','Below 70%','Improving'].map(f=>`<div class=entry>${link((f==='No practice'?'No skill practice':f)+' →',"navigate(1,'"+f+"')")}${badge(people.filter(filters[f]).length+' students',f==='No practice'?'warn':'')}</div>`).join('')}${live?'<div class=entry>'+link('Paragraph results →',"paragraphTab='results';navigate(5)")+badge(people.reduce((n,p)=>n+(p.paragraphs||[]).filter(r=>r.done===r.total).length,0)+' completed · all time')+'</div>':''}</section></div>
-  <div class=split><section class=box><div class=bar><h2>Accuracy by group</h2>${link('All skills →','navigate(2)')}</div>
-  ${groups.map(g=>`<div class=entry>${g.name}<span class=track><i style="width:${g.rate||0}%"></i></span><b>${g.accuracy}</b></div>`).join('')}</section>
-  <section class=box><h2>Skills to revisit</h2><small>Lowest accuracy with at least 20 questions</small>
-  ${skills.filter(s=>s.n>=20).sort(lowFirst).slice(0,5).map(s=>`<div class=entry>${link(s.name,'navigate(2,filterBy,'+s.i+')')}${badge(s.accuracy,'warn')}</div>`).join('')}</section></div>`
+ const t=totals(rows),active=people.filter(filters.Practised).length,online=people.filter(filters['Online now']),skills=skillData(rows)
+ const records=people.flatMap(p=>p.paragraphs||[]),p=paragraphStats(records,period),life=paragraphStats(records)
+ const groups=dashboardGroups.map(([name],i)=>({name,...totals(rows.filter(r=>Math.floor(r.skill/7)===i))}))
+ const genres=genreNames.map((name,i)=>{const r=records.filter(r=>r.genre===i);return {name,...paragraphStats(r,period),lifetime:paragraphStats(r).accuracy}})
+ const bar=g=>'<div class=entry><span>'+g.name+(g.lifetime?' <small>· lifetime '+g.lifetime+'</small>':'')+'</span><span class=track><i style="width:'+(g.rate||0)+'%"></i></span><b>'+g.accuracy+'</b></div>'
+ return `<div class=cards>
+ ${card('Participation',active+' / '+people.length,'Students who practised')}
+ ${card('Skill questions',t.n.toLocaleString('en-AU'),t.accuracy+' accuracy · '+(live?t.completed:rows.length)+' rounds')}
+ ${card('Paragraphs completed',p.completed,p.accuracy+' accuracy · '+life.completed+' lifetime')}
+ ${card('Online now',online.length,online.map(p=>p.name).join(' · ')||'Nobody online')}
+ </div>
+ <div class=split><section class=box><div class=bar><h2>Skill questions answered</h2><small>${period===7?'Daily':'Four-day totals'}</small></div>${plot(rows)}</section>
+ <section class=box><div class=bar><h2>Paragraph checks</h2><small>${period===7?'Daily':'Four-day totals'}</small></div>${plot(records.flatMap(r=>r.events||[]),1)}</section></div>
+ <div class=split><section class=box><div class=bar><h2>Accuracy by group</h2>${link('Skill results →',"resultsTab='skills';navigate(2)")}</div>${groups.map(bar).join('')}
+ <div class=bar><h2>Putting it together</h2>${link('Paragraph results →',"resultsTab='paragraphs';navigate(2)")}</div>${genres.map(bar).join('')}</section>
+ <div><section class=box><h2>Class check-in</h2>${['Online now','No practice','Below 70%','Improving'].map(f=>`<div class=entry>${link(f+' →',"navigate(1,'"+f+"')")}${badge(people.filter(filters[f]).length+' students',f==='No practice'?'warn':'')}</div>`).join('')}</section>
+ <section class=box><h2>Skills to revisit</h2><small>Lowest accuracy with at least 20 questions</small>${skills.filter(s=>s.n>=20).sort(lowFirst).slice(0,5).map(s=>`<div class=entry>${link(s.name,'navigate(2,filterBy,'+s.i+')')}${badge(s.accuracy,'warn')}</div>`).join('')}</section></div></div>`
 }
 function activityLabel(p){
  if(!p.active||!p.activity)return '—'
@@ -1182,10 +1186,10 @@ function students(people){
   }
   if(selected!==null){
     const p=people[selected],levelRows=p.rounds.filter(r=>reportBand==='All levels'||bands[r.band??p.band]===reportBand),current=totals(levelRows.filter(r=>r.day<period)),skills=skillData(levelRows.filter(r=>r.day<period))
-    return link('← Students','navigate(1,filterBy)')+'<h2>'+p.name+' · Years '+bands[p.band]+'</h2>'+(live?selectMenu('Practice level',['All levels',...bands],reportBand,'reportBand=this.value;teacherView()'):'')+'<div class=cards>'+card('Questions',current.n,(live?current.completed:current.n/5)+' rounds')+card('Accuracy',current.accuracy,'First attempts')+card('Skills tried',current.skills+'/35','Distinct skills')+card('Minutes',current.minutes,live?'Estimated practice':'Practice time')+'</div><div class=box><h2>Skill questions answered</h2>'+plot(levelRows)+'</div>'+table(['Skill','Rounds','Questions','Accuracy'],skills.sort(lowFirst).map(s=>[s.name,live?s.completed:s.n/5,s.n,s.accuracy]))+(live?'<section class=box><h2>Paragraph results · All time</h2>'+paragraphResultTable([p],reportBand,false)+'</section>':'')
+    return link('← Students','navigate(1,filterBy)')+'<h2>'+p.name+' · Years '+bands[p.band]+'</h2>'+(live?selectMenu('Practice level',['All levels',...bands],reportBand,'reportBand=this.value;teacherView()'):'')+'<div class=cards>'+card('Skill questions',current.n,current.accuracy+' accuracy · '+(live?current.completed:current.n/5)+' rounds')+card('Paragraphs completed',paragraphStats((p.paragraphs||[]).filter(r=>reportBand==='All levels'||bands[r.band]===reportBand),period).completed,'Selected period')+card('Skills tried',current.skills+'/35','Distinct skills')+card('Skill minutes',current.minutes,live?'Estimated practice':'Practice time')+'</div><div class=box><h2>Skill questions answered</h2>'+plot(levelRows)+'</div>'+table(['Skill','Rounds','Questions','Accuracy'],skills.sort(lowFirst).map(s=>[s.name,live?s.completed:s.n/5,s.n,s.accuracy]))+(live?'<h2>Paragraph results · Selected period</h2>'+paragraphResultTable([p],reportBand,false,period)+'<details><summary>Lifetime paragraph results</summary>'+paragraphResultTable([p],reportBand,false,null)+'</details>':'')
   }
-  return '<div class=bar>'+selectMenu('Filter students',Object.keys(filters),filterBy,'filterBy=this.value;teacherView();refreshRoster()')+'<input type=search placeholder="Find a student" aria-label="Find a student" oninput="searchRows(this.value)">'+(live?'':link('Oliver · local results','navigate(1,filterBy,-1)'))+'</div><small>Skill figures use the selected period; paragraph completions are all time. Change compares skill accuracy with the previous '+period+' days in percentage points.</small>'+
-    table(['Student','Years','Last practice','Current Activity','Skill questions',live?'Est. minutes':'Minutes','Skills','Accuracy','Change','Paragraphs completed (all time)'],people.filter(filters[filterBy]).sort((a,b)=>a.name.localeCompare(b.name)).map(p=>[studentLink(p),bands[p.band],p.active?badge('Online','on'):p.last,activityLabel(p),p.n,p.minutes,p.skills+'/35',p.accuracy,p.change===null?'—':badge((p.change>0?'+':'')+p.change,p.change>0?'on':p.change<0?'warn':''),(p.paragraphs||[]).filter(r=>r.done===r.total).length]))
+  return '<div class=bar>'+selectMenu('Filter students',Object.keys(filters),filterBy,'filterBy=this.value;teacherView();refreshRoster()')+'<input type=search placeholder="Find a student" aria-label="Find a student" oninput="searchRows(this.value)">'+(live?'':link('Oliver · local results','navigate(1,filterBy,-1)'))+'</div><small>Results use the selected period. Older undated paragraphs are included in lifetime totals only. Change compares skill accuracy with the previous '+period+' days.</small>'+
+    table(['Student','Years','Last practice','Current Activity','Skill questions','Skill accuracy','Skill minutes','Skills','Skill change','Paragraphs completed','Paragraph accuracy','Lifetime paragraphs'],people.filter(filters[filterBy]).sort((a,b)=>a.name.localeCompare(b.name)).map(p=>[studentLink(p),bands[p.band],p.active?badge('Online','on'):p.last,activityLabel(p),p.n,p.accuracy,p.minutes,p.skills+'/35',p.change===null?'—':badge((p.change>0?'+':'')+p.change,p.change>0?'on':p.change<0?'warn':''),p.paragraph.completed,p.paragraph.accuracy,p.lifetime.completed]))
 }
 function searchRows(value){
   m.querySelectorAll('tbody tr').forEach(row=>row.hidden=!row.cells[0].textContent.toLowerCase().includes(value.trim().toLowerCase()))
@@ -1193,7 +1197,7 @@ function searchRows(value){
 function skillsReport(people,rows){
   if(selected!==null){
     const list=people.map(p=>({...p,...totals(p.rounds.filter(r=>r.day<period&&r.skill===selected))}))
-    return link('← Skills','navigate(2)')+'<h2>'+bank[selected].name+'</h2>'+table(['Student',live?'Questions':'Rounds','Accuracy'],list.sort(lowFirst).map(p=>[studentLink(p),live?p.n:p.n/5,p.accuracy]))
+    return link('← Results','navigate(2)')+'<h2>'+bank[selected].name+'</h2>'+table(['Student',live?'Questions':'Rounds','Accuracy'],list.sort(lowFirst).map(p=>[studentLink(p),live?p.n:p.n/5,p.accuracy]))
   }
   const list=skillData(rows)
   const orders={'Lowest accuracy':lowFirst,'Least practised':(a,b)=>a.students-b.students||a.n-b.n,'Skill name':(a,b)=>a.name.localeCompare(b.name)}
@@ -1205,7 +1209,6 @@ function accounts(people){
   return '<p>Try changing a year band or pausing a fictional account. Changes apply to the demo roster only. No student logins are connected.</p>'+
     table(['Student','Year band','Demo status','Action'],people.map(p=>[p.name,selectMenu('Years for '+p.name,bands,bands[p.band],"updateProfile("+p.id+",'band',this.selectedIndex)"),badge(p.paused?'Paused':'Active',p.paused?'warn':'on'),btn(p.paused?'Restore':'Pause',"updateProfile("+p.id+",'paused',"+!p.paused+")")]))
 }
-let paragraphTab='bank',paragraphReportBand='All levels'
 function paragraphLibraryView(){
  const count=genreNames.reduce((n,_,i)=>n+paragraphModels(auditBand,i).length,0)
  return '<div class=bar><h2>Paragraph bank · '+count+'</h2>'+selectMenu('Preview year band',bands,bands[auditBand],'auditBand=this.selectedIndex;teacherView()')+'</div>'+genreNames.map((name,i)=>'<section class=box paragraph-audit><h2>'+name+'</h2>'+paragraphModels(auditBand,i).map((raw,set)=>{
@@ -1214,27 +1217,32 @@ function paragraphLibraryView(){
  }).join('')+'</section>').join('')
 }
 function activities(){return libraryView()}
-function paragraphStats(records){
- const total=records.reduce((n,r)=>n+(r.checked?r.total:0),0),first=records.reduce((n,r)=>n+r.first,0)
- return {started:records.length,completed:records.filter(r=>r.done===r.total).length,done:records.reduce((n,r)=>n+r.done,0),total,first,accuracy:total?Math.round(100*first/total)+'%':'—',points:records.reduce((n,r)=>n+r.points,0)}
+function paragraphStats(records,range=null,from=0){
+ const events=records.flatMap(r=>r.events||[]).filter(e=>range===null||(e.day>=from&&e.day<range))
+ const sum=k=>events.reduce((n,e)=>n+(e[k]||0),0)
+ const total=range===null?records.reduce((n,r)=>n+(r.checked?r.total:0),0):sum('gaps')
+ const first=range===null?records.reduce((n,r)=>n+r.first,0):sum('first'),rate=total?Math.round(100*first/total):null
+ return {started:range===null?records.length:sum('started'),completed:range===null?records.filter(r=>r.done===r.total).length:sum('completed'),checks:sum('checks'),total,first,rate,accuracy:rate===null?'—':rate+'%',points:range===null?records.reduce((n,r)=>n+r.points,0):sum('points')}
 }
-function paragraphResultTable(people,level='All levels',showStudent=true){
- const items=people.flatMap(p=>(p.paragraphs||[]).filter(r=>level==='All levels'||bands[r.band]===level).map(r=>({p,r})))
- const totals=paragraphStats(items.map(x=>x.r))
- const cols=[...(showStudent?['Student']:[]),'Years','Genre','Paragraph','Gaps correct','First-try accuracy','Points','Status']
- return '<div class=cards>'+card('Paragraphs started',totals.started,'All time')+card('Completed',totals.completed,'All time')+card('Accuracy',totals.accuracy,'First checks')+card('Points',totals.points,'Paragraph points earned')+'</div>'+
- table(cols,items.map(({p,r})=>[...(showStudent?[studentLink(p)]:[]),bands[r.band],genreNames[r.genre],r.set+1,r.done+'/'+r.total,r.checked?Math.round(100*r.first/r.total)+'%':'—',r.points,badge(r.done===r.total?'Complete':r.checked?'In progress':'Not checked',r.done===r.total?'on':'')]))
+function paragraphResultTable(people,level='All levels',showStudent=true,range=period){
+ const items=people.flatMap(p=>(p.paragraphs||[]).filter(r=>(level==='All levels'||bands[r.band]===level)&&(range===null||(r.events||[]).some(e=>e.day>=0&&e.day<range))).map(r=>({p,r})))
+ const totals=paragraphStats(items.map(x=>x.r),range),scope=range===null?'All time':'Last '+range+' days'
+ const cols=[...(showStudent?['Student']:[]),'Years','Genre','Paragraph','Gaps correct · lifetime','First-check accuracy','Points earned','Status']
+ return '<div class=cards>'+card(range===null?'Paragraphs started':'First checks',totals.started,scope)+card('Completed',totals.completed,scope)+card('Accuracy',totals.accuracy,'First checks')+card('Points',totals.points,scope)+'</div>'+
+ table(cols,items.map(({p,r})=>{const q=paragraphStats([r],range);return [...(showStudent?[studentLink(p)]:[]),bands[r.band],genreNames[r.genre],r.set+1,r.done+'/'+r.total,q.accuracy,q.points,badge(r.done===r.total?'Complete':r.checked?'In progress':'Not checked',r.done===r.total?'on':'')]}))
 }
-function paragraphsView(people){
- const tabs='<div class=bar>'+btn('Paragraph bank',"paragraphTab='bank';teacherView()",paragraphTab==='bank'?'blue':'')+btn('Student results',"paragraphTab='results';teacherView();refreshRoster()",paragraphTab==='results'?'blue':'')+'</div>'
- return tabs+(paragraphTab==='bank'?paragraphLibraryView():'<div class=bar><h2>Paragraph results · All time</h2>'+selectMenu('Practice level',['All levels',...bands],paragraphReportBand,'paragraphReportBand=this.value;teacherView()')+'</div>'+paragraphResultTable(people,paragraphReportBand))
+function resultsView(people,rows){
+ const tabs='<div class=bar>'+btn('Skill results',"resultsTab='skills';selected=null;teacherView();refreshRoster()",resultsTab==='skills'?'blue':'')+btn('Paragraph results',"resultsTab='paragraphs';selected=null;teacherView();refreshRoster()",resultsTab==='paragraphs'?'blue':'')+'</div>'
+ if(resultsTab==='skills')return tabs+skillsReport(people,rows)
+ return tabs+'<div class=bar><h2>Paragraph results</h2>'+selectMenu('Practice level',['All levels',...bands],paragraphReportBand,'paragraphReportBand=this.value;teacherView()')+selectMenu('Paragraph result scope',['Selected period','Lifetime'],paragraphScope==='period'?'Selected period':'Lifetime',"paragraphScope=this.selectedIndex?'lifetime':'period';teacherView()")+'</div><small>Older undated paragraph results are available under Lifetime. Progress and status are current; accuracy and points use the selected scope.</small>'+paragraphResultTable(people,paragraphReportBand,true,paragraphScope==='period'?period:null)
 }
+function paragraphsView(){return paragraphLibraryView()}
 function teacherView(){
   const rows=allRounds.filter(r=>r.day<period),people=roster.map(studentData)
-  const view=[overview,students,skillsReport,activities,accounts,paragraphsView][page]
+  const view=[overview,students,resultsView,activities,accounts,paragraphsView][page]
   const nav=[0,1,2,3,5,4].map(i=>btn('<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons[i]+'"/></svg>'+sections[i],'navigate('+i+')',i===page?'selected':'')).join('')
   m.innerHTML=`<div class="teacher${page===0?' teacher-overview':''}"><nav aria-label="Teacher menu">${nav}</nav><div style="min-width:0">
-  <div class=bar>${page===0?'<span style="margin-right:auto" aria-hidden="true"></span>':'<h1>'+sections[page]+'</h1>'}${page===3||(page===5&&paragraphTab==='bank')||selected===-1?(live?badge('Shared question bank'):badge('Local data')):live?badge(roster.length+' accounts · Live updates'):badge('Demo · 30 fictional students')}${page<3&&selected!==-1?selectMenu('Reporting period',['Last 7 days','Last 28 days'],'Last '+period+' days','period=this.selectedIndex?28:7;teacherView()'):''}</div>
+  <div class=bar>${page===0?'<span style="margin-right:auto" aria-hidden="true"></span>':'<h1>'+sections[page]+'</h1>'}${page===3||page===5||selected===-1?(live?badge('Shared question bank'):badge('Local data')):live?badge(roster.length+' accounts · Live updates'):badge('Demo · 30 fictional students')}${page<3&&selected!==-1?selectMenu('Reporting period',['Last 7 days','Last 28 days'],'Last '+period+' days','period=this.selectedIndex?28:7;teacherView()'):''}</div>
   <div class=teacher-content>${view(people,rows)}</div></div></div>`
   if(page===3)panel()
 }
@@ -1259,17 +1267,18 @@ async function sendPresence(){
  try{await request('presence',{screen,band:bandNumber,skill:skill>=-2&&skill<35?skill:-1,genre:paragraph?paragraphGenre:undefined,done:paragraph?paragraph.locked.filter(Boolean).length:playing?run.rows.filter(r=>r.done).length:0,total:paragraph?paragraph.locked.length:playing?run.rows.length:0})}catch{}finally{presenceBusy=false}
 }
 async function refreshRoster(){
- if(!live?.admin||mode!=='admin'||!((page===1&&selected===null)||(page===5&&paragraphTab==='results'))||document.hidden||rosterBusy)return
+ if(!live?.admin||mode!=='admin'||page>=3||selected!==null||document.hidden||rosterBusy)return
  rosterBusy=true
+ const viewPage=page,viewTab=resultsTab
  try{
   const data=await request('roster')
-  if(mode!=='admin'||!((page===1&&selected===null)||(page===5&&paragraphTab==='results')))return
-  const input=m.querySelector('input[aria-label="Find a student"]')
+  if(mode!=='admin'||page>=3||selected!==null||page!==viewPage||(page===2&&resultsTab!==viewTab))return
+  const input=m.querySelector('input[aria-label="Find a student"],input[aria-label="Find a skill"]')
   const value=input?.value||'',focused=document.activeElement===input
   roster.splice(0,roster.length,...data.roster)
   allRounds=roster.flatMap(p=>p.rounds.map(r=>({...r,student:p.id})))
   teacherView()
-  const next=m.querySelector('input[aria-label="Find a student"]')
+  const next=m.querySelector('input[aria-label="Find a student"],input[aria-label="Find a skill"]')
   if(next){next.value=value;searchRows(value);if(focused)next.focus({preventScroll:true})}
  }catch{}finally{rosterBusy=false}
 }

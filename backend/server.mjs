@@ -111,31 +111,53 @@ const strong=p=>typeof p==='string'&&p.length>=8&&p.length<=128
 const validNumber=n=>Number.isSafeInteger(n)&&n>=0
 const validBand=n=>Number.isInteger(n)&&n>=0&&n<5
 const paragraphCounts=[[6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6],[8,7,7,7,7,7,7,7,7,7,7,7,7,8,8,7,7,7,6,6],[9,9,9,9,9,9,9,9,9,9,9,9,10,10,9,10,9,9,9,8],[11,11,11,10,11,11,11,12,12,12,11,12,12,12,11,12,11,12,10,11],[13,13,13,13,13,14,13,14,14,14,14,14,13,13,13,14,13,14,13,13]]
-function validateParagraphs(records,band){
+function paragraphEarned(r){
+ return r?.locked?.reduce((n,v,i)=>n+(v?(r.tries[i]===1?20:r.tries[i]===2?10:0):0),0)||0
+}
+const brisbaneDay=t=>Math.floor((t+10*hour)/day)
+function validateParagraphs(records,band,previous={}){
+ const clean={}
  check(records&&typeof records==='object'&&!Array.isArray(records)&&Object.keys(records).every(k=>/^(0|[1-9]\d*)$/.test(k)&&paragraphCounts[band][Number(k)]>0))
  for(const [key,r] of Object.entries(records)){
   const n=paragraphCounts[band][Number(key)],index=x=>Number.isInteger(x)&&x>=0&&x<n
   check(r&&['answers','tries','locked','order'].every(k=>Array.isArray(r[k])&&r[k].length===n))
   check(r.order.every(index)&&new Set(r.order).size===n&&r.answers.every(x=>x===null||index(x))&&new Set(r.answers.filter(x=>x!==null)).size===r.answers.filter(x=>x!==null).length)
   check(r.tries.every(x=>Number.isInteger(x)&&x>=0&&x<=3)&&r.locked.every((x,i)=>typeof x==='boolean'&&(!x||(r.answers[i]===i&&r.tries[i]>0))))
+  // Only the server assigns dates. An existing undated check remains undated.
+  const prior=previous?.[key],oldCount=prior?.checkCount||0
+  check(r.checkCount===undefined||validNumber(r.checkCount))
+  const nextCount=Math.max(oldCount,r.checkCount||0)
+  const changed=nextCount>oldCount||r.tries.some((v,i)=>v>(prior?.tries?.[i]||0))||r.locked.some((v,i)=>v&&!prior?.locked?.[i])
+  const events=(prior?.events||[]).map(e=>({...e})),at=now()
+  if(changed&&r.tries.some(v=>v>0)){
+   const firstCheck=!prior?.tries?.some(v=>v>0),completed=r.locked.every(Boolean)&&!prior?.locked?.every(Boolean)
+   const today=brisbaneDay(at)
+   let e=events.find(e=>brisbaneDay(e.at)===today)
+   if(!e){e={at,checks:0,started:0,completed:0,gaps:0,first:0,points:0};events.push(e)}
+   e.at=at;e.checks+=Math.max(1,nextCount-oldCount)
+   if(firstCheck){e.started++;e.gaps+=n;e.first+=r.locked.filter((v,i)=>v&&r.tries[i]===1).length}
+   if(completed)e.completed++
+   e.points+=Math.max(0,paragraphEarned(r)-paragraphEarned(prior))
+  }
+  clean[key]={answers:r.answers,tries:r.tries,locked:r.locked,order:r.order,checkCount:nextCount,events}
  }
- return records
+ return clean
 }
-function validateLevel(s,band=1){
+function validateLevel(s,band=1,previous){
  check(s && Array.isArray(s.log)&&Array.isArray(s.miss)&&s.miss.every(validNumber))
  check(s.log.every(e=>e&&validNumber(e.id)&&validNumber(e.time)&&typeof e.ok==='boolean'&&[0,5,10].includes(e.p)))
  check(Object.entries(s.rounds||{}).every(([k,r])=>/^\d+$/.test(k)&&validNumber(r.count)&&r.recent.every(v=>validNumber(v)||(v&&[5,10].includes(v.total)&&validNumber(v.correct)&&v.correct<=v.total))))
  if(s.run)check(Number.isInteger(s.run.i)&&Array.isArray(s.run.rows)&&s.run.rows.length<=10&&s.run.rows.every(r=>validNumber(r.id)&&Array.isArray(r.opts)&&r.opts.every(x=>typeof x==='string'&&!/[<>]/.test(x))&&(!r.tried||r.tried.every(validNumber))))
- return {log:s.log,miss:s.miss,run:s.run,rounds:s.rounds,...(s.paragraphs?{paragraphs:validateParagraphs(s.paragraphs,band)}:{})}
+ return {log:s.log,miss:s.miss,run:s.run,rounds:s.rounds,...(s.paragraphs?{paragraphs:validateParagraphs(s.paragraphs,band,previous?.paragraphs)}:{})}
 }
 function validateState(s,previous){
  if(!s?.levels){
   check(!previous?.levels,'The app has been updated. Reload this page before practising.',409)
-  return JSON.stringify(validateLevel(s))
+  return JSON.stringify(validateLevel(s,1,previous))
  }
  check(validBand(s.practiceBand)&&typeof s.levels==='object'&&!Array.isArray(s.levels))
  check(Object.keys(s.levels).every(k=>/^[0-4]$/.test(k))&&Object.hasOwn(s.levels,s.practiceBand))
- return JSON.stringify({practiceBand:s.practiceBand,levels:Object.fromEntries(Object.entries(s.levels).map(([k,level])=>[k,validateLevel(level,Number(k))]))})
+ return JSON.stringify({practiceBand:s.practiceBand,levels:Object.fromEntries(Object.entries(s.levels).map(([k,level])=>[k,validateLevel(level,Number(k),previous?.levels?.[k]||(!previous?.levels&&Number(k)===1?previous:undefined))]))})
 }
 function reportLog(state,registered){
  if(!state)return []
@@ -148,8 +170,7 @@ function currentPresence(id){
  const p=presence.get(id)
  return p&&now()-p.at<45000?p:null
 }
-// Paragraphs are saved separately from timestamped skill logs. Report all-time
-// summaries from existing progress without inventing attempt dates or exposing answers.
+// Report lifetime paragraph summaries plus server-dated daily check events. Legacy checks stay undated.
 function reportParagraphs(state,registered){
  const levels=state?.levels||{[registered]:state}
  return Object.entries(levels).flatMap(([band,level])=>Object.entries(level?.paragraphs||{}).flatMap(([key,r])=>{
@@ -159,8 +180,8 @@ function reportParagraphs(state,registered){
   if(!checked&&!r.answers.some(x=>x!==null))return []
   const done=r.locked.filter(Boolean).length
   const first=r.locked.filter((v,i)=>v&&r.tries[i]===1).length
-  const points=r.locked.reduce((n,v,i)=>n+(v?(r.tries[i]===1?20:r.tries[i]===2?10:0):0),0)
-  return [{band:b,genre:k%4,set:Math.floor(k/4),total,done,checked,first,points}]
+  const points=paragraphEarned(r),events=(r.events||[]).map(e=>({...e,day:brisbaneDay(now())-brisbaneDay(e.at)})).filter(e=>e.day>=0)
+  return [{band:b,genre:k%4,set:Math.floor(k/4),total,done,checked,first,points,events}]
  }))
 }
 function report(){
@@ -178,7 +199,8 @@ function report(){
    previous=x.time
    rounds.push({day:elapsed,skill,band:x.band,correct:Number(x.ok),minutes:delta>0&&delta<=120000?delta/60000:0,completed:x.completed===true})
   }
-  return {lastDay:log.length?date(now())-date(log.at(-1).time):null,id,uid:p.id,name:p.name,username:p.username,band:Math.floor((p.year-3)/2),verified:p.verified,paused:p.paused,online:!!currentPresence(p.id),activity:currentPresence(p.id),rounds,paragraphs:reportParagraphs(state,registered)}
+  const paragraphs=reportParagraphs(state,registered),days=[...(log.length?[date(now())-date(log.at(-1).time)]:[]),...paragraphs.flatMap(r=>r.events.map(e=>e.day))]
+  return {lastDay:days.length?Math.min(...days):null,id,uid:p.id,name:p.name,username:p.username,band:Math.floor((p.year-3)/2),verified:p.verified,paused:p.paused,online:!!currentPresence(p.id),activity:currentPresence(p.id),rounds,paragraphs}
  })
 }
 const server=http.createServer(async(req,res)=>{
