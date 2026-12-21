@@ -299,6 +299,8 @@ body:has(.dashboard) header{background:#fff}
  .dashboard-kpis .stat-number{font-size:clamp(21px,6vw,26px);overflow-wrap:anywhere}
  .dashboard-kpis .stat-card h2{overflow-wrap:anywhere}
 }
+/* Save feedback stays visible without interrupting practice. */
+.save-status{font-size:12px;color:#52658a}.save-status[data-kind=saved]{color:#08734f}.save-status[data-kind=warning]{flex-basis:100%;display:flex;align-items:center;flex-wrap:wrap;gap:8px;background:#fff4d6;color:#754d00;padding:10px 12px;border-radius:10px}.save-status[data-kind=error]{flex-basis:100%;display:flex;align-items:center;flex-wrap:wrap;gap:8px;background:#fde8e8;color:#942a17;padding:10px 12px;border-radius:10px}.save-status button{font-size:12px;padding:6px 10px;border-radius:8px}
 </style><header></header><main><h1>Skills Lab</h1><p>This activity needs JavaScript. If you’re viewing a file preview, download this HTML file and open it in Safari or Chrome.</p></main><dialog></dialog><script src="backend/sets.js"></script><script>
 const live=window.LAB
 const registeredBand=live?.band??1
@@ -499,6 +501,7 @@ function stopWordRow(r,j,q){
 }
 let stopSaveTimer
 function queueStopSave(){
+ if(live&&!live.admin){latestState=JSON.stringify(progressState());if(dirtySave())persistDraft();showSaveStatus()}
  clearTimeout(stopSaveTimer)
  stopSaveTimer=setTimeout(()=>{if(live){if(!live.admin)syncProgress()}else try{saveLocal()}catch{}},650)
 }
@@ -571,30 +574,172 @@ function libraryView(){
  return '<div class=bar><h2>First sets · 350 questions</h2>'+selectMenu('Preview year band',bands,bands[auditBand],'auditBand=this.selectedIndex;teacherView()')+'</div>'+preview+'<h2>Extra packs · Years 5–6</h2><section id=imports></section>'+packs.map(s=>'<details><summary>'+s.skill+' · '+s.setId+'</summary>'+s.items.map(q=>'<p>'+q.prompt+' → <b>'+q.answer+'</b></p>').join('')+'</details>').join('')
 }
 
-let saving=Promise.resolve(),lastSaved='',saveError=false,pending=0
+let saving=null,confirmedState='',latestState='',saveAttempt=null,saveBaseRev=live?.rev,saveError='',retryTimer=0,retryCount=0,backupAvailable=false,loadedDraft=null,recoveryCandidate=null,sourceBackup=null
+const newSaveId=()=>typeof crypto.randomUUID==='function'?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('')
+const draftPrefix=live&&!live.admin?'skillslab.unsaved.v1.'+live.uid+'.':''
+const tabDraftKey=draftPrefix+'tab'
+const draftKey=draftPrefix?draftPrefix+newSaveId():''
+function readDraft(raw){
+ try{const v=JSON.parse(raw);return v&&v.uid===live.uid&&typeof v.latest==='string'&&Number.isInteger(v.baseRev)?v:null}catch{return null}
+}
+function localDraftCandidates(){
+ try{return Object.keys(localStorage).filter(k=>k.startsWith(draftPrefix)).map(key=>({key,raw:localStorage.getItem(key)})).map(x=>({...x,draft:readDraft(x.raw)})).filter(x=>x.draft).sort((a,b)=>b.draft.at-a.draft.at)}catch{return []}
+}
+function loadDraft(){
+ if(!draftPrefix)return null
+ let raw=null
+ try{raw=sessionStorage.getItem(tabDraftKey)}catch{}
+ const draft=readDraft(raw)
+ if(draft){
+  sourceBackup={key:draft.key,raw}
+  return draft
+ }
+ recoveryCandidate=localDraftCandidates()[0]||null
+ return null
+}
+function removeSourceBackup(){
+ if(!sourceBackup)return
+ try{if(localStorage.getItem(sourceBackup.key)===sourceBackup.raw)localStorage.removeItem(sourceBackup.key)}catch{}
+ sourceBackup=null
+}
+function clearDraft(){
+ try{sessionStorage.removeItem(tabDraftKey)}catch{}
+ try{localStorage.removeItem(draftKey)}catch{}
+ removeSourceBackup()
+ backupAvailable=false
+}
+function dirtySave(){return !!saveAttempt||latestState!==confirmedState}
+function persistDraft(){
+ if(!draftPrefix||!dirtySave())return
+ const raw=JSON.stringify({uid:live.uid,key:draftKey,at:Date.now(),baseRev:saveBaseRev,latest:latestState,attempt:saveAttempt})
+ let backed=false
+ try{sessionStorage.setItem(tabDraftKey,raw);backed=true}catch{}
+ try{localStorage.setItem(draftKey,raw);backed=true;removeSourceBackup()}catch{}
+ backupAvailable=backed
+}
+function restoreDraft(){
+ if(!recoveryCandidate)return
+ if(!confirm('Resume the unsaved practice kept on this device?'))return
+ try{sessionStorage.setItem(tabDraftKey,recoveryCandidate.raw);location.reload()}catch{alert('Unable to restore the local backup in this browser.')}
+}
+function downloadDraft(){
+ const draft=dirtySave()?{uid:live.uid,baseRev:saveBaseRev,state:JSON.parse(latestState)}:recoveryCandidate?.draft
+ if(!draft)return
+ const url=URL.createObjectURL(new Blob([JSON.stringify(draft,null,2)],{type:'application/json'}))
+ const a=document.createElement('a');a.href=url;a.download='skillslab-unsaved-progress.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
+}
+function useSavedProgress(){
+ if(!confirm('Use the progress saved on the server instead? Any unsaved work in this tab will be discarded. Download a backup first if you need it.'))return
+ clearDraft();latestState=confirmedState;saveAttempt=null;location.reload()
+}
+function showSaveStatus(){
+ const el=document.getElementById('save-status')
+ if(!el)return
+ let kind='saved',message='Saved',actions=''
+ if(saveError){
+  kind='error';message=saveError==='conflict'?'Progress changed in another session. This tab cannot save. Please stop practising.':saveError==='session'?'Session ended. Log in again to recover unsaved progress.':'Progress could not be saved. Please contact Admin.'
+  message+=backupAvailable?' Unsaved work is backed up on this device.':' Local backup is unavailable; keep this tab open.'
+  actions='<button onclick="downloadDraft()">Download backup</button>'+(saveError==='conflict'?'<button onclick="useSavedProgress()">Use saved progress</button>':'')
+ }else if(dirtySave()){
+  kind=retryTimer?'warning':'saving'
+  message=retryTimer?'Connection interrupted — retrying automatically.': 'Saving…'
+  if(retryTimer)message+=backupAvailable?' Unsaved work is backed up on this device.':' Local backup is unavailable; keep this tab open.'
+  if(retryTimer)actions='<button onclick="retrySaveNow()">Retry now</button>'
+ }else if(recoveryCandidate){
+  kind='warning';message='Unsaved practice was found on this device.'
+  actions='<button onclick="restoreDraft()">Review unsaved progress</button><button onclick="downloadDraft()">Download backup</button>'
+ }
+ el.dataset.kind=kind
+ el.innerHTML='<span>'+message+'</span>'+actions
+}
 async function request(action,data={}){
- const response=await fetch('/api/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
- const out=await response.json()
- if(!response.ok)throw Error(out.error)
- return out
+ const controller=action==='save'?new AbortController():null
+ const timer=controller?setTimeout(()=>controller.abort(),15000):null
+ try{
+  const response=await fetch('/api/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),...(controller?{signal:controller.signal}:{})})
+  const out=await response.json().catch(()=>null)
+  if(!response.ok||!out)throw Object.assign(Error(out?.error||'Connection interrupted.'),{status:response.ok?0:response.status,code:out?.code})
+  return out
+ }finally{if(timer)clearTimeout(timer)}
+}
+function prepareDraft(){
+ loadedDraft=loadDraft()
+ if(!loadedDraft)return null
+ const draft=loadedDraft
+ try{
+  const value=JSON.parse(draft.latest)
+  if(!value?.levels||!Number.isInteger(value.practiceBand))throw Error('Invalid local draft')
+  if(draft.attempt&&live.lastSaveId===draft.attempt.id&&live.rev===draft.attempt.rev+1){
+   draft.baseRev=live.rev
+   if(draft.latest===draft.attempt.state){clearDraft();loadedDraft=null;return null}
+   draft.attempt=null
+  }
+  if(draft.baseRev!==live.rev)saveError='conflict'
+  return value
+ }catch{loadedDraft=null;return null}
+}
+function initializeSaving(){
+ if(!draftPrefix)return
+ latestState=JSON.stringify(progressState())
+ if(!loadedDraft){confirmedState=latestState;return}
+ confirmedState=''
+ saveBaseRev=loadedDraft.baseRev
+ saveAttempt=loadedDraft.attempt||null
+ persistDraft()
 }
 function syncProgress(){
- const state=JSON.stringify(progressState())
- if(lastSaved===state||saveError)return
- lastSaved=state
- pending++
- saving=saving.then(async()=>{
-  if(saveError)return
-  await request('save',{uid:live.uid,rev:live.rev,state:JSON.parse(state)})
-  live.rev++
- }).catch(err=>{saveError=true;alert('Progress could not be saved. '+err.message)}).finally(()=>{pending--})
+ if(!draftPrefix)return
+ latestState=JSON.stringify(progressState())
+ if(!dirtySave()){showSaveStatus();return}
+ persistDraft()
+ showSaveStatus()
+ if(!saving&&!retryTimer&&!saveError)startSaving()
 }
-if(live){
- window.addEventListener('beforeunload',e=>{if(pending){e.preventDefault();e.returnValue=''}})
+function retrySaveNow(){
+ if(retryTimer){clearTimeout(retryTimer);retryTimer=0}
+ if(!saving&&!saveError&&dirtySave())startSaving()
+}
+function startSaving(){
+ if(saving||saveError||!dirtySave())return
+ if(!saveAttempt)saveAttempt={id:newSaveId(),rev:live.rev,state:latestState}
+ persistDraft()
+ showSaveStatus()
+ const attempt=saveAttempt
+ saving=(async()=>{
+  try{
+   const out=await request('save',{uid:live.uid,rev:attempt.rev,saveId:attempt.id,state:JSON.parse(attempt.state)})
+   live.rev=out.rev??attempt.rev+1
+   saveBaseRev=live.rev
+   confirmedState=attempt.state
+   saveAttempt=null;retryCount=0
+   if(dirtySave())persistDraft();else clearDraft()
+  }catch(err){
+   if(err.status===409)saveError='conflict'
+   else if(err.status===401||err.status===403)saveError='session'
+   else if(err.status>=400&&err.status<500&&err.status!==408&&err.status!==429)saveError='rejected'
+   else retryTimer=setTimeout(()=>{retryTimer=0;retrySaveNow()},Math.min(30000,1000*2**Math.min(++retryCount,5)))
+   persistDraft()
+  }finally{
+   saving=null
+   showSaveStatus()
+   if(dirtySave()&&!retryTimer&&!saveError)startSaving()
+  }
+ })()
+}
+if(live&&!live.admin){
+ window.addEventListener('online',retrySaveNow)
+ window.addEventListener('beforeunload',e=>{if(dirtySave()&&!backupAvailable){e.preventDefault();e.returnValue=''}})
  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 }
 async function logout(){
- try{await saving;await request('logout');location.replace('/')}catch(e){alert(e.message)}
+ try{
+  if(draftPrefix){
+   syncProgress()
+   if(saving)await saving
+   if(dirtySave()&&!confirm(backupAvailable?'Progress has not yet reached the server. Log out anyway and keep the local backup?':'Progress has not been saved and no local backup is available. Log out anyway?'))return
+  }
+  await request('logout');location.replace('/')
+ }catch(e){alert(e.message)}
 }
 async function manage(data){
  try{await request('manage',data);location.replace('/?accounts')}catch(e){alert(e.message)}
@@ -649,6 +794,7 @@ try {
   local = false
 }
 if(live?.state)savedState=live.state
+if(live&&!live.admin)savedState=prepareDraft()??savedState
 const validBand=n=>Number.isInteger(n)&&n>=0&&n<5
 const levels=savedState.levels??{[registeredBand]:{log:savedState.log??[],miss:savedState.miss??[],run:savedState.run??null,rounds:savedState.rounds??{}}}
 bandNumber=validBand(savedState.practiceBand)?savedState.practiceBand:registeredBand
@@ -719,6 +865,7 @@ function refreshLevel(){
   }
 }
 refreshLevel()
+initializeSaving()
 function switchLevel(value){
  const next=Number(value)
  if(!validBand(next)||next===bandNumber||mode!=='home')return
@@ -1346,7 +1493,8 @@ function draw(v){mode=v;if(live){if(!live.admin){if(v==='admin')return;syncProgr
 let [n,a]=stats(d.log),p=stats(allLog())[2]+lifetimeParagraphPoints(),run=d.run,done=run?.rows.every(r=>r.done),per=i=>stats(d.log.filter(x=>group(topic(x.id))==i))
 document.querySelector('header').innerHTML='<strong><em>✒</em> Mr C’s　| <em>Skills Lab</em></strong>'+(v==='home'?'':'<span><b>'+p+'</b> all-time points</span><span><b>'+a+'</b> level accuracy</span>')+' Oliver '+(v=='play'?'':btn(v=='admin'?'Student':'Admin',v=='admin'?'draw(0)':'draw(2)'))+(local?'':'<small>Session only</small>')
 if(v==='admin')document.querySelector('header').innerHTML='<strong><em>✒</em> Mr C’s　| <em>Skills Lab</em></strong> Teacher demo '+btn('Student view','draw(0)')+(local?'':'<small>Session only</small>')
-if(live)document.querySelector('header').innerHTML='<strong>Mr C’s　| <em>Skills Lab</em></strong>'+(live.admin?'Teacher':live.name)+(saveError?' · Unsaved':'')+btn('Log out','logout()')
+if(live)document.querySelector('header').innerHTML='<strong>Mr C’s　| <em>Skills Lab</em></strong>'+(live.admin?'Teacher':live.name)+(live.admin?'':' <span id=save-status class=save-status role=status aria-live=polite></span>')+btn('Log out','logout()')
+if(live&&!live.admin)showSaveStatus()
 if(v=='home')m.innerHTML=renderDashboard(run,done,p,a)
 if(v==='paragraph')m.innerHTML=renderParagraph()
 if(v=='play'){let s=bank[run.i];m.innerHTML='<div class=bar>'+(done?'':btn('← Skills','draw(0)'))+'<h2>'+(s?.name||(run.i==-1?'Mixed practice':'Review mistakes'))+' <small>Years '+bands[bandNumber]+'</small></h2>'+btn('Teach Me','help('+(s?run.i:topic((run.rows.find(r=>!r.done)||run.rows[0]).id))+')','teach')+'<div class=meter>'+run.rows.map(r=>'<span class="'+(r.done?'fill':'')+'"></span>').join('')+'</div>'+run.rows.filter(r=>r.done).length+' of '+run.rows.length+' complete</div>'+run.rows.map((r,j)=>row(r,j,!s,flash?.[0]===j?flash[1]:0)).join('')+(done?completionBar(run):'')}

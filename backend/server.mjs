@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS students(
 CREATE TABLE IF NOT EXISTS tokens(hash TEXT PRIMARY KEY,user INTEGER,kind TEXT,expires INTEGER);
 CREATE INDEX IF NOT EXISTS user_tokens ON tokens(user,kind);
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT);
+CREATE TABLE IF NOT EXISTS save_receipts(student INTEGER PRIMARY KEY,save_id TEXT NOT NULL,revision INTEGER NOT NULL,payload_hash TEXT NOT NULL);
 `)
 const sql=q=>db.prepare(q)
 const now=Date.now, hour=3600000, day=24*hour
@@ -230,7 +231,7 @@ const server=http.createServer(async(req,res)=>{
   const active=user?.verified&&!user.paused
   if(req.method==='GET'&&path==='/'){
    if(!admin&&!active)return reply(authPage,200,true)
-   const info=admin?{admin:true,roster:report(true),code:code(),ready:mailReady}:{name:user.name,band:Math.floor((user.year-3)/2),uid:user.id,state:JSON.parse(user.state),rev:user.revision}
+   const info=admin?{admin:true,roster:report(true),code:code(),ready:mailReady}:{name:user.name,band:Math.floor((user.year-3)/2),uid:user.id,state:JSON.parse(user.state),rev:user.revision,lastSaveId:sql('SELECT save_id FROM save_receipts WHERE student=? AND revision=?').get(user.id,user.revision)?.save_id||null}
    info.packs=JSON.parse(setting('packs')||'[]')
    return reply(app.replace('<script>',()=>'<script>window.LAB='+safe(info)+';'),200,true)
   }
@@ -264,9 +265,29 @@ const server=http.createServer(async(req,res)=>{
   }
   if(path==='/api/save'){
    check(active&&user.id===b.uid,'Session ended. Please log in again.',401)
-   const state=validateState(b.state,JSON.parse(user.state))
-   check(sql('UPDATE students SET state=?,revision=revision+1,seen=? WHERE id=? AND revision=?').run(state,now(),user.id,b.rev).changes,'Progress changed elsewhere. Reload this page.',409)
-   return reply({})
+   check(b.saveId===undefined||(typeof b.saveId==='string'&&/^[a-zA-Z0-9-]{16,80}$/.test(b.saveId)),'Invalid save identifier.')
+   check(validNumber(b.rev),'Invalid progress revision.')
+   const payloadHash=b.saveId?hash(JSON.stringify(b.state)):null
+   db.exec('BEGIN IMMEDIATE')
+   try{
+    const current=getUser(user.id)
+    check(current?.verified&&!current.paused,'Session ended. Please log in again.',401)
+    const receipt=b.saveId&&sql('SELECT * FROM save_receipts WHERE student=?').get(user.id)
+    if(receipt&&receipt.save_id===b.saveId){
+     check(receipt.payload_hash===payloadHash&&receipt.revision===b.rev+1,'Invalid save identifier.')
+     check(current.revision===receipt.revision,'Progress changed in another session.',409,'save_conflict')
+     db.exec('COMMIT')
+     return reply({rev:receipt.revision})
+    }
+    check(current.revision===b.rev,'Progress changed in another session.',409,'save_conflict')
+    const state=validateState(b.state,JSON.parse(current.state))
+    const rev=b.rev+1
+    check(sql('UPDATE students SET state=?,revision=?,seen=? WHERE id=? AND revision=?').run(state,rev,now(),user.id,b.rev).changes,'Progress changed in another session.',409,'save_conflict')
+    if(b.saveId)sql('INSERT OR REPLACE INTO save_receipts VALUES(?,?,?,?)').run(user.id,b.saveId,rev,payloadHash)
+    else sql('DELETE FROM save_receipts WHERE student=?').run(user.id)
+    db.exec('COMMIT')
+    return reply({rev})
+   }catch(e){db.exec('ROLLBACK');throw e}
   }
   if(path==='/api/manage'){
    check(admin,'Teacher access required',403)
