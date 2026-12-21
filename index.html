@@ -1347,7 +1347,7 @@ const lowFirst=(a,b)=>(a.rate??101)-(b.rate??101)||b.n-a.n
 const link=(name,action)=>btn(name,action,'link')
 const badge=(name,style='')=>'<span class="pill '+style+'">'+name+'</span>'
 const card=(title,value,note,ring='')=>'<div class=box><label>'+title+'</label>'+ring+'<b>'+value+'</b><small>'+note+'</small></div>'
-const shortcutCard=(title,value,note,label,action)=>'<button type=button class="box online-card overview-shortcut" onclick="'+action+'"><span class=online-title>'+title+'</span><b>'+value+'</b><small>'+note+'</small><small class=shortcut-link>'+label+' →</small></button>'
+const shortcutCard=(title,value,note,label,action)=>'<button type=button class="box online-card overview-shortcut" onclick="'+action+'"><span class=online-title>'+title+'</span><b>'+value+'</b><small>'+note+'</small></button>'
 const onlineCard=count=>'<button type=button class="box online-card" onclick="navigate(1,\'Online now\')" aria-label="View '+count+' online '+(count===1?'student':'students')+'"><span class=online-title>Online now<span class="online-dot'+(count?' active':'')+'" aria-hidden=true></span></span><b>'+count+'</b><small>View online students →</small></button>'
 const ring=rate=>'<span class=ring style="--val:'+(rate||0)+'%"></span>'
 const table=(titles,rows)=>'<div class=scroll><table><thead><tr>'+titles.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(cell=>'<td>'+cell+'</td>').join('')+'</tr>').join('')+'</tbody></table>'+(rows.length?'':'<p>No matches for this filter.</p>')+'</div>'
