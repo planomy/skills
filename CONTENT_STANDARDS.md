@@ -138,3 +138,11 @@ Use two alternatives when they adequately isolate the skill, particularly when p
 
 ## Grammar
 Set 1: ten items per band, typed word choices and complete sentence choices, two alternatives where sufficient. Progress from agreement, irregular verbs, pronouns and tense to fragments, dangling and misplaced modifiers, parallelism, logical comparisons and clear pronoun references. Reinforce sentence starts taught in other skills. Senior English contexts. Preserve IDs. Set 1 content generation complete; comprehensive semantic, runtime and scoring audit remains outstanding.
+
+## Putting it together — paragraph cloze pilot
+- Provide one coherent model paragraph per genre (Narrative, Persuasive, Informative, Analytical) per year band before extracting answer items. Use Australian English and age-appropriate vocabulary and subject matter.
+- Target 60–90 words / 5–6 gaps (Years 3–4), 90–120 / 6–8 (Years 5–6), 120–160 / 8–10 (Years 7–8), 160–190 / 10–12 (Years 9–10), and 190–220 / 12–15 (Years 11–12). Never exceed 15 gaps.
+- Noun/subject and verb-led starts combined must not exceed 50% of the completed paragraph. Vary the remaining starts naturally; do not force sentence-initial clauses mechanically.
+- Include diverse skills across the genre: precise vocabulary, contextual and other sentence starts, cohesion, information adding, purposeful phrasing, imagery, narrative craft and persuasive or analytical techniques. Not every skill belongs in every paragraph.
+- Use a shuffled bank containing only the extracted words or phrases, each once. Inspect every gap against every other item for potential legitimate alternative placements before expanding the bank. Do not rely on capitalisation alone to distinguish choices.
+- Correct placements lock on submission; students may correct remaining gaps. Score each gap at 20 points on first check, 10 on second, zero subsequently. Store paragraph progress separately by year band and genre; count earned points towards lifetime points without crediting individual skill rounds. No external AI assessment or teacher marking.

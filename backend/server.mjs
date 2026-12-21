@@ -110,12 +110,23 @@ const isName=s=>typeof s==='string'&&/^[\p{L}\p{M} ’'.-]{1,45}$/u.test(s)&&/\p
 const strong=p=>typeof p==='string'&&p.length>=8&&p.length<=128
 const validNumber=n=>Number.isSafeInteger(n)&&n>=0
 const validBand=n=>Number.isInteger(n)&&n>=0&&n<5
-function validateLevel(s){
+const paragraphCounts=[[6,6,6,6],[8,7,7,7],[9,9,9,9],[11,11,11,10],[13,13,13,13]]
+function validateParagraphs(records,band){
+ check(records&&typeof records==='object'&&!Array.isArray(records)&&Object.keys(records).every(k=>/^[0-3]$/.test(k)))
+ for(const [key,r] of Object.entries(records)){
+  const n=paragraphCounts[band][Number(key)],index=x=>Number.isInteger(x)&&x>=0&&x<n
+  check(r&&['answers','tries','locked','order'].every(k=>Array.isArray(r[k])&&r[k].length===n))
+  check(r.order.every(index)&&new Set(r.order).size===n&&r.answers.every(x=>x===null||index(x))&&new Set(r.answers.filter(x=>x!==null)).size===r.answers.filter(x=>x!==null).length)
+  check(r.tries.every(x=>Number.isInteger(x)&&x>=0&&x<=3)&&r.locked.every((x,i)=>typeof x==='boolean'&&(!x||(r.answers[i]===i&&r.tries[i]>0))))
+ }
+ return records
+}
+function validateLevel(s,band=1){
  check(s && Array.isArray(s.log)&&Array.isArray(s.miss)&&s.miss.every(validNumber))
  check(s.log.every(e=>e&&validNumber(e.id)&&validNumber(e.time)&&typeof e.ok==='boolean'&&[0,5,10].includes(e.p)))
  check(Object.entries(s.rounds||{}).every(([k,r])=>/^\d+$/.test(k)&&validNumber(r.count)&&r.recent.every(v=>validNumber(v)||(v&&[5,10].includes(v.total)&&validNumber(v.correct)&&v.correct<=v.total))))
  if(s.run)check(Number.isInteger(s.run.i)&&Array.isArray(s.run.rows)&&s.run.rows.length<=10&&s.run.rows.every(r=>validNumber(r.id)&&Array.isArray(r.opts)&&r.opts.every(x=>typeof x==='string'&&!/[<>]/.test(x))&&(!r.tried||r.tried.every(validNumber))))
- return {log:s.log,miss:s.miss,run:s.run,rounds:s.rounds}
+ return {log:s.log,miss:s.miss,run:s.run,rounds:s.rounds,...(s.paragraphs?{paragraphs:validateParagraphs(s.paragraphs,band)}:{})}
 }
 function validateState(s,previous){
  if(!s?.levels){
@@ -124,7 +135,7 @@ function validateState(s,previous){
  }
  check(validBand(s.practiceBand)&&typeof s.levels==='object'&&!Array.isArray(s.levels))
  check(Object.keys(s.levels).every(k=>/^[0-4]$/.test(k))&&Object.hasOwn(s.levels,s.practiceBand))
- return JSON.stringify({practiceBand:s.practiceBand,levels:Object.fromEntries(Object.entries(s.levels).map(([k,level])=>[k,validateLevel(level)]))})
+ return JSON.stringify({practiceBand:s.practiceBand,levels:Object.fromEntries(Object.entries(s.levels).map(([k,level])=>[k,validateLevel(level,Number(k))]))})
 }
 function reportLog(state,registered){
  if(!state)return []
@@ -197,9 +208,10 @@ const server=http.createServer(async(req,res)=>{
    check(active,'Student access required',403)
    check(['home','play','complete','away'].includes(b.screen))
    check(Number.isInteger(b.skill)&&b.skill>=-2&&b.skill<35)
-   check(validNumber(b.done)&&validNumber(b.total)&&b.done<=b.total&&b.total<=10)
+   const genre=Number.isInteger(b.genre)&&b.genre>=0&&b.genre<4?b.genre:undefined
+   check(validNumber(b.done)&&validNumber(b.total)&&b.done<=b.total&&b.total<=(genre===undefined?10:15))
    if(b.screen==='away')presence.delete(user.id)
-   else presence.set(user.id,{screen:b.screen,skill:b.skill,band:validBand(b.band)?b.band:Math.floor((user.year-3)/2),done:b.done,total:b.total,at:now()})
+   else presence.set(user.id,{screen:b.screen,skill:b.skill,genre,band:validBand(b.band)?b.band:Math.floor((user.year-3)/2),done:b.done,total:b.total,at:now()})
    return reply({})
   }
   if(path==='/api/roster'){
