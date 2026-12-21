@@ -38,7 +38,7 @@ async function password(p,salt=random()){
  return salt+':'+key.toString('hex')
  }finally{hashing--}
 }
-function check(ok,message='Invalid request',status=400){if(!ok)throw Object.assign(Error(message),{status})}
+function check(ok,message='Invalid request',status=400,code){if(!ok)throw Object.assign(Error(message),{status,code})}
 const limits=new Map()
 function limit(key,max){
  const a=limits.get(key)||{n:0,end:now()+600000}
@@ -293,7 +293,10 @@ const server=http.createServer(async(req,res)=>{
    const u=studentByLogin(username)
    const ok=username==='admin'?equal(p,ADMIN_PASSWORD):equal(await password(p,u?.password.split(':')[0]),u?.password||'')
    check(ok,'Check your username and password.',401)
-   if(u)check(u.verified&&!u.paused,'Account pending activation or paused.',403)
+   if(u){
+    check(!u.paused,'Your account has been paused. Please contact Admin.',403,'account_paused')
+    check(u.verified,'Your account is awaiting activation. Please check your email.',403,'account_pending')
+   }
    const id=u?.id||0
    sql('DELETE FROM tokens WHERE hash=?').run(sid)
    res.setHeader('Set-Cookie',cookieValue(issue(id,'session',12*hour),43200))
@@ -334,6 +337,6 @@ const server=http.createServer(async(req,res)=>{
   const u=studentByLogin(username)
   if(u&&u.email===email&&!u.paused&&!!u.verified===(path==='/api/forgot'))await send(u,u.verified?'reset':'activate',origin)
   reply({message:'If the details match, check your inbox.'})
- }catch(e){reply({error:e.status?e.message:'Could not complete that request.'},e.status||500)}
+ }catch(e){reply({error:e.status?e.message:'Could not complete that request.',...(e.status&&e.code?{code:e.code}:{})},e.status||500)}
 })
 server.listen(Number(PORT),local?'127.0.0.1':'0.0.0.0',()=>console.log('Skills Lab ready'))
