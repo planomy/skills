@@ -204,8 +204,8 @@ function report(summary=false){
    if(summary){
     const key=elapsed+':'+skill+':'+x.band
     let item=daily.get(key)
-    if(!item){item={day:elapsed,skill,band:x.band,n:0,correct:0,minutes:0,completedCount:0};daily.set(key,item)}
-    item.n++;item.correct+=Number(x.ok);item.minutes+=minutes;item.completedCount+=Number(x.completed===true)
+    if(!item){item={day:elapsed,skill,band:x.band,n:0,correct:0,minutes:0,points:0,completedCount:0};daily.set(key,item)}
+    item.n++;item.correct+=Number(x.ok);item.minutes+=minutes;item.points+=x.p||0;item.completedCount+=Number(x.completed===true)
    }else rounds.push({day:elapsed,skill,band:x.band,correct:Number(x.ok),minutes,completed:x.completed===true})
   }
   if(summary)for(const item of daily.values())rounds.push(item)
