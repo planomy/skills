@@ -139,7 +139,7 @@ try{
  await admin.setViewportSize({width:1440,height:900})
  await admin.locator('#weekly-test-address').fill('admin@example.invalid')
  await admin.getByRole('button',{name:'Send test email',exact:true}).click()
- await admin.getByText(/2 PDF certificates attached/).waitFor({timeout:25000})
+ await admin.locator('.mail-test').getByText(/2 PDF certificates attached/).waitFor({timeout:25000})
  const mail=app.mail();assert.deepEqual(mail.to,['admin@example.invalid']);assert.equal(mail.attachments.length,2)
  assert(mail.attachments.every(x=>Buffer.from(x.content,'base64').subarray(0,5).toString()==='%PDF-'))
  await admin.getByRole('button',{name:'Previous mailouts',exact:true}).click()
