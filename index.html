@@ -1360,6 +1360,7 @@ const selectMenu=(label,options,value,action)=>'<select aria-label="'+label+'" o
 function navigate(index,filter='All students',id=null){
   page=index;filterBy=filter;selected=id;reportBand='All levels';if(page===2&&id!==null)resultsTab='skills';teacherView();window.scrollTo(0,0)
    if(page<3)refreshRoster()
+   if(page===6&&live?.admin&&!weeklyLive.sending)loadWeeklyPreview(weeklyLive.data?.selectedUid??undefined)
 }
 function studentLink(p){return link(p.name,'navigate(1,filterBy,'+p.id+')')}
 const reportDay=86400000
@@ -1564,7 +1565,47 @@ function printEngagementCertificate(i){
  fit();
 }
 
+
+let weeklyLive={loading:false,data:null,error:'',status:'',recipient:'',sending:false,sequence:0}
+async function loadWeeklyPreview(uid){
+ const seq=++weeklyLive.sequence;
+ weeklyLive.loading=true;weeklyLive.error='';weeklyLive.status='';weeklyLive.data=null;
+ if(page===6)teacherView();
+ try{
+  const data=await request('weekly-preview',uid===undefined?{}:{uid});
+  if(seq!==weeklyLive.sequence)return;
+  weeklyLive.data=data;
+ }catch(e){if(seq===weeklyLive.sequence)weeklyLive.error=e.message}
+ finally{if(seq===weeklyLive.sequence){weeklyLive.loading=false;if(page===6)teacherView()}}
+}
+async function sendWeeklyTest(){
+ const data=weeklyLive.data,r=data?.report;
+ if(!r||weeklyLive.sending)return;
+ const recipient=document.getElementById('weekly-test-address')?.value.trim()||'';
+ weeklyLive.recipient=recipient;
+ if(!/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(recipient)){weeklyLive.status='Enter a valid admin email address.';teacherView();return}
+ if(!confirm('Send a test report containing '+r.student+'’s private learning statistics to '+recipient+'? This must be your admin email address. No student mailout will occur.'))return;
+ weeklyLive.sending=true;weeklyLive.status='Sending admin test…';teacherView();
+ try{
+  await request('weekly-test',{uid:data.selectedUid,recipient,confirmed:true,week:r.start});
+  weeklyLive.status='Accepted by the email provider. Check your admin inbox (and junk folder). No student emails were sent.';
+ }catch(e){weeklyLive.status=e.message}
+ finally{weeklyLive.sending=false;if(page===6)teacherView()}
+}
+function weeklyLiveView(){
+ const w=weeklyLive,e=escapeStop;
+ if(w.loading)return '<section class=box><p>Loading the completed weekly report…</p></section>';
+ if(w.error)return '<section class=box><p>'+e(w.error)+'</p>'+btn('Retry','loadWeeklyPreview()')+'</section>';
+ const d=w.data,r=d?.report;
+ if(!r)return '<section class=box><h2>Weekly mailout</h2><p>No active, verified student accounts available.</p>'+btn('Refresh','loadWeeklyPreview()')+'</section>';
+ engagementCertificates=r.awards.map(a=>({...a,student:r.student,dates:r.dates}));
+ const medal=(a,i)=>'<button type="button" class="engagement-medal" onclick="printEngagementCertificate('+i+')"><div class=award-ribbon>'+awardRibbon(a.symbol,a.color)+'</div><strong>'+e(a.name)+'</strong><small>'+e(a.detail)+'</small><small class=certificate-link>View certificate</small></button>';
+ const trend=r.trend.map(x=>'<div class=engagement-skill><span>Week ending '+e(x.label)+'</span><span class=engagement-track><i style="width:'+(x.accuracy??0)+'%"></i></span><strong>'+(x.accuracy===null?'—':x.accuracy+'%')+'</strong></div>').join('');
+ const controls='<section class=box><div class=bar><h2>Weekly mailout</h2><span class=pill>Student sending disabled</span></div><p>Completed Monday–Sunday week · Brisbane time</p><div class=bar><select aria-label="Preview student" '+(w.sending?'disabled ':'')+'onchange="loadWeeklyPreview(Number(this.value))">'+d.eligible.map(p=>'<option value="'+p.uid+'"'+(p.uid===d.selectedUid?' selected':'')+'>'+e(p.name)+'</option>').join('')+'</select><button type="button" '+(w.sending?'disabled ':'')+'onclick="loadWeeklyPreview('+d.selectedUid+')">Refresh report</button></div><p>Send this preview to your own admin inbox. Student addresses cannot be used.</p><div class=bar><input id="weekly-test-address" type="email" autocomplete="email" aria-label="Admin email address" placeholder="Your admin email address" value="'+e(w.recipient)+'" '+(w.sending?'disabled ':'')+'oninput="weeklyLive.recipient=this.value"><button type="button" '+(!d.mailReady||w.sending?'disabled ':'')+'onclick="sendWeeklyTest()">'+(w.sending?'Sending…':'Send test email')+'</button></div><p role="status" aria-live="polite">'+e(w.status||(!d.mailReady?'Email delivery is not configured.':'No automatic or bulk mailouts are enabled.'))+'</p></section>';
+ return controls+'<section class="box engagement-preview"><div class=engagement-banner><h2>Mr C’s Skills Lab</h2><p>Your weekly writing report</p><small>'+e(r.dates)+'</small></div><div class=engagement-body><h2>'+(r.n?'Well done, ':'Ready for a fresh start, ')+e(r.firstName)+'!</h2><p>'+(r.n?'Here is what you achieved this week.':'Try one short activity this week to get started again.')+'</p>'+(r.n?'<div class=cards>'+card('Total answers',r.n,'Skills + paragraph gaps')+card('Accuracy',r.accuracy===null?'—':r.accuracy+'%','First-check results')+card('Skill questions',r.questions,'Answered')+card('Paragraphs',r.paragraphs,'Completed')+'</div><h3>Your accuracy</h3><p>'+e(r.comparison)+'</p>'+trend+'<h3>'+(r.awards.length?'🏆 You earned '+r.awards.length+' award'+(r.awards.length===1?'':'s')+' this week!':'Your next achievement awaits')+'</h3>'+(r.awards.length?'<div class=engagement-awards>'+r.awards.map(medal).join('')+'</div>':'<p>Every round brings you closer to an award.</p>')+(r.strongest.length?'<h3>Your strongest skills</h3>'+r.strongest.map(x=>'<div class=engagement-skill><span>'+e(x.name)+'</span><span class=engagement-track><i style="width:'+x.rate+'%"></i></span><strong>'+x.rate+'%</strong></div>').join(''):''):'')+'<div class=engagement-challenge><h3>🎯 Your challenge for next week</h3><p>'+e(r.challenge)+'</p></div><a class=engagement-cta href="https://skills.scribblers.au">Let’s get practising!</a></div></section>';
+}
 function engagementView(people){
+ if(live?.admin)return weeklyLiveView();
  const eligible=people.filter(p=>!p.paused).sort((a,b)=>a.name.localeCompare(b.name))
  const p=eligible.find(p=>String(p.id)===String(engagementStudent))||eligible[0]
  if(!p)return '<section class=box>No active student accounts available.</section>'

@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { randomBytes, createHash, scrypt, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
 import { readFileSync } from 'node:fs'
+import { weeklyReport, weeklyEmail } from './weekly.mjs'
 const {APP_URL,DB_PATH,ADMIN_PASSWORD,JOIN_CODE,MAIL_FROM,RESEND_API_KEY,PORT=8080}=process.env
 if(!APP_URL || !DB_PATH || !ADMIN_PASSWORD || !JOIN_CODE) throw Error('Missing service configuration')
 const local=APP_URL==='http://127.0.0.1:'+PORT
@@ -264,6 +265,31 @@ const server=http.createServer(async(req,res)=>{
   if(path==='/api/roster'){
    check(admin,'Teacher access required',403)
    return reply({roster:report(b.summary===true)})
+  }
+  if(path==='/api/weekly-preview'||path==='/api/weekly-test'){
+   check(admin,'Teacher access required',403)
+   const eligible=report(true).filter(p=>p.verified&&!p.paused)
+   const p=b.uid===undefined?eligible[0]:eligible.find(p=>p.uid===b.uid)
+   if(path==='/api/weekly-preview'){
+    return reply({eligible:eligible.map(p=>({uid:p.uid,name:p.name})),selectedUid:p?.uid??null,report:p?weeklyReport(p,bankNames):null,mailReady})
+   }
+   check(p,'Select an active, verified student.')
+   check(mailReady,'Email delivery is not configured.',503)
+   const recipient=String(b.recipient||'').trim().toLowerCase()
+   check(/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(recipient)&&recipient.length<255,'Enter your admin email address.')
+   check(b.confirmed===true,'Confirm that this is an admin-only test.')
+   check(!sql('SELECT 1 FROM students WHERE lower(email)=? LIMIT 1').get(recipient),'Use an admin address that is not registered to a student.')
+   limit('weekly-admin-test',5)
+   const r=weeklyReport(p,bankNames)
+   check(b.week===r.start,'Reporting week changed. Refresh the preview before testing.',409)
+   const email=weeklyEmail(r,{test:true})
+   let sent
+   try{
+    sent=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+RESEND_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({from:'Skills Lab <'+MAIL_FROM+'>',to:[recipient],...email}),signal:AbortSignal.timeout(10000)})
+   }catch{check(false,'Test email delivery could not be confirmed. Check your inbox before retrying.',503)}
+   check(sent?.ok,'Email provider did not accept the test. Check your mail setup.',503)
+   const receipt=await sent.json().catch(()=>({}))
+   return reply({accepted:true,id:receipt.id||null})
   }
   if(path==='/api/save'){
    check(active&&user.id===b.uid,'Session ended. Please log in again.',401)

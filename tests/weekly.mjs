@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict'
+import {weeklyWindow,weeklyReport,weeklyEmail} from '../backend/weekly.mjs'
+const now=Date.parse('2026-12-21T02:00:00Z')
+const w=weeklyWindow(now)
+assert.equal(w.dates,'14 Dec 2026 – 20 Dec 2026')
+assert.equal(w.from,1)
+assert.equal(w.to,8)
+assert.equal(weeklyWindow(Date.parse('2026-12-20T13:59:59Z')).dates,'7 Dec 2026 – 13 Dec 2026')
+assert.equal(weeklyWindow(Date.parse('2026-12-20T14:00:00Z')).dates,w.dates)
+const p={name:'Jed Tester',rounds:[{day:0,n:100,correct:100,skill:0},{day:1,n:40,correct:38,skill:0},{day:7,n:10,correct:10,skill:1},{day:8,n:25,correct:15,skill:0}],paragraphs:[{events:[{day:7,gaps:10,first:9,completed:3},{day:8,gaps:5,first:3,completed:0}]}]}
+const r=weeklyReport(p,['Powerful Verbs','Colours'],now)
+assert.equal(r.n,60);assert.equal(r.questions,50);assert.equal(r.accuracy,95);assert.equal(r.paragraphs,3);assert.equal(r.change,35)
+assert.deepEqual(r.awards.map(a=>a.name),['Practice Champion','Precision Writer','Most Improved','Paragraph Master'])
+assert.equal(r.strongest[0].name,'Colours');assert.equal(r.trend[3].accuracy,95)
+const idle=weeklyReport({name:'Idle Student',rounds:[],paragraphs:[]},[],now)
+assert.equal(idle.accuracy,null);assert.equal(idle.awards.length,0)
+assert(!weeklyEmail(idle).html.includes('Total answers'))
+const email=weeklyEmail({...r,firstName:'<script>alert(1)</script>'},{test:true})
+assert(email.subject.startsWith('[ADMIN TEST]'));assert(email.html.includes('&lt;script&gt;'));assert(!email.html.includes('<script>'));assert(email.text.includes('ADMIN TEST ONLY'))
+console.log('Weekly report and email tests passed')
