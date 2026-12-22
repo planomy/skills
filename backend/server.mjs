@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs'
 import { weeklyReport, weeklyEmail, completedAwardWeeks, reportingDay, nextSundayCutoff, weeklyWindow } from './weekly.mjs'
 import { createMailoutEngine } from './mailouts.mjs'
 import { certificatePDF, certificateFilename, certificateAttachments } from './certificates.mjs'
+import { checkProgressContinuity } from './progress-guard.mjs'
 const {APP_URL,DB_PATH,ADMIN_PASSWORD,JOIN_CODE,MAIL_FROM,RESEND_API_KEY,PORT=8080}=process.env
 if(!APP_URL || !DB_PATH || !ADMIN_PASSWORD || !JOIN_CODE) throw Error('Missing service configuration')
 const local=APP_URL==='http://127.0.0.1:'+PORT
@@ -107,7 +108,7 @@ const code=()=>setting('code')||JOIN_CODE
 async function send(u,kind,origin){
  const token=issue(u.id,kind,kind==='activate'?day:hour)
  const title=kind==='activate'?'Activate your account':'Reset your password'
- const link=origin+'/#'+kind+'='+token
+ const link=origin+'/?account=1#'+kind+'='+token
  const data={from:'Skills Lab <'+MAIL_FROM+'>',to:[u.email],subject:'Mr C’s Skills Lab — '+title,
  text:'Your Skills Lab username is '+u.username+'.\n\n'+title+' within '+(kind==='activate'?'24 hours':'one hour')+':\n'+link+'\n\nIf you did not request this, ignore this email.'}
  try{
@@ -168,14 +169,17 @@ function validateLevel(s,band=1,previous){
  if(s.run)check(Number.isInteger(s.run.i)&&Array.isArray(s.run.rows)&&s.run.rows.length<=10&&s.run.rows.every(r=>validNumber(r.id)&&Array.isArray(r.opts)&&r.opts.every(x=>typeof x==='string'&&!/[<>]/.test(x))&&(!r.tried||r.tried.every(validNumber))))
  return {log:s.log,miss:s.miss,run:s.run,rounds:s.rounds,...(s.paragraphs?{paragraphs:validateParagraphs(s.paragraphs,band,previous?.paragraphs)}:{})}
 }
-function validateState(s,previous){
+function validateState(s,previous,registeredBand=1){
+ check(s&&typeof s==='object'&&!Array.isArray(s),'Invalid progress.')
+ if(s.levels)check(validBand(s.practiceBand)&&typeof s.levels==='object'&&!Array.isArray(s.levels)&&Object.keys(s.levels).every(k=>/^[0-4]$/.test(k))&&Object.hasOwn(s.levels,s.practiceBand),'Invalid practice level.')
+ checkProgressContinuity(s,previous,{registeredBand,legacyCount:bankNames.length,packCount:JSON.parse(setting('packs')||'[]').length,at:now()})
  if(!s?.levels){
   check(!previous?.levels,'The app has been updated. Reload this page before practising.',409)
-  return JSON.stringify(validateLevel(s,1,previous))
+  return JSON.stringify(validateLevel(s,registeredBand,previous))
  }
  check(validBand(s.practiceBand)&&typeof s.levels==='object'&&!Array.isArray(s.levels))
  check(Object.keys(s.levels).every(k=>/^[0-4]$/.test(k))&&Object.hasOwn(s.levels,s.practiceBand))
- return JSON.stringify({practiceBand:s.practiceBand,levels:Object.fromEntries(Object.entries(s.levels).map(([k,level])=>[k,validateLevel(level,Number(k),previous?.levels?.[k]||(!previous?.levels&&Number(k)===1?previous:undefined))]))})
+ return JSON.stringify({practiceBand:s.practiceBand,levels:Object.fromEntries(Object.entries(s.levels).map(([k,level])=>[k,validateLevel(level,Number(k),previous?.levels?.[k]||(!previous?.levels&&Number(k)===registeredBand?previous:undefined))]))})
 }
 function reportLog(state,registered){
  if(!state)return []
@@ -328,7 +332,7 @@ const server=http.createServer(async(req,res)=>{
    return res.end(pdf)
   }
   if(req.method==='GET'&&path==='/'){
-   if(!admin&&!active)return reply(authPage,200,true)
+   if(new URL(req.url,'http://localhost').searchParams.get('account')==='1'||!admin&&!active)return reply(authPage,200,true)
    const info=admin?{admin:true,roster:report(true),code:code(),ready:mailReady}:{name:user.name,band:Math.floor((user.year-3)/2),uid:user.id,state:JSON.parse(user.state),rev:user.revision,lastSaveId:sql('SELECT save_id FROM save_receipts WHERE student=? AND revision=?').get(user.id,user.revision)?.save_id||null}
    info.packs=JSON.parse(setting('packs')||'[]')
    return reply(app.replace('<script>',()=>'<script>window.LAB='+safe(info)+';'),200,true)
@@ -437,7 +441,7 @@ const server=http.createServer(async(req,res)=>{
      return reply({rev:receipt.revision})
     }
     check(current.revision===b.rev,'Progress changed in another session.',409,'save_conflict')
-    const state=validateState(b.state,JSON.parse(current.state))
+    const state=validateState(b.state,JSON.parse(current.state),Math.floor((current.year-3)/2))
     const rev=b.rev+1
     check(sql('UPDATE students SET state=?,revision=?,seen=? WHERE id=? AND revision=?').run(state,rev,now(),user.id,b.rev).changes,'Progress changed in another session.',409,'save_conflict')
     if(b.saveId)sql('INSERT OR REPLACE INTO save_receipts VALUES(?,?,?,?)').run(user.id,b.saveId,rev,payloadHash)

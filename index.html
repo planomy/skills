@@ -323,6 +323,9 @@ body:has(.dashboard) header{background:#fff}
 .teacher .sort-header:focus-visible{outline:2px solid #104ed2;outline-offset:-3px}
 
 </style><header></header><main><div role="status" style="text-align:center;padding:12vh 16px;color:#245dcc"><p>Loading Skills Lab...</p></div><noscript><style>main [role=status]{display:none}</style><p>Please enable JavaScript in your browser to use Skills Lab.</p></noscript></main><dialog></dialog><script src="backend/sets.js"></script><script>
+// Old activation/reset links use a fragment that is invisible to the server.
+// Route them to the account form even if an admin or another student is signed in.
+if(/^#(?:activate|reset)=[a-f0-9]{64}$/.test(location.hash))location.replace('/?account=1'+location.hash)
 const live=window.LAB
 const registeredBand=live?.band??1
 let bandNumber=registeredBand
@@ -817,7 +820,7 @@ try {
 if(live?.state)savedState=live.state
 if(live&&!live.admin)savedState=prepareDraft()??savedState
 const validBand=n=>Number.isInteger(n)&&n>=0&&n<5
-const levels=savedState.levels??{[registeredBand]:{log:savedState.log??[],miss:savedState.miss??[],run:savedState.run??null,rounds:savedState.rounds??{}}}
+const levels=savedState.levels??{[registeredBand]:{log:savedState.log??[],miss:savedState.miss??[],run:savedState.run??null,rounds:savedState.rounds??{},...(savedState.paragraphs?{paragraphs:savedState.paragraphs}:{})}}
 bandNumber=validBand(savedState.practiceBand)?savedState.practiceBand:registeredBand
 let d=levels[bandNumber]??=emptyLevel()
 const progressState=()=>({levels,practiceBand:bandNumber})
@@ -1103,7 +1106,7 @@ function tileStats(i){
  }).join('')
  return {mastered,goal,activeIndex,inProgress,html:'<small class="rounds" title="'+description+'"><span>'+medal+label+'</span><strong>'+(mastered?'✓ ':'')+(percent===null?'—':percent+'%')+'</strong></small><span class="round-track" style="grid-template-columns:repeat('+goal+',1fr)">'+bars+'</span>'}
 }
-function answer(j,k){let r=d.run.rows[j];if(r.done||r.tried?.includes(k))return;let q=itemFor(r.id),ok=q?.allValid?Object.hasOwn(q.feedback,r.opts[k]):r.opts[k]==pair(r.id)[1];if(ok&&q?.allValid)r.selected=r.opts[k];if(!r.tried){d.log.push({id:r.id,ok,p:ok?10:0,time:Date.now()});d.miss=d.miss.filter(x=>x!=r.id);if(!ok)d.miss.push(r.id);r.tried=[]}if(ok){flash=[j,[10,5,0][r.tried.length]];r.done=true;if(r.tried.length==1)d.log.slice().reverse().find(x=>x.id==r.id).p=5}else r.tried.push(k);recordRound(d.run);draw('play')
+function answer(j,k){let r=d.run.rows[j];if(r.done||r.tried?.includes(k))return;let q=itemFor(r.id),ok=q?.allValid?Object.hasOwn(q.feedback,r.opts[k]):r.opts[k]==pair(r.id)[1];if(ok&&q?.allValid)r.selected=r.opts[k];if(!r.tried){d.log.push({id:r.id,ok,p:ok?10:0,time:Date.now()});d.miss=d.miss.filter(x=>x!=r.id);if(!ok)d.miss.push(r.id);r.tried=[]}if(ok){flash=[j,[10,5,0][Math.min(r.tried.length,2)]];r.done=true;if(r.tried.length==1)d.log.slice().reverse().find(x=>x.id==r.id).p=5}else r.tried.push(k);recordRound(d.run);draw('play')
   if (d.run.rows.every(row => row.done)) m.querySelector('.completion .blue')?.focus()}
 const dashboardGroups = [
   ['Word Choice', '#e1edfc', '#275fc2'],
