@@ -1488,6 +1488,50 @@ function resultsView(people,rows){
 function paragraphsView(){return paragraphLibraryView()}
 let engagementStudent=null,engagementCertificates=[]
 function awardRibbon(symbol,color){return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 140" width="100" height="116" aria-hidden="true"><path d="M31 72L20 135 48 121 59 133 65 78" fill="'+color+'"/><path d="M55 78L68 133 80 121 104 135 88 72" fill="'+color+'"/><path d="M31 83L25 124M88 83L98 124" stroke="#fff" stroke-opacity=".55" stroke-width="2"/><path d="M60 5L70 11 82 9 89 19 101 23 103 35 111 45 106 57 108 69 97 76 92 88 79 89 69 98 60 94 49 98 40 89 27 88 22 76 11 69 14 57 9 45 17 35 19 23 31 19 38 9 50 11Z" fill="'+color+'" stroke="#d5b66b" stroke-width="2"/><circle cx="60" cy="51" r="36" fill="'+color+'" stroke="#fff" stroke-width="2"/><circle cx="60" cy="51" r="31" fill="none" stroke="#fff" stroke-opacity=".6"/><text x="60" y="64" text-anchor="middle" font-size="36" font-family="Arial,sans-serif" fill="white">'+escapeStop(symbol)+'</text></svg>'}
+// Restore the paper texture in the three placeholder panels of the original certificate art.
+function repairCertificatePixels(src,W,H){
+ const p=new Uint8ClampedArray(src),clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),smooth=t=>{t=clamp(t);return t*t*(3-2*t)},idx=(x,y)=>(y*W+x)*4,tri=(n,m)=>{n=((n%(2*m))+2*m)%(2*m);return n<=m?n:2*m-n};
+ if(W!==1800||H!==1400)throw Error("Unexpected certificate artwork size");
+ // Restore the name strip from the original neighbouring paper.
+ for(let y=577;y<=660;y++)for(let x=89;x<=1696;x++){
+  const i=idx(x,y),d=y-577,sa=idx(x,576-tri(d,30)),sb=idx(x,661+tri(660-y,19));
+  const mix=Math.max(smooth(d/83),smooth((d-8)/21)*smooth((195-x)/105));
+  const a=y===577?.9:y===660?.6:1;
+  for(let k=0;k<3;k++)p[i+k]=src[i+k]*(1-a)+(src[sa+k]*(1-mix)+src[sb+k]*mix)*a;
+ }
+ // Restore both lower areas, preserving the original ribbon shadows and ornament.
+ const base=[237.5,231.5,217.5];
+ for(let y=1067;y<=1302;y++){
+  const d=y-1067,ys=1066-tri(d,100),ay=y===1067?.1:y===1068?.4:y===1069?.8:y===1070?.97:y<=1298?1:y===1299?.8:y===1300?.45:y===1301?.18:.05;
+  for(let x=89;x<=1696;x++){
+   const left=x<=624,right=x>=1185;if(!left&&!right)continue;
+   const dx=left?Math.max(0,623-x):Math.max(0,x-1186),ax=left?(x===624?.2:x===623?.78:1):(x===1185?.2:x===1186?.75:x===1187?.95:1);
+   const i=idx(x,y),r=src[i],g=src[i+1],b=src[i+2];
+   const neutral=clamp((19-(r-g))/8)*clamp((24-(g-b))/7)*clamp((g-b+2)/7)*clamp((r-150)/55);
+   if(!neutral)continue;
+   const sideX=left?625+Math.min(dx,75):1184-Math.min(dx,75);
+   const sideMix=(1-smooth(dx/90))*smooth(d/30),mirror=right?smooth((x-1400)/65):0;
+   const s1=idx(x,ys),s2=idx(W-1-x,ys),s3=idx(sideX,y),a=ay*ax*neutral;
+   for(let k=0;k<3;k++){
+    const top=src[s1+k]*(1-mirror)+src[s2+k]*mirror;
+    const sample=top*(1-sideMix)+src[s3+k]*sideMix;
+    p[i+k]=src[i+k]+(sample-base[k])*a;
+   }
+  }
+ }
+ return p;
+}
+function restoreCertificateArtwork(img){
+ const canvas=img.ownerDocument.createElement('canvas');
+ canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
+ canvas.className='artwork';canvas.setAttribute('aria-hidden','true');
+ const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx)throw Error('Certificate canvas unavailable');
+ ctx.drawImage(img,0,0);
+ const pixels=ctx.getImageData(0,0,canvas.width,canvas.height);
+ pixels.data.set(repairCertificatePixels(pixels.data,canvas.width,canvas.height));
+ ctx.putImageData(pixels,0,0);
+ img.replaceWith(canvas);
+}
 function printEngagementCertificate(i){
  const c=engagementCertificates[i];if(!c)return;
  const w=window.open('','_blank');if(!w){alert('Please allow pop-ups to print your certificate.');return}
@@ -1506,7 +1550,12 @@ function printEngagementCertificate(i){
   })
  };
  const img=w.document.querySelector('.artwork'),button=w.document.querySelector('.print'),status=w.document.querySelector('.status');
- const ready=()=>{fit();button.disabled=false;status.textContent='';};
+ let artworkReady=false;
+ const ready=()=>{
+  if(artworkReady)return;artworkReady=true;
+  try{restoreCertificateArtwork(img);fit();button.disabled=false;status.textContent='';}
+  catch(err){console.error('Certificate artwork restoration failed',err);failed();}
+ };
  const failed=()=>{button.disabled=true;status.textContent='Certificate artwork could not be loaded. Close this tab and try again.';};
  button.addEventListener('click',()=>{fit();w.focus();w.print()});
  img.addEventListener('load',ready);img.addEventListener('error',failed);
