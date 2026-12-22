@@ -37,7 +37,7 @@ export function createBackupManager(db,dbPath,{clock=Date.now,retain=3,reserveBy
     try{
      // A downloaded snapshot must not contain usable login/reset/activation tokens.
      // Student progress, password hashes, mail queue and award history are retained.
-     copy.exec('PRAGMA journal_mode=DELETE; DELETE FROM tokens;');
+     copy.exec('PRAGMA journal_mode=DELETE; PRAGMA secure_delete=ON; DELETE FROM tokens;');
      const result=copy.prepare('PRAGMA integrity_check').all();
      if(result.length!==1||result[0].integrity_check!=='ok')throw Error('Snapshot integrity check failed');
     }finally{copy.close()}

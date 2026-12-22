@@ -291,7 +291,8 @@ const mailouts=createMailoutEngine(db,{
 function runMailout(){mailouts.tick().catch(e=>console.error('Weekly mailout failed:',e.message))}
 runMailout();setInterval(runMailout,60000).unref();
 const backups=createBackupManager(db,DB_PATH)
-function runBackup(){backups.ensureDaily().catch(e=>console.error('Database snapshot failed:',e.message))}
+let backupNotice=''
+function runBackup(){backups.ensureDaily().then(file=>{const message=file?'Local database snapshot verified: '+file.name:'Local database snapshot unavailable: '+(backups.status().error||'unknown error');if(message!==backupNotice){backupNotice=message;console.log(message)}}).catch(e=>console.error('Database snapshot failed:',e.message))}
 // Start after the server is ready, and recheck once per hour. One snapshot per Brisbane date.
 setTimeout(runBackup,1000).unref();setInterval(runBackup,3600000).unref();
 const server=http.createServer(async(req,res)=>{

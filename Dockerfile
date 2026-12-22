@@ -1,9 +1,14 @@
-FROM node:24-bookworm-slim
+FROM node:24-bookworm-slim AS runtime-base
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends fonts-liberation2 && rm -rf /var/lib/apt/lists/*
 RUN npm install --no-save --omit=dev --no-audit --no-fund pdfkit@0.16.0 pngjs@7.0.0
 COPY index.html .
 COPY backend ./backend
 COPY tests/ ./tests/
-RUN node tests/bank.mjs && node tests/save-client.cjs && node tests/progress-guard.mjs && node tests/backups.mjs && node tests/weekly.mjs && node tests/certificates.mjs && node tests/achievement-server.mjs && node tests/save-server.mjs && node tests/mailouts.mjs && node tests/security-server.mjs && node tests/load-server.mjs
+FROM runtime-base AS release-tests
+RUN apt-get update && apt-get install -y --no-install-recommends chromium && rm -rf /var/lib/apt/lists/*
+RUN npm install --prefix /tmp/skills-browser --no-save --no-audit --no-fund playwright-core@1.51.1
+RUN node tests/bank.mjs && node tests/save-client.cjs && node tests/progress-guard.mjs && node tests/backups.mjs && node tests/weekly.mjs && node tests/certificates.mjs && node tests/achievement-server.mjs && node tests/save-server.mjs && node tests/mailouts.mjs && node tests/security-server.mjs && node tests/load-server.mjs && SKILLS_PLAYWRIGHT=/tmp/skills-browser/node_modules/playwright-core node tests/browser.mjs && touch /tmp/skills-release-tests-passed
+FROM runtime-base AS runtime
+COPY --from=release-tests /tmp/skills-release-tests-passed /tmp/skills-release-tests-passed
 CMD ["node","backend/server.mjs"]

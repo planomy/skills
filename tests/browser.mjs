@@ -1,0 +1,142 @@
+import assert from 'node:assert/strict'
+import {createRequire} from 'node:module'
+import {DatabaseSync} from 'node:sqlite'
+import {isolatedServer} from './isolated-server.mjs'
+const require=createRequire(import.meta.url)
+const {chromium}=require(process.env.SKILLS_PLAYWRIGHT||'playwright-core')
+const app=await isolatedServer('browser')
+let browser
+const errors=[]
+const password='Browser-test-password-123'
+const delaySaved=page=>page.waitForFunction(()=>document.getElementById('save-status')?.dataset.kind==='saved',{}, {timeout:20000})
+function monitor(page,label){page.on('pageerror',e=>errors.push(label+': '+e.message));page.on('dialog',d=>d.accept().catch(()=>{}))}
+async function login(page,username,pass){
+ await page.goto(app.origin)
+ await page.locator('input[name=username]').fill(username)
+ await page.locator('input[name=password]').fill(pass)
+ await page.locator('form button').click()
+ await page.waitForFunction(()=>window.LAB!==undefined)
+}
+try{
+ browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',headless:true,args:['--no-sandbox','--disable-dev-shm-usage']})
+ const student=await browser.newPage({viewport:{width:1366,height:850}})
+ monitor(student,'student')
+ await student.goto(app.origin)
+ await student.getByRole('button',{name:'Create account',exact:true}).click()
+ for(const [field,value] of Object.entries({code:'local-test-join',first:'Sample',last:'Browser',email:'browser@example.invalid',password,confirm:password}))await student.locator('input[name='+field+']').fill(value)
+ await student.locator('select[name=year]').selectOption('3')
+ await student.locator('form button').click()
+ await student.waitForFunction(()=>document.getElementById('status')?.textContent.includes('Check your email'))
+ const activation=app.mail(),token=activation.text.match(/#activate=([a-f0-9]{64})/)[1],username=activation.text.match(/username is ([^.]+)\./)[1]
+ await student.goto(app.origin+'/?account=1#activate='+token)
+ await student.getByRole('heading',{name:'Activate account',exact:true}).waitFor()
+ await student.locator('form button').click()
+ await student.waitForFunction(()=>document.getElementById('status')?.textContent.includes('Account activated'))
+ await login(student,username,password)
+ await student.locator('.skill-tile').first().click()
+ await student.waitForFunction(()=>d.run?.rows.length===10&&mode==='play')
+ for(let j=0;j<10;j++){
+  const choice=await student.evaluate(j=>{const r=d.run.rows[j],q=itemFor(r.id);return {answer:q.answer,index:r.opts.indexOf(q.answer)}},j)
+  const input=student.locator('#answer'+j)
+  if(await input.count()){
+   await input.fill(choice.answer);await input.locator('xpath=..').locator('button').click()
+  }else{
+   assert(choice.index>=0)
+   await student.locator('button[onclick="answer('+j+','+choice.index+')"]').click()
+  }
+  await student.waitForFunction(j=>d.run.rows[j].done,j)
+ }
+ await student.getByText('Set complete',{exact:true}).waitFor()
+ await delaySaved(student)
+ await student.getByRole('button',{name:'Home',exact:true}).click()
+ await student.reload()
+ await student.waitForFunction(()=>d.log.length===10)
+ assert.equal(await student.evaluate(()=>d.log.every(x=>x.ok&&x.p===10)),true)
+ // Fill three paragraphs through their controls, with a deliberately incorrect
+ // first check on one paragraph, then correct the unlocked gaps.
+ for(let set=0;set<3;set++){
+  await student.locator('.genre-tile').first().click()
+  await student.locator('dialog .round-picker button').nth(set).click()
+  const count=await student.locator('.paragraph-gap').count();assert.equal(count,6)
+  for(let j=0;j<count;j++){
+   await student.locator('#paragraph-gap-'+j).click()
+   const k=set===0&&j<2?1-j:j
+   await student.locator('button[onclick="placeParagraphPhrase('+k+')"]').click()
+  }
+  await student.locator('#paragraph-check').click()
+  if(set===0){
+   await student.waitForFunction(()=>paragraphRecord().locked.filter(Boolean).length===4)
+   await student.locator('#paragraph-gap-0').click()
+   await student.locator('button[onclick="placeParagraphPhrase(0)"]').click()
+   await student.locator('#paragraph-check').click()
+  }
+  await student.getByRole('button',{name:'Back to skills',exact:true}).waitFor()
+  await delaySaved(student)
+  await student.getByRole('button',{name:'Back to skills',exact:true}).click()
+ }
+ await student.reload()
+ await student.waitForFunction(()=>Object.values(d.paragraphs||{}).filter(r=>r.locked.every(Boolean)).length===3)
+ assert.equal(await student.evaluate(()=>lifetimeParagraphPoints()),340)
+ await student.setViewportSize({width:390,height:844})
+ await student.locator('#practice-level').selectOption('4')
+ await delaySaved(student)
+ await student.waitForFunction(()=>bandNumber===4)
+ await student.locator('#practice-level').selectOption('0')
+ await delaySaved(student)
+ assert.equal(await student.evaluate(()=>d.log.length),10)
+ assert.equal(await student.evaluate(()=>Object.keys(d.paragraphs).length),3)
+ await student.getByRole('button',{name:/My Achievements/}).click()
+ await student.getByLabel('Receive weekly writing reports').waitFor()
+ const preference=student.getByLabel('Receive weekly writing reports')
+ await preference.uncheck()
+ await student.waitForFunction(()=>!myWeeklyPreferenceBusy&&!myWeeklyEmails)
+ await preference.check()
+ await student.waitForFunction(()=>!myWeeklyPreferenceBusy&&myWeeklyEmails)
+ const admin=await browser.newPage({viewport:{width:1440,height:900}})
+ monitor(admin,'admin')
+ await login(admin,'admin','local-test-admin')
+ await admin.getByRole('button',{name:'Students',exact:true}).click()
+ await admin.getByText('Sample Browser',{exact:true}).waitFor()
+ const sort=admin.locator('button.sort-header').filter({hasText:'Skill questions'})
+ await sort.click()
+ const direction=await sort.locator('xpath=..').getAttribute('aria-sort')
+ assert(['ascending','descending'].includes(direction))
+ await sort.click()
+ assert.notEqual(await sort.locator('xpath=..').getAttribute('aria-sort'),direction)
+ for(const name of ['Results','Activities','Paragraphs','Accounts','Overview']){
+  await admin.getByRole('button',{name,exact:true}).click()
+  await admin.locator('.teacher-content').waitFor()
+  assert((await admin.locator('.teacher-content').innerText()).length>0,name+' rendered empty')
+ }
+ await admin.getByRole('button',{name:'Mailouts',exact:true}).click()
+ await admin.locator('.mail-person').filter({hasText:'Sample Browser'}).waitFor()
+ await admin.locator('.mail-frame').waitFor()
+ await admin.frameLocator('.mail-frame').getByText('Well done, Sample!',{exact:true}).waitFor()
+ const preview=await admin.evaluate(()=>weeklyLive.data.report)
+ assert.equal(preview.questions,10);assert.equal(preview.paragraphs,3);assert.equal(preview.points,440)
+ assert.equal(preview.accuracy,93);assert(preview.awards.some(a=>a.name==='Paragraph Master'));assert(preview.awards.some(a=>a.name==='Precision Writer'))
+ for(const width of [1440,1024,390]){
+  await admin.setViewportSize({width,height:850})
+  const left=await admin.locator('.mail-sidebar').boundingBox(),right=await admin.locator('.mail-message').boundingBox()
+  assert(left&&right)
+  if(width>620){assert(right.x>=left.x+left.width-1,'Mailouts columns overlap at '+width);assert(right.width>left.width,'Preview is not wider at '+width)}
+  else assert(right.y>=left.y+left.height-1,'Mobile mailouts should stack')
+ }
+ await admin.setViewportSize({width:1440,height:900})
+ await admin.locator('#weekly-test-address').fill('admin@example.invalid')
+ await admin.getByRole('button',{name:'Send test email',exact:true}).click()
+ await admin.getByText(/2 PDF certificates attached/).waitFor({timeout:25000})
+ const mail=app.mail();assert.deepEqual(mail.to,['admin@example.invalid']);assert.equal(mail.attachments.length,2)
+ assert(mail.attachments.every(x=>Buffer.from(x.content,'base64').subarray(0,5).toString()==='%PDF-'))
+ await admin.getByRole('button',{name:'Previous mailouts',exact:true}).click()
+ await admin.getByText('No previous mailouts yet',{exact:true}).waitFor()
+ assert.equal(await admin.evaluate(()=>weeklyLive.data.automation.enabled),false)
+ const db=new DatabaseSync(app.dbPath)
+ try{
+  const u=db.prepare('SELECT state,revision FROM students WHERE username=?').get(username),state=JSON.parse(u.state);
+  assert(u.revision>0);assert.equal(state.levels[0].log.length,10);assert.equal(Object.values(state.levels[0].paragraphs).filter(r=>r.locked.every(Boolean)).length,3)
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM achievements').get().n,0)
+ }finally{db.close()}
+ assert.deepEqual(errors,[])
+ console.log('Chromium: registration/activation/login, 10 skill answers, three paragraphs including retry, reload persistence, level switching, preference controls, all admin tabs, sorting, desktop/tablet/mobile Mailouts, two test PDF attachments passed')
+}finally{await browser?.close();await app.close()}
