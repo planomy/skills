@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict'
+import {DatabaseSync} from 'node:sqlite'
+import {isolatedServer} from './isolated-server.mjs'
+const app=await isolatedServer('accounts')
+const {post,origin,dbPath}=app
+const ok=(r,status=200)=>{assert.equal(r.status,status,JSON.stringify(r.data));return r}
+const join={first:'Sample',last:'Student',year:5,email:'sample@example.invalid',password:'Test-password-123',code:'local-test-join'}
+try{
+ ok(await post('/api/join',{...join,code:'invalid'}),400)
+ assert.equal(app.mail(),null)
+ ok(await post('/api/join',join))
+ const activation=app.mail();assert.deepEqual(activation.to,[join.email])
+ const token=activation.text.match(/#activate=([a-f0-9]{64})/)[1]
+ const username=activation.text.match(/username is ([^.]+)\./)[1]
+ assert.match(activation.text,/\?account=1#activate=/)
+ ok(await post('/api/login',{username,password:join.password}),403)
+ const admin=ok(await post('/api/login',{username:'admin',password:'local-test-admin'})).cookie
+ const accountPage=await fetch(origin+'/?account=1',{headers:{Cookie:admin}})
+ assert.match(await accountPage.text(),/const pages=\{login:/)
+ ok(await post('/api/activate',{token},admin))
+ ok(await post('/api/activate',{token},admin),400)
+ let student=ok(await post('/api/login',{username,password:join.password})).cookie
+ let db=new DatabaseSync(dbPath),u=db.prepare('SELECT id FROM students WHERE username=?').get(username);db.close()
+ const state={practiceBand:1,levels:{1:{log:[{id:1000350,time:Date.now(),ok:true,p:10}],rounds:{},miss:[],run:null}}}
+ // The browser still supplies answer correctness. This deliberately exercises
+ // current practice semantics, not a claim that the answer itself was verified.
+ ok(await post('/api/save',{uid:u.id,rev:0,state},student))
+ ok(await post('/api/save',{uid:u.id+1,rev:1,state},student),401)
+ ok(await post('/api/save',{uid:u.id,rev:1,state},student,'https://foreign.example.invalid'),403)
+ ok(await post('/api/roster',{summary:true},student),403)
+ ok(await post('/api/manage',{uid:u.id,paused:false},student),403)
+ ok(await post('/api/weekly-automation',{enabled:true,confirmed:true},student),403)
+ ok(await post('/api/weekly-history',{},student),403)
+ ok(await post('/api/backup-status',{},student),403)
+ assert.equal((await fetch(origin+'/api/admin/backup.sqlite',{headers:{Cookie:student}})).status,403)
+ ok(await post('/api/manage',{uid:u.id,paused:true},admin))
+ ok(await post('/api/save',{uid:u.id,rev:1,state},student),401)
+ const paused=ok(await post('/api/login',{username,password:join.password}),403);assert.equal(paused.data.code,'account_paused')
+ ok(await post('/api/manage',{uid:u.id,paused:false},admin))
+ student=ok(await post('/api/login',{username,password:join.password})).cookie
+ ok(await post('/api/forgot',{username,email:join.email}))
+ const reset=app.mail().text.match(/#reset=([a-f0-9]{64})/)[1]
+ const replacement='Replacement-password-456'
+ ok(await post('/api/reset',{token:reset,password:replacement}))
+ ok(await post('/api/reset',{token:reset,password:replacement}),400)
+ ok(await post('/api/save',{uid:u.id,rev:1,state},student),401)
+ ok(await post('/api/login',{username,password:join.password}),401)
+ student=ok(await post('/api/login',{username,password:replacement})).cookie
+ ok(await post('/api/logout',{},student))
+ ok(await post('/api/save',{uid:u.id,rev:1,state},student),401)
+ db=new DatabaseSync(dbPath);assert.equal(db.prepare('SELECT revision FROM students WHERE id=?').get(u.id).revision,1);db.close()
+ const backup=ok(await post('/api/backup-status',{},admin))
+ assert.equal(typeof backup.data.count,'number')
+ console.log('Accounts/security: registration, activation, replay rejection, role separation, cross-account saves, origin checks, pause/restore, password reset and logout passed')
+}finally{await app.close()}

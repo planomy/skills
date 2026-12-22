@@ -768,9 +768,15 @@ async function logout(){
 async function manage(data){
  try{await request('manage',data);location.replace('/?accounts')}catch(e){alert(e.message)}
 }
+function backupPanel(){
+ const b=live.backup||{},last=b.latest;
+ return '<details class="box"><summary style="font-weight:650;cursor:pointer">Database recovery</summary><p>Daily local snapshots: '+(last?'Latest '+escapeStop(last.name.replace('skills-','').replace('.sqlite',''))+' · '+b.count+' retained':'No verified snapshot available yet')+'</p>'+(b.error?'<p role="status">'+escapeStop(b.error)+'</p>':'')+'<p><small>Snapshots are on the same Railway volume. Download and store a copy securely offsite. These files contain private student records and password hashes; do not share them.</small></p><div class=bar><button type="button" onclick="refreshBackupStatus()">Refresh status</button>'+(last?'<a href="/api/admin/backup.sqlite" onclick="return confirm(\'This backup contains private student data. Store it securely and do not share it. Download the latest verified snapshot?\')">Download latest backup</a>':'')+'</div></details>'
+}
+async function refreshBackupStatus(){try{live.backup=await request('backup-status');teacherView()}catch(e){alert(e.message)}}
+
 function liveAccounts(people){
  return '<div class="box"><form class=bar onsubmit="event.preventDefault();manage({code:this.elements.join.value})"><label>Registration code <input required name=join value="'+live.code+'"></label><button class=blue>Change code</button></form><small>'+(live.ready?'Email enabled':'Email setup pending · registration closed')+' · Practice bank covers Years 3–12</small></div>'+
- table(['Student','Username','Years','Email','Access','Action'],people.map(p=>[p.name,p.username,sortCell(bands[p.band],p.band),p.verified?'Verified':'Pending',p.paused?'Paused':p.verified?'Active':'Awaiting activation',btn(p.paused?'Restore':'Pause','manage({uid:'+p.uid+',paused:'+!p.paused+'})')]),{key:'live-accounts'})
+ table(['Student','Username','Years','Email','Access','Action'],people.map(p=>[p.name,p.username,sortCell(bands[p.band],p.band),p.verified?'Verified':'Pending',p.paused?'Paused':p.verified?'Active':'Awaiting activation',btn(p.paused?'Restore':'Pause','manage({uid:'+p.uid+',paused:'+!p.paused+'})')]),{key:'live-accounts'})+backupPanel()
 }
 
 const bank=`Powerful Verbs|Replace the highlighted words with one precise verb.|High above the gorge, an eagle [flew round and round] until it spotted a rabbit.:circled:dived:hovered|Without waking the cat, a field mouse [moved slowly and quietly] across the kitchen tiles.:crept:bounded:scampered|As the storm broke, rain [fell in heavy sheets] across the oval.:poured:drizzled:sprinkled|Spotting a gap between the defenders, Mia [ran at full speed] towards the try line.:sprinted:jogged:trotted|After three days without food, the wolf [ate every scrap of] its meal in seconds.:devoured:nibbled:sampled

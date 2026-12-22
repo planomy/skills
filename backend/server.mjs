@@ -2,7 +2,9 @@ import http from 'node:http'
 import { DatabaseSync } from 'node:sqlite'
 import { randomBytes, createHash, scrypt, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
-import { readFileSync } from 'node:fs'
+import { readFileSync, createReadStream } from 'node:fs'
+import { pipeline } from 'node:stream/promises'
+import { createBackupManager } from './backups.mjs'
 import { weeklyReport, weeklyEmail, completedAwardWeeks, reportingDay, nextSundayCutoff, weeklyWindow } from './weekly.mjs'
 import { createMailoutEngine } from './mailouts.mjs'
 import { certificatePDF, certificateFilename, certificateAttachments } from './certificates.mjs'
@@ -288,6 +290,10 @@ const mailouts=createMailoutEngine(db,{
 })
 function runMailout(){mailouts.tick().catch(e=>console.error('Weekly mailout failed:',e.message))}
 runMailout();setInterval(runMailout,60000).unref();
+const backups=createBackupManager(db,DB_PATH)
+function runBackup(){backups.ensureDaily().catch(e=>console.error('Database snapshot failed:',e.message))}
+// Start after the server is ready, and recheck once per hour. One snapshot per Brisbane date.
+setTimeout(runBackup,1000).unref();setInterval(runBackup,3600000).unref();
 const server=http.createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store')
  res.setHeader('X-Content-Type-Options','nosniff')
@@ -331,9 +337,17 @@ const server=http.createServer(async(req,res)=>{
    res.writeHead(200,{'Content-Type':'application/pdf','Content-Length':pdf.length,'Content-Disposition':(download?'attachment':'inline')+'; filename="'+certificateFilename(c)+'"'})
    return res.end(pdf)
   }
+  if(req.method==='GET'&&path==='/api/admin/backup.sqlite'){
+   check(admin,'Teacher access required',403)
+   const file=backups.latest()
+   check(file,'No verified local snapshot is available yet.',503)
+   res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Length':file.size,'Content-Disposition':'attachment; filename="'+file.name+'"'})
+   await pipeline(createReadStream(file.path),res)
+   return
+  }
   if(req.method==='GET'&&path==='/'){
    if(new URL(req.url,'http://localhost').searchParams.get('account')==='1'||!admin&&!active)return reply(authPage,200,true)
-   const info=admin?{admin:true,roster:report(true),code:code(),ready:mailReady}:{name:user.name,band:Math.floor((user.year-3)/2),uid:user.id,state:JSON.parse(user.state),rev:user.revision,lastSaveId:sql('SELECT save_id FROM save_receipts WHERE student=? AND revision=?').get(user.id,user.revision)?.save_id||null}
+   const info=admin?{admin:true,roster:report(true),code:code(),ready:mailReady,backup:backups.status()}:{name:user.name,band:Math.floor((user.year-3)/2),uid:user.id,state:JSON.parse(user.state),rev:user.revision,lastSaveId:sql('SELECT save_id FROM save_receipts WHERE student=? AND revision=?').get(user.id,user.revision)?.save_id||null}
    info.packs=JSON.parse(setting('packs')||'[]')
    return reply(app.replace('<script>',()=>'<script>window.LAB='+safe(info)+';'),200,true)
   }
@@ -360,6 +374,10 @@ const server=http.createServer(async(req,res)=>{
    if(b.screen==='away')presence.delete(user.id)
    else presence.set(user.id,{screen:b.screen,skill:b.skill,genre,band:validBand(b.band)?b.band:Math.floor((user.year-3)/2),done:b.done,total:b.total,at:now()})
    return reply({})
+  }
+  if(path==='/api/backup-status'){
+   check(admin,'Teacher access required',403)
+   return reply(backups.status())
   }
   if(path==='/api/roster'){
    check(admin,'Teacher access required',403)
@@ -519,6 +537,6 @@ const server=http.createServer(async(req,res)=>{
   const u=studentByLogin(username)
   if(u&&u.email===email&&!u.paused&&!!u.verified===(path==='/api/forgot'))await send(u,u.verified?'reset':'activate',origin)
   reply({message:'If the details match, check your inbox.'})
- }catch(e){reply({error:e.status?e.message:'Could not complete that request.',...(e.status&&e.code?{code:e.code}:{})},e.status||500)}
+ }catch(e){if(res.headersSent){res.destroy();return}reply({error:e.status?e.message:'Could not complete that request.',...(e.status&&e.code?{code:e.code}:{})},e.status||500)}
 })
 server.listen(Number(PORT),local?'127.0.0.1':'0.0.0.0',()=>console.log('Skills Lab ready'))

@@ -5,5 +5,5 @@ RUN npm install --no-save --omit=dev --no-audit --no-fund pdfkit@0.16.0 pngjs@7.
 COPY index.html .
 COPY backend ./backend
 COPY tests/ ./tests/
-RUN node tests/bank.mjs && node tests/save-client.cjs && node tests/progress-guard.mjs && node tests/weekly.mjs && node tests/certificates.mjs && node tests/achievement-server.mjs && node tests/save-server.mjs && node tests/mailouts.mjs
+RUN node tests/bank.mjs && node tests/save-client.cjs && node tests/progress-guard.mjs && node tests/backups.mjs && node tests/weekly.mjs && node tests/certificates.mjs && node tests/achievement-server.mjs && node tests/save-server.mjs && node tests/mailouts.mjs && node tests/security-server.mjs && node tests/load-server.mjs
 CMD ["node","backend/server.mjs"]
