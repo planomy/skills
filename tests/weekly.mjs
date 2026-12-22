@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {weeklyWindow,weeklyReport,weeklyEmail,completedAwardWeeks} from '../backend/weekly.mjs'
+import {weeklyWindow,weeklyReport,weeklyEmail,completedAwardWeeks,reportingDay,nextSundayCutoff} from '../backend/weekly.mjs'
 const now=Date.parse('2026-12-21T02:00:00Z')
 const w=weeklyWindow(now)
 assert.equal(w.dates,'14 Dec 2026 – 20 Dec 2026')
@@ -43,3 +43,18 @@ assert.equal(weeklyReport(p,['Powerful Verbs'],now,1).n,30)
 assert.equal(weeklyWindow(now,1).dates,'7 Dec 2026 – 13 Dec 2026')
 assert(weeklyEmail(r,{attached:true}).html.includes('PDF certificates are attached'))
 assert(!weeklyEmail(idle,{attached:true}).html.includes('PDF certificates are attached'))
+
+const cutoff=Date.parse('2026-12-27T07:00:00Z')
+assert.equal(nextSundayCutoff(cutoff-1),cutoff)
+assert.equal(nextSundayCutoff(cutoff),cutoff+7*86400000)
+assert.equal(reportingDay(cutoff,cutoff),reportingDay(cutoff-1,cutoff)+1)
+assert.equal(weeklyWindow(cutoff-1,0,cutoff).dates,'14 Dec 2026 – 20 Dec 2026')
+assert.equal(weeklyWindow(cutoff,0,cutoff).dates,'21 Dec 2026 – 27 Dec 2026')
+assert.equal(weeklyWindow(cutoff,-1,cutoff).dates,'28 Dec 2026 – 3 Jan 2027')
+const current=weeklyReport({name:'Current',rounds:[{day:0,n:50,correct:48,skill:0}],paragraphs:[{events:[{day:0,completed:3,gaps:6,first:6}]}]},['Verbs'],now,-1,cutoff)
+assert.equal(current.n,56);assert.equal(current.paragraphs,3);assert.equal(current.preview,true)
+assert.equal(current.awards.length,3)
+const previewMail=weeklyEmail(current,{test:true,attached:true})
+assert(previewMail.html.includes('Week to date'))
+assert(previewMail.html.includes('provisional, not issued awards'))
+assert(!previewMail.html.includes('Find them again in My Achievements'))

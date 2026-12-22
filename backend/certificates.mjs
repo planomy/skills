@@ -49,7 +49,7 @@ export function certificateDescription(c){
  return c.name==='Practice Champion'?'For answering '+c.detail.replace(/ answers$/,'')+' questions in this week’s writing practice.':c.name==='Precision Writer'?'For achieving '+c.detail+' in this week’s writing practice.':c.name==='Most Improved'?'For outstanding improvement: '+c.detail+'.':c.name==='Paragraph Master'?'For completing '+c.detail.replace(/ completed$/,'')+' in this week’s writing practice.':c.detail;
 }
 export function certificateFilename(c){
- return 'Skills-Lab-'+c.name.replace(/[^a-zA-Z0-9]+/g,'-')+'-'+new Date(c.start*86400000).toISOString().slice(0,10)+'.pdf';
+ return (c.preview?'PREVIEW-':'')+'Skills-Lab-'+c.name.replace(/[^a-zA-Z0-9]+/g,'-')+'-'+new Date(c.start*86400000).toISOString().slice(0,10)+'.pdf';
 }
 export function certificatePDF(c){
  return new Promise((resolve,reject)=>{
@@ -76,6 +76,7 @@ export function certificatePDF(c){
    slot(c.student,{top:41.1,width:76,height:7.2,size:5.8,font:'boldItalic',color:'#0a225b'});
    slot((c.name+' Award').toUpperCase(),{top:50.5,width:51,height:11.2,size:3.35,font:'bold',color:'#fff9ed'});
    slot(certificateDescription(c),{top:65.4,width:77,height:3.6,size:1.9});
+   if(c.preview)slot('TEST PREVIEW · NOT AN ISSUED AWARD',{top:69.1,width:65,height:1.8,size:1.05,font:'sans',color:'#785400'});
    slot('Mr C',{cx:22,top:78,width:25,height:5,size:3.3,font:'italic'});
    slot('Skills Lab Coach',{cx:22,top:83,width:25,height:3.5,size:1.5});
    slot(c.dates,{cx:73,top:77,width:23,height:4,size:1.7,font:'bold'});
@@ -89,7 +90,7 @@ export function certificatePDF(c){
 export async function certificateAttachments(r){
  const attachments=[];
  for(const a of r.awards){
-  const c={...a,student:a.student||r.student,dates:a.dates||r.dates,start:r.start};
+  const c={...a,student:a.student||r.student,dates:a.dates||r.dates,start:r.start,preview:!!r.preview};
   attachments.push({filename:certificateFilename(c),content:(await certificatePDF(c)).toString('base64')});
  }
  return attachments;
