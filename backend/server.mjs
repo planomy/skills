@@ -105,6 +105,7 @@ async function send(u,kind,origin){
 const authPage=readFileSync('backend/login.html','utf8').replace('Years 5–6','Years 3–12').replace('MAIL_READY',String(mailReady))
 const sets=readFileSync('backend/sets.js','utf8')
 const app=readFileSync('index.html','utf8')
+const certificateArtwork=readFileSync('backend/certificate-navy-gold-v1.png')
 const safe=o=>JSON.stringify(o).replaceAll('<','\\u003c')
 const getUser=id=>sql('SELECT * FROM students WHERE id=?').get(id)
 const isName=s=>typeof s==='string'&&/^[\p{L}\p{M} ’'.-]{1,45}$/u.test(s)&&/\p{L}/u.test(s)
@@ -223,6 +224,7 @@ const server=http.createServer(async(req,res)=>{
  try{
   const path=req.url.split('?')[0]
   if(path==='/backend/sets.js'){res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8'});return res.end(sets)}
+  if(req.method==='GET'&&path==='/assets/certificate-navy-gold-v1.png'){res.writeHead(200,{'Content-Type':'image/png','Content-Length':certificateArtwork.length,'Cache-Control':'public, max-age=31536000, immutable'});return res.end(certificateArtwork)}
   if(path==='/health')return reply({ok:sql('SELECT 1 AS n').get().n===1})
   const sid=hash((req.headers.cookie||'').split('; ').find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1)||'')
   const session=sql("SELECT user FROM tokens WHERE hash=? AND kind='session' AND expires>?").get(sid,now())
