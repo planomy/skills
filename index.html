@@ -223,10 +223,10 @@ body:has(.dashboard) header{background:#fff}
 .dashboard .skill-tile:hover{border-color:var(--ink)}
 .dashboard .dashboard-tools button,#practice-level{border-color:#dfe3e8}
 .dashboard .dashboard-tools button:hover,#practice-level:hover{border-color:#245a96}
-/* Align the overview sidebar and statistics independently of the filter height. */
+/* Keep the overview sidebar top-aligned while the filter and statistics use separate rows. */
 @media(min-width:1081px){
  .teacher-overview{grid-template-rows:auto 1fr;row-gap:12px}
- .teacher-overview>nav{grid-column:1;grid-row:2}
+ .teacher-overview>nav{grid-column:1;grid-row:1 / span 2;align-self:start}
  .teacher-overview>div{display:contents}
  .teacher-overview>div>.bar{grid-column:2;grid-row:1;margin:0}
  .teacher-overview .teacher-content{grid-column:2;grid-row:2;min-width:0}
