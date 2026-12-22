@@ -6,7 +6,7 @@ let now=cutoff-1000,requests=[],builds=0,failFirst=true,allowed=true,reportCalls
 const db=new DatabaseSync(':memory:')
 const args={clock:()=>now,ready:()=>true,pause:async()=>{},
  makeReports:t=>{assert.equal(t,cutoff);reportCalls++;return {dates:'21–27 Dec',items:[{student:1,recipient:'one@example.invalid',report:{student:'One',awards:[]}},{student:2,recipient:'two@example.invalid',report:{student:'Two',awards:[]}}]}},
- makePayload:async(r,recipient)=>{builds++;return {to:[recipient],subject:r.student,nonce:builds}},
+ makePayload:async(r,recipient)=>{builds++;return {to:[recipient],subject:r.student,html:'<p>Original report</p>',text:'Original report',attachments:[{filename:'Example.pdf',content:'test'}],nonce:builds}},
  eligible:(id)=>id===1||allowed,
  send:async(payload,key)=>{requests.push({payload,key});if(failFirst){failFirst=false;throw Error('Connection lost')}return {ok:true,json:async()=>({id:'accepted-'+key})}}
 }
@@ -19,6 +19,12 @@ await engine.tick();assert.equal(requests.length,1);assert.equal(builds,1);asser
 engine=createMailoutEngine(db,args);now+=5*60000;await engine.tick()
 assert.equal(requests.length,2);assert.deepEqual(requests[0],requests[1]);assert.equal(builds,1);assert.equal(reportCalls,1)
 assert.equal(engine.status().runs[0].counts.accepted,1);assert.equal(engine.status().runs[0].counts.skipped,1)
+const history=engine.history(cutoff,1)
+assert.equal(history.message.status,'accepted');assert.equal(history.message.html,'<p>Original report</p>')
+assert.equal(history.message.subject,'One');assert.equal(history.message.attachments[0].filename,'Example.pdf')
+assert.equal(engine.history(cutoff,2).message.html,null);assert.equal(history.recipients.length,2)
+assert.equal(engine.history(cutoff-7*24*HOUR,1),null)
+assert.equal(engine.history(cutoff,999).message,null)
 await engine.tick();assert.equal(requests.length,2)
 engine.setEnabled(false);await engine.tick();assert.equal(requests.length,2)
 const db2=new DatabaseSync(':memory:');now=cutoff-1000;failFirst=true;requests=[];reportCalls=0

@@ -380,12 +380,26 @@ const server=http.createServer(async(req,res)=>{
    const status=mailouts.setEnabled(b.enabled)
    return reply(status)
   }
+  if(path==='/api/weekly-history'){
+   check(admin,'Teacher access required',403)
+   const automation=mailouts.status()
+   if(b.cutoff===undefined&&!automation.runs.length)return reply({history:null,automation})
+   const cutoff=b.cutoff??automation.runs[0].cutoff
+   check(Number.isSafeInteger(cutoff)&&cutoff>0,'Invalid reporting period.')
+   check(b.uid===undefined||Number.isSafeInteger(b.uid)&&b.uid>0,'Invalid student.')
+   const history=mailouts.history(cutoff,b.uid)
+   check(history,'Mailout not found.',404)
+   return reply({history,automation})
+  }
   if(path==='/api/weekly-preview'||path==='/api/weekly-test'){
    check(admin,'Teacher access required',403)
    const at=now(),eligible=report(true,null,at,true).filter(p=>p.verified&&!p.paused)
    const p=b.uid===undefined?eligible[0]:eligible.find(p=>p.uid===b.uid)
    if(path==='/api/weekly-preview'){
-    return reply({eligible:eligible.map(p=>({uid:p.uid,name:p.name})),selectedUid:p?.uid??null,report:p?liveWeeklyReport(p,at):null,mailReady,automation:mailouts.status()})
+    const reports=eligible.map(student=>({p:student,r:liveWeeklyReport(student,at),receivesEmail:!optedOut(student.uid)}))
+    const selected=reports.find(x=>x.p.uid===p?.uid),r=selected?.r??null
+    const recipients=reports.filter(x=>x.receivesEmail)
+    return reply({eligible:reports.map(x=>({uid:x.p.uid,name:x.p.name,engaged:x.r.engaged,awards:x.r.awards.length,receivesEmail:x.receivesEmail})),selectedUid:p?.uid??null,report:r,previewHtml:r?weeklyEmail(r,{test:true,attached:r.awards.length>0}).html:null,summary:{recipients:recipients.length,active:recipients.filter(x=>x.r.engaged).length,awards:recipients.reduce((n,x)=>n+x.r.awards.length,0)},mailReady,automation:mailouts.status()})
    }
    check(p,'Select an active, verified student.')
    check(mailReady,'Email delivery is not configured.',503)

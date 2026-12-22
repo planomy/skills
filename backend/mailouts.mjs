@@ -15,6 +15,10 @@ export function createMailoutEngine(db,{clock=Date.now,ready,makeReports,makePay
   first_attempt INTEGER,next_attempt INTEGER NOT NULL DEFAULT 0,lease INTEGER,provider_id TEXT,error TEXT,
   updated INTEGER NOT NULL,PRIMARY KEY(cutoff,student));
  CREATE INDEX IF NOT EXISTS weekly_mail_queue_status ON weekly_mail_queue(status,next_attempt);
+ CREATE TABLE IF NOT EXISTS weekly_mail_archive(
+  cutoff INTEGER NOT NULL,student INTEGER NOT NULL,subject TEXT,html TEXT,body_text TEXT,
+  attachments TEXT NOT NULL,PRIMARY KEY(cutoff,student)
+ );
  `)
  const enabled=()=>q('SELECT enabled_from FROM weekly_mail_settings WHERE id=1').get().enabled_from
  const cutoffFor=at=>nextSundayCutoff(at)-WEEK
@@ -101,6 +105,10 @@ export function createMailoutEngine(db,{clock=Date.now,ready,makeReports,makePay
     row.first_attempt=row.first_attempt??at;row.attempts++
     const saved=q("UPDATE weekly_mail_queue SET payload=?,first_attempt=?,attempts=?,updated=? WHERE cutoff=? AND student=? AND lease=?").run(payload,row.first_attempt,row.attempts,at,row.cutoff,row.student,row.lease)
     if(!saved.changes)continue
+    // Archive the exact submitted HTML/text and attachment manifest, not a recalculated report.
+    const wire=JSON.parse(payload),snapshot=JSON.parse(row.report||'{}');
+    const manifest=(wire.attachments||[]).map((a,i)=>({filename:a.filename,awardId:snapshot.awards?.[i]?.id??null}));
+    q('INSERT OR IGNORE INTO weekly_mail_archive(cutoff,student,subject,html,body_text,attachments) VALUES(?,?,?,?,?,?)').run(row.cutoff,row.student,wire.subject??null,wire.html??null,wire.text??null,JSON.stringify(manifest));
     let response
     try{response=await send(payload,'skills-weekly/'+row.cutoff+'/'+row.student)}
     catch(e){retry(row,'Network error; will retry safely');await pause(650);continue}
@@ -118,5 +126,13 @@ export function createMailoutEngine(db,{clock=Date.now,ready,makeReports,makePay
    }
   }finally{busy=false}
  }
- return {tick,status,setEnabled}
+ function history(cutoff,student){
+  const run=q('SELECT * FROM weekly_mail_runs WHERE cutoff=?').get(cutoff);
+  if(!run)return null;
+  const recipients=q('SELECT student AS uid,name,status FROM weekly_mail_queue WHERE cutoff=? ORDER BY name COLLATE NOCASE,student').all(cutoff);
+  const uid=student??recipients[0]?.uid;
+  const row=uid===undefined?null:q('SELECT q.student AS uid,q.name,q.recipient,q.status,q.error,q.provider_id,q.updated,a.subject,a.html,a.attachments FROM weekly_mail_queue q LEFT JOIN weekly_mail_archive a ON a.cutoff=q.cutoff AND a.student=q.student WHERE q.cutoff=? AND q.student=?').get(cutoff,uid);
+  return {cutoff,dates:run.dates,recipients,selectedUid:row?.uid??null,message:row?{...row,attachments:row.attachments?JSON.parse(row.attachments):[]}:null};
+ }
+ return {tick,status,setEnabled,history}
 }

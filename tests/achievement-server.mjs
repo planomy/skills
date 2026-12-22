@@ -48,6 +48,13 @@ try{
  assert.equal(adminPdf.status,200);assert.match(adminPdf.headers.get('content-disposition'),/^attachment/);await adminPdf.arrayBuffer()
  const preview=await post('/api/weekly-preview',{uid:1},0)
  assert.equal(preview.status,200);assert.equal(preview.data.report.preview,true);assert.equal(preview.data.report.start,current.start);assert.equal(preview.data.report.awards.length,2);assert(preview.data.report.awards.every(x=>x.id===undefined));assert.equal(preview.data.automation.enabled,false)
+ assert(preview.data.previewHtml.includes('ADMIN TEST ONLY'))
+ assert.equal(preview.data.summary.recipients,3)
+ assert.equal(preview.data.eligible.find(x=>x.uid===1).awards,2)
+ assert.equal((await post('/api/weekly-history',{},1)).status,403)
+ const emptyHistory=await post('/api/weekly-history',{},0)
+ assert.equal(emptyHistory.status,200);assert.equal(emptyHistory.data.history,null)
+
  assert.equal((await fetch(origin+'/api/weekly-certificate/1/0.pdf',{headers:{Cookie:cookie(2)}})).status,403)
  const provisional=await fetch(origin+'/api/weekly-certificate/1/0.pdf',{headers:{Cookie:cookie(0)}});assert.equal(provisional.status,200);assert.match(provisional.headers.get('content-disposition'),/PREVIEW-/);await provisional.arrayBuffer()
  assert(!preview.data.eligible.some(x=>x.uid===4))
