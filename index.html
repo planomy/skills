@@ -313,6 +313,15 @@ body:has(.dashboard) header{background:#fff}
 
 .mail-workspace{min-width:0;display:grid;gap:14px}.mail-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.mail-summary>div{background:#fff;border:1px solid #e1e7f0;border-radius:12px;padding:13px 15px;display:flex;flex-direction:column;gap:4px;min-width:0}.mail-summary strong{font-size:17px;line-height:1.3;color:#102b65}.mail-summary small{font-size:12px;color:#52658a}.mail-summary .mail-on{color:#167550}.mail-summary .mail-off{color:#8a601e}.mail-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.mail-tabs{display:flex;gap:4px;border:1px solid #dce5f3;background:#e7edf7;border-radius:10px;padding:4px;flex-wrap:wrap}.mail-tabs button{border:0;background:transparent;color:#3a5175;box-shadow:none;font-weight:650;min-height:36px;padding:8px 14px}.mail-tabs button.selected{background:#fff;color:#104ed2;box-shadow:0 1px 4px #152e6218}.mail-period{display:flex;align-items:center;gap:10px;font-size:13px;color:#52658a}.mail-layout{display:grid;grid-template-columns:minmax(165px,220px) minmax(0,1fr);gap:12px;align-items:start}.mail-sidebar,.mail-message{background:white;border:1px solid #e1e7f0;border-radius:14px;min-width:0;overflow:hidden}.mail-layout>.mail-sidebar{grid-column:1;grid-row:1;align-self:start;padding:10px;display:flex;flex-direction:column;gap:9px;color:#132a52}.mail-list-head{display:flex;justify-content:space-between;align-items:center;padding:4px 5px;color:#102b65}.mail-list-head strong{font-size:15px;font-weight:700;line-height:1.3}.mail-sidebar input{width:100%;min-width:0;box-sizing:border-box}.mail-students{display:flex;flex-direction:column;gap:4px;max-height:min(69vh,760px);overflow-y:auto;overscroll-behavior:contain;padding:1px}.mail-students p{font-size:13px;padding:6px;color:#64748b}.mail-person{width:100%;text-align:left;display:flex;flex-direction:column;align-items:flex-start;gap:4px;border:1px solid transparent!important;background:#fff;color:#132a52;padding:10px!important;border-radius:8px;min-width:0;box-shadow:none!important}.mail-person strong{font-size:14px;overflow-wrap:anywhere}.mail-person small{font-size:11px;line-height:1.3;color:#52658a;text-align:left}.mail-person:hover:not(:disabled){background:#f0f5ff}.mail-person.selected,.mail-person.selected:hover:not(:disabled){background:#e7efff!important;border-color:#b9cffb!important;color:#104ed2}.mail-person[hidden],#mail-search-empty[hidden]{display:none!important}.mail-layout>.mail-message{grid-column:2;grid-row:1;display:flex;flex-direction:column;min-height:340px;width:100%;max-width:none}.mail-message-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;border-bottom:1px solid #e1e7f0}.mail-message-head h3{margin:0 0 3px;color:#102b65;font-size:19px}.mail-message-head small,.mail-meta,.mail-files small,.mail-test small{color:#52658a;font-size:12px}.mail-meta,.mail-files,.mail-test{padding:12px 18px;border-bottom:1px solid #e1e7f0;overflow-wrap:anywhere}.mail-files{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.mail-files>strong{flex-basis:100%;font-size:13px;color:#102b65}.mail-attachment button,.mail-attachment span{font-size:12px;padding:7px 10px;background:#f4f7fc;border:1px solid #dce5f3;border-radius:7px;color:#104ed2;display:inline-block;max-width:100%;overflow-wrap:anywhere}.mail-test .bar{margin:0 0 5px;gap:8px;flex-wrap:wrap}.mail-test input{flex:1;min-width:150px;max-width:340px}.mail-frame{display:block;width:100%;height:min(76vh,1050px);min-height:480px;border:0;background:#edf2f8}.mail-empty{padding:30px 20px;text-align:center;color:#52658a}.mail-empty h3{color:#102b65}.mail-settings summary{cursor:pointer;font-weight:650;color:#102b65}.mail-settings[open] summary{margin-bottom:12px}.mail-settings h3{margin-top:16px}.mail-settings p{font-size:13px}.mail-settings table{min-width:530px}@media(max-width:850px){.mail-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.mail-layout{grid-template-columns:minmax(140px,175px) minmax(0,1fr)}}@media(max-width:620px){.mail-layout{grid-template-columns:minmax(0,1fr)}.mail-layout>.mail-sidebar{grid-column:1;grid-row:1}.mail-layout>.mail-message{grid-column:1;grid-row:2}.mail-students{max-height:200px}.mail-frame{height:75vh;min-height:440px}.mail-message-head,.mail-meta,.mail-files,.mail-test{padding:12px}.mail-summary>div{padding:10px}.mail-summary strong{font-size:14px}}
 
+
+.teacher th:has(.sort-header){padding:0}
+.teacher .sort-header,.teacher .sort-header:hover{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;min-height:42px;padding:10px 12px;border:0;border-radius:0;background:transparent;color:inherit;font:inherit;font-weight:700;text-align:left;white-space:nowrap;box-shadow:none}
+.teacher .sort-header:hover{background:#e0ebfc;color:#104ed2}
+.teacher .sort-header.sort-active{color:#104ed2}
+.teacher .sort-arrow{font-size:11px;font-weight:600;color:#8b9db7;line-height:1;flex-shrink:0}
+.teacher .sort-active .sort-arrow{color:#104ed2}
+.teacher .sort-header:focus-visible{outline:2px solid #104ed2;outline-offset:-3px}
+
 </style><header></header><main><div role="status" style="text-align:center;padding:12vh 16px;color:#245dcc"><p>Loading Skills Lab...</p></div><noscript><style>main [role=status]{display:none}</style><p>Please enable JavaScript in your browser to use Skills Lab.</p></noscript></main><dialog></dialog><script src="backend/sets.js"></script><script>
 const live=window.LAB
 const registeredBand=live?.band??1
@@ -758,7 +767,7 @@ async function manage(data){
 }
 function liveAccounts(people){
  return '<div class="box"><form class=bar onsubmit="event.preventDefault();manage({code:this.elements.join.value})"><label>Registration code <input required name=join value="'+live.code+'"></label><button class=blue>Change code</button></form><small>'+(live.ready?'Email enabled':'Email setup pending · registration closed')+' · Practice bank covers Years 3–12</small></div>'+
- table(['Student','Username','Years','Email','Access','Action'],people.map(p=>[p.name,p.username,bands[p.band],p.verified?'Verified':'Pending',p.paused?'Paused':p.verified?'Active':'Awaiting activation',btn(p.paused?'Restore':'Pause','manage({uid:'+p.uid+',paused:'+!p.paused+'})')]))
+ table(['Student','Username','Years','Email','Access','Action'],people.map(p=>[p.name,p.username,sortCell(bands[p.band],p.band),p.verified?'Verified':'Pending',p.paused?'Paused':p.verified?'Active':'Awaiting activation',btn(p.paused?'Restore':'Pause','manage({uid:'+p.uid+',paused:'+!p.paused+'})')]),{key:'live-accounts'})
 }
 
 const bank=`Powerful Verbs|Replace the highlighted words with one precise verb.|High above the gorge, an eagle [flew round and round] until it spotted a rabbit.:circled:dived:hovered|Without waking the cat, a field mouse [moved slowly and quietly] across the kitchen tiles.:crept:bounded:scampered|As the storm broke, rain [fell in heavy sheets] across the oval.:poured:drizzled:sprinkled|Spotting a gap between the defenders, Mia [ran at full speed] towards the try line.:sprinted:jogged:trotted|After three days without food, the wolf [ate every scrap of] its meal in seconds.:devoured:nibbled:sampled
@@ -1360,7 +1369,7 @@ function updateProfile(id,key,value){
   try{localStorage.setItem('skillsDemoProfiles',JSON.stringify(profiles))}catch{local=false}
   teacherView()
 }
-let page=0,filterBy='All students',period=7,selected=null,skillOrder='Lowest accuracy',reportBand='All levels',resultsTab='skills',paragraphScope='period',paragraphReportBand='All levels'
+let page=0,filterBy='All students',period=7,selected=null,reportBand='All levels',resultsTab='skills',paragraphScope='period',paragraphReportBand='All levels'
 const reportingPeriods=[7,28,70,365,Infinity]
 const periodLabel=p=>p===Infinity?'All time':'Last '+p+' days'
 const paragraphRange=()=>period===Infinity?null:period
@@ -1398,7 +1407,64 @@ const card=(title,value,note,ring='')=>'<div class=box><label>'+title+'</label>'
 const shortcutCard=(title,value,note,label,action)=>'<button type=button class="box online-card overview-shortcut" onclick="'+action+'"><span class=online-title>'+title+'</span><b>'+value+'</b><small>'+note+'</small></button>'
 const onlineCard=count=>'<button type=button class="box online-card" onclick="navigate(1,\'Online now\')" aria-label="View '+count+' online '+(count===1?'student':'students')+'"><span class=online-title>Online now<span class="online-dot'+(count?' active':'')+'" aria-hidden=true></span></span><b>'+count+'</b></button>'
 const ring=rate=>'<span class=ring style="--val:'+(rate||0)+'%"></span>'
-const table=(titles,rows)=>'<div class=scroll><table><thead><tr>'+titles.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(cell=>'<td>'+cell+'</td>').join('')+'</tr>').join('')+'</tbody></table>'+(rows.length?'':'<p>No matches for this filter.</p>')+'</div>'
+// Shared admin sorting. Store sort state by table, not by column label globally.
+const adminSortState=new Map()
+const sortCell=(html,value)=>({html,value})
+const sortMissing=v=>v===null||v===undefined||v===''||(typeof v==='number'&&!Number.isFinite(v))
+function sortValue(cell){
+ if(cell&&typeof cell==='object'&&Object.hasOwn(cell,'value'))return cell.value
+ if(typeof cell==='number')return Number.isFinite(cell)?cell:null
+ const text=String(cell??'').replace(/<[^>]*>/g,'').trim()
+ if(!text||/^[—–-]$/.test(text))return null
+ if(/^[+-]?\d[\d,]*(?:\.\d+)?%?$/.test(text))return Number(text.replace(/[,%]/g,''))
+ return text
+}
+function compareSort(a,b,asc){
+ const am=sortMissing(a),bm=sortMissing(b)
+ if(am||bm)return am===bm?0:am?1:-1
+ const cmp=typeof a==='number'&&typeof b==='number'?a-b:String(a).localeCompare(String(b),'en-AU',{numeric:true,sensitivity:'base'})
+ return asc?cmp:-cmp
+}
+function sortedAdminRows(rows,state){
+ return rows.map((row,i)=>({row,i})).sort((a,b)=>compareSort(sortValue(a.row[state.col]),sortValue(b.row[state.col]),state.asc)||a.i-b.i)
+}
+const sortArrow=(active,asc)=>active?(asc?'↑':'↓'):'↕'
+const table=(titles,rows,options={})=>{
+ const key=options.key||'admin-'+page+'-'+titles.join('-'),fallback=options.default||{col:0,asc:true}
+ const state=adminSortState.get(key)||fallback
+ adminSortState.set(key,state)
+ const isSortable=i=>titles[i]!=='Action'&&!(options.unsortable||[]).includes(i)
+ const headers=titles.map((x,i)=>{
+  if(!isSortable(i))return '<th scope="col">'+x+'</th>'
+  const active=state.col===i
+  return '<th scope="col" aria-sort="'+(active?(state.asc?'ascending':'descending'):'none')+'"><button type="button" class="sort-header'+(active?' sort-active':'')+'" data-sort-col="'+i+'" onclick="sortAdminTable(this)"><span>'+x+'</span><span class="sort-arrow" aria-hidden="true">'+sortArrow(active,state.asc)+'</span></button></th>'
+ }).join('')
+ const body=sortedAdminRows(rows,state).map(({row,i})=>'<tr data-sort-index="'+i+'">'+row.map(cell=>{
+  const html=cell&&typeof cell==='object'&&Object.hasOwn(cell,'html')?cell.html:cell
+  const value=sortValue(cell)
+  return '<td data-sort-value="'+escapeStop(JSON.stringify(sortMissing(value)?null:value))+'">'+html+'</td>'
+ }).join('')+'</tr>').join('')
+ return '<div class="scroll" data-sort-scroll="'+escapeStop(key)+'"><table data-sort-key="'+escapeStop(key)+'"><thead><tr>'+headers+'</tr></thead><tbody>'+body+'</tbody></table>'+(rows.length?'':'<p>No matches for this filter.</p>')+'</div>'
+}
+function sortAdminTable(button){
+ const t=button.closest('table[data-sort-key]'),col=Number(button.dataset.sortCol)
+ if(!t||!Number.isInteger(col))return
+ const key=t.dataset.sortKey,old=adminSortState.get(key),label=button.querySelector('span')?.textContent||''
+ const asc=old?.col===col?!old.asc:/^(Student|Skill|Group|Years|Year band|Username|Genre|Current Activity|Email|Access|Status|Demo status|Last practice|Paragraph)$/.test(label)
+ const state={col,asc};adminSortState.set(key,state)
+ const value=row=>{try{return JSON.parse(row.cells[col]?.dataset.sortValue??'null')}catch{return null}}
+ const body=t.tBodies[0]
+ const rows=Array.from(body.rows).sort((a,b)=>compareSort(value(a),value(b),asc)||Number(a.dataset.sortIndex)-Number(b.dataset.sortIndex))
+ // Move existing rows, retaining hidden search matches, controls and focus.
+ for(const row of rows)body.appendChild(row)
+ for(const b of t.querySelectorAll('.sort-header')){
+  const active=Number(b.dataset.sortCol)===col
+  b.classList.toggle('sort-active',active)
+  b.closest('th').setAttribute('aria-sort',active?(asc?'ascending':'descending'):'none')
+  b.querySelector('.sort-arrow').textContent=sortArrow(active,asc)
+ }
+}
+
 const selectMenu=(label,options,value,action)=>'<select aria-label="'+label+'" onchange="'+action+'">'+options.map(x=>'<option'+(value===x?' selected':'')+'>'+x+'</option>').join('')+'</select>'
 function navigate(index,filter='All students',id=null){
   page=index;filterBy=filter;selected=id;reportBand='All levels';if(page===2&&id!==null)resultsTab='skills';teacherView();window.scrollTo(0,0)
@@ -1479,10 +1545,10 @@ function students(people){
   }
   if(selected!==null){
     const p=people[selected],levelRows=p.rounds.filter(r=>reportBand==='All levels'||bands[r.band??p.band]===reportBand),current=totals(levelRows.filter(r=>r.day<period)),skills=skillData(levelRows.filter(r=>r.day<period))
-    return link('← Students','navigate(1,filterBy)')+'<h2>'+p.name+' · Years '+bands[p.band]+'</h2>'+(live?selectMenu('Practice level',['All levels',...bands],reportBand,'reportBand=this.value;teacherView()'):'')+'<div class=cards>'+card('Skill questions',current.n,current.accuracy+' accuracy · '+(live?current.completed:current.n/5)+' rounds')+card('Paragraphs completed',paragraphStats((p.paragraphs||[]).filter(r=>reportBand==='All levels'||bands[r.band]===reportBand),paragraphRange()).completed,'Selected period')+card('Skills tried',current.skills+'/35','Distinct skills')+card('Skill minutes',current.minutes,live?'Estimated practice':'Practice time')+'</div><div class=box><h2>Skill questions answered</h2>'+plot(levelRows)+'</div>'+table(['Skill','Rounds','Questions','Accuracy'],skills.sort(lowFirst).map(s=>[s.name,live?s.completed:s.n/5,s.n,s.accuracy]))+(live?'<h2>Paragraph results · Selected period</h2>'+paragraphResultTable([p],reportBand,false,paragraphRange())+(period===Infinity?'':'<details><summary>Lifetime paragraph results</summary>'+paragraphResultTable([p],reportBand,false,null)+'</details>'):'')
+    return link('← Students','navigate(1,filterBy)')+'<h2>'+p.name+' · Years '+bands[p.band]+'</h2>'+(live?selectMenu('Practice level',['All levels',...bands],reportBand,'reportBand=this.value;teacherView()'):'')+'<div class=cards>'+card('Skill questions',current.n,current.accuracy+' accuracy · '+(live?current.completed:current.n/5)+' rounds')+card('Paragraphs completed',paragraphStats((p.paragraphs||[]).filter(r=>reportBand==='All levels'||bands[r.band]===reportBand),paragraphRange()).completed,'Selected period')+card('Skills tried',current.skills+'/35','Distinct skills')+card('Skill minutes',current.minutes,live?'Estimated practice':'Practice time')+'</div><div class=box><h2>Skill questions answered</h2>'+plot(levelRows)+'</div>'+table(['Skill','Rounds','Questions','Accuracy'],skills.sort(lowFirst).map(s=>[s.name,live?s.completed:s.n/5,s.n,sortCell(s.accuracy,s.rate)]),{key:'student-skill-results',default:{col:3,asc:true}})+(live?'<h2>Paragraph results · Selected period</h2>'+paragraphResultTable([p],reportBand,false,paragraphRange())+(period===Infinity?'':'<details><summary>Lifetime paragraph results</summary>'+paragraphResultTable([p],reportBand,false,null)+'</details>'):'')
   }
   return '<div class=bar>'+selectMenu('Filter students',reportingFilters(),filterBy,'filterBy=this.value;teacherView();refreshRoster()')+'<input type=search placeholder="Find a student" aria-label="Find a student" oninput="searchRows(this.value)">'+(live?'':link('Oliver · local results','navigate(1,filterBy,-1)'))+'</div><small>Results use the selected period. Older undated paragraphs are included in lifetime totals only. '+(period===Infinity?'Change is not available for All time.':'Change compares skill accuracy with the previous '+period+' days.')+'</small>'+
-    table(['Student','Years','Last practice','Current Activity','Skill questions','Skill accuracy','Skill minutes','Skills','Skill change','Paragraphs completed','Paragraph accuracy','Lifetime paragraphs'],people.filter(filters[filterBy]).sort((a,b)=>a.name.localeCompare(b.name)).map(p=>[studentLink(p),bands[p.band],p.active?badge('Online','on'):p.last,activityLabel(p),p.n,p.accuracy,p.minutes,p.skills+'/35',p.change===null?'—':badge((p.change>0?'+':'')+p.change,p.change>0?'on':p.change<0?'warn':''),p.paragraph.completed,p.paragraph.accuracy,p.lifetime.completed]))
+    table(['Student','Years','Last practice','Current Activity','Skill questions','Skill accuracy','Skill minutes','Skills','Skill change','Paragraphs completed','Paragraph accuracy','Lifetime paragraphs'],people.filter(filters[filterBy]).sort((a,b)=>a.name.localeCompare(b.name)).map(p=>[sortCell(studentLink(p),p.name),sortCell(bands[p.band],p.band),sortCell(p.active?badge('Online','on'):p.last,p.active?-1:(live?p.lastDay:p.rounds[0]?.day)??null),sortCell(activityLabel(p),p.active&&p.activity?activityLabel(p):null),p.n,sortCell(p.accuracy,p.rate),p.minutes,sortCell(p.skills+'/35',p.skills),sortCell(p.change===null?'—':badge((p.change>0?'+':'')+p.change,p.change>0?'on':p.change<0?'warn':''),p.change),p.paragraph.completed,sortCell(p.paragraph.accuracy,p.paragraph.rate),p.lifetime.completed]),{key:'students-list'})
 }
 function searchRows(value){
   m.querySelectorAll('tbody tr').forEach(row=>row.hidden=!row.cells[0].textContent.toLowerCase().includes(value.trim().toLowerCase()))
@@ -1490,17 +1556,16 @@ function searchRows(value){
 function skillsReport(people,rows){
   if(selected!==null){
     const list=people.map(p=>({...p,...totals(p.rounds.filter(r=>r.day<period&&r.skill===selected))}))
-    return link('← Results','navigate(2)')+'<h2>'+bank[selected].name+'</h2>'+table(['Student',live?'Questions':'Rounds','Accuracy'],list.sort(lowFirst).map(p=>[studentLink(p),live?p.n:p.n/5,p.accuracy]))
+    return link('← Results','navigate(2)')+'<h2>'+bank[selected].name+'</h2>'+table(['Student',live?'Questions':'Rounds','Accuracy'],list.map(p=>[sortCell(studentLink(p),p.name),live?p.n:p.n/5,sortCell(p.accuracy,p.rate)]),{key:'skill-student-results'})
   }
   const list=skillData(rows)
-  const orders={'Lowest accuracy':lowFirst,'Least practised':(a,b)=>a.students-b.students||a.n-b.n,'Skill name':(a,b)=>a.name.localeCompare(b.name)}
-  return '<div class=bar>'+selectMenu('Sort skills',Object.keys(orders),skillOrder,'skillOrder=this.value;teacherView()')+'<input type=search aria-label="Find a skill" placeholder="Find a skill" oninput="searchRows(this.value)"></div>'+
-    table(['Skill','Group','Students','Questions','Accuracy'],list.sort(orders[skillOrder]).map(s=>[link(s.name,'navigate(2,filterBy,'+s.i+')'),dashboardGroups[Math.floor(s.i/7)][0],s.students+'/'+roster.length,s.n,s.n?badge(s.accuracy,s.rate<70?'warn':''):s.accuracy]))
+  return '<div class=bar><input type=search aria-label="Find a skill" placeholder="Find a skill" oninput="searchRows(this.value)"></div>'+
+    table(['Skill','Group','Students','Questions','Accuracy'],list.sort(lowFirst).map(s=>[sortCell(link(s.name,'navigate(2,filterBy,'+s.i+')'),s.name),dashboardGroups[Math.floor(s.i/7)][0],sortCell(s.students+'/'+roster.length,s.students),s.n,sortCell(s.n?badge(s.accuracy,s.rate<70?'warn':''):s.accuracy,s.rate)]),{key:'skills-results',default:{col:4,asc:true}})
 }
 function accounts(people){
   if(live)return liveAccounts(people)
   return '<p>Try changing a year band or pausing a fictional account. Changes apply to the demo roster only. No student logins are connected.</p>'+
-    table(['Student','Year band','Demo status','Action'],people.map(p=>[p.name,selectMenu('Years for '+p.name,bands,bands[p.band],"updateProfile("+p.id+",'band',this.selectedIndex)"),badge(p.paused?'Paused':'Active',p.paused?'warn':'on'),btn(p.paused?'Restore':'Pause',"updateProfile("+p.id+",'paused',"+!p.paused+")")]))
+    table(['Student','Year band','Demo status','Action'],people.map(p=>[p.name,sortCell(selectMenu('Years for '+p.name,bands,bands[p.band],"updateProfile("+p.id+",'band',this.selectedIndex)"),p.band),badge(p.paused?'Paused':'Active',p.paused?'warn':'on'),btn(p.paused?'Restore':'Pause',"updateProfile("+p.id+",'paused',"+!p.paused+")")]),{key:'demo-accounts'})
 }
 function paragraphLibraryView(){
  const count=genreNames.reduce((n,_,i)=>n+paragraphModels(auditBand,i).length,0)
@@ -1522,7 +1587,7 @@ function paragraphResultTable(people,level='All levels',showStudent=true,range=p
  const totals=paragraphStats(items.map(x=>x.r),range),scope=range===null?'All time':'Last '+range+' days'
  const cols=[...(showStudent?['Student']:[]),'Years','Genre','Paragraph','Gaps correct · lifetime','First-check accuracy','Points earned','Status']
  return '<div class=cards>'+card(range===null?'Paragraphs started':'First checks',totals.started,scope)+card('Completed',totals.completed,scope)+card('Accuracy',totals.accuracy,'First checks')+card('Points',totals.points,scope)+'</div>'+
- table(cols,items.map(({p,r})=>{const q=paragraphStats([r],range);return [...(showStudent?[studentLink(p)]:[]),bands[r.band],genreNames[r.genre],r.set+1,r.done+'/'+r.total,q.accuracy,q.points,badge(r.done===r.total?'Complete':r.checked?'In progress':'Not checked',r.done===r.total?'on':'')]}))
+ table(cols,items.map(({p,r})=>{const q=paragraphStats([r],range);return [...(showStudent?[sortCell(studentLink(p),p.name)]:[]),sortCell(bands[r.band],r.band),genreNames[r.genre],r.set+1,sortCell(r.done+'/'+r.total,r.total?r.done/r.total:null),sortCell(q.accuracy,q.rate),q.points,sortCell(badge(r.done===r.total?'Complete':r.checked?'In progress':'Not checked',r.done===r.total?'on':''),r.done===r.total?'Complete':r.checked?'In progress':'Not checked')]}),{key:'paragraph-results-'+(showStudent?'class':'student')+'-'+(range===null?'lifetime':'period')})
 }
 function resultsView(people,rows){
  const tabs='<div class=bar>'+btn('Skill results',"resultsTab='skills';selected=null;teacherView();refreshRoster()",resultsTab==='skills'?'blue':'')+btn('Paragraph results',"resultsTab='paragraphs';selected=null;teacherView();refreshRoster()",resultsTab==='paragraphs'?'blue':'')+'</div>'
@@ -1669,8 +1734,8 @@ function openWeeklyPreviewCertificate(uid,i){
 }
 function weeklyAutomationPanel(d,w){
  const e=escapeStop,a=d?.automation;if(!a)return '';
- const rows=a.runs.map(r=>{const c=r.counts;return '<tr><td>'+e(r.dates)+'</td><td>'+r.total+'</td><td>'+c.accepted+'</td><td>'+(c.queued+c.sending+c.retry)+'</td><td>'+(c.failed+c.review)+'</td><td>'+c.skipped+'</td></tr>'}).join('');
- const history=rows?'<div style="overflow-x:auto"><table><thead><tr><th>Reporting week</th><th>Recipients</th><th>Accepted</th><th>Pending</th><th>Issues</th><th>Skipped</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<p>No automatic mailouts recorded yet.</p>';
+ const rows=a.runs.map(r=>{const c=r.counts;return [sortCell(e(r.dates),r.cutoff),r.total,c.accepted,c.queued+c.sending+c.retry,c.failed+c.review,c.skipped]});
+ const history=rows.length?table(['Reporting week','Recipients','Accepted','Pending','Issues','Skipped'],rows,{key:'mailout-history',default:{col:0,asc:false}}):'<p>No automatic mailouts recorded yet.</p>';
  const issues=a.issues?.length?'<details><summary>Latest mailout issues ('+a.issues.length+')</summary>'+a.issues.map(x=>'<p>'+e(x.name)+' · '+e(x.status)+' · '+e(x.error||'')+'</p>').join('')+'</details>':'';
  return '<details class="box mail-settings" '+(w.settings?'open ':'')+'ontoggle="if(this.isConnected)weeklyLive.settings=this.open"><summary>Settings &amp; delivery history</summary><p>Every Sunday at 5 pm Brisbane time. Practice after the cutoff belongs to the next week. Eligible students receive their reports and earned PDFs automatically.</p><div class=bar><strong>Automatic sending: '+(a.enabled?'Enabled':'Disabled')+'</strong><button type="button" '+((w.changing||w.sending||w.loading||(d.mailReady===false&&!a.enabled))?'disabled ':'')+'onclick="setWeeklyAutomation('+!a.enabled+')">'+(w.changing?'Saving…':a.enabled?'Disable automatic emails':'Enable automatic emails')+'</button></div><p role=status>'+e(w.status)+'</p><h3>Mailout history</h3>'+history+'<small>Accepted means the email provider accepted the message, not confirmed inbox delivery.</small>'+issues+'</details>';
 }
@@ -1738,12 +1803,16 @@ function engagementView(people){
  return '<section class=box><div class=bar><h2>Weekly report preview</h2><span class=pill>Preview only · Sending disabled</span></div><p>Rolling seven-day preview. No emails are sent and no awards are issued from this screen.</p><select aria-label="Preview student" onchange="engagementStudent=this.value;teacherView()">'+eligible.map(x=>'<option value="'+escapeStop(String(x.id))+'"'+(x.id===p.id?' selected':'')+'>'+escapeStop(x.name)+'</option>').join('')+'</select></section><section class="box engagement-preview"><div class=engagement-banner><h2>Mr C’s Skills Lab</h2><p>Your weekly writing report</p><small>'+dates+'</small></div><div class=engagement-body><h2>'+ (n?'Well done, ':'Ready for a fresh start, ')+safe+'!</h2><p>'+(n?'Here is what you achieved this week.':'Try a short writing activity this week to get started again.')+'</p><div class=cards>'+card('Total answers',n,'Skills + paragraph gaps')+card('Accuracy',accuracy===null?'—':accuracy+'%','First-check results')+card('Skill questions',current.n,'Answered')+card('Paragraphs',para.completed,'Completed')+'</div><h3>Your accuracy</h3><p>'+comparison+'</p>'+(accuracy===null?'':'<div class=engagement-track><i style="width:'+accuracy+'%"></i></div>')+'<h3>'+(awards.length?'🏆 You earned '+awards.length+' award'+(awards.length===1?'':'s')+' this week!':'Your next achievement awaits')+'</h3>'+(awards.length?'<div class=engagement-awards>'+awards.map(medal).join('')+'</div>':'<p>Every round brings you closer to an award.</p>')+(strongest.length?'<h3>Your strongest skills</h3>'+strongest.map(x=>'<div class=engagement-skill><span>'+escapeStop(x.name)+'</span><span class=engagement-track><i style="width:'+x.rate+'%"></i></span><strong>'+x.rate+'%</strong></div>').join(''):'')+'<div class=engagement-challenge><h3>🎯 Your challenge for next week</h3><p>'+challenge+'</p></div><a class=engagement-cta href="https://skills.scribblers.au">Let’s get practising!</a></div></section>'
 }
 function teacherView(){
+  const scrollPositions=new Map(Array.from(m.querySelectorAll('[data-sort-scroll]'),el=>[el.dataset.sortScroll,{left:el.scrollLeft,top:el.scrollTop}]))
+  const sortFocus=document.activeElement?.closest?.('button[data-sort-col]'),focusKey=sortFocus?.closest('table')?.dataset.sortKey,focusCol=sortFocus?.dataset.sortCol
   const rows=allRounds.filter(r=>r.day<period),people=roster.map(studentData)
   const view=[overview,students,resultsView,activities,accounts,paragraphsView,engagementView][page]
   const nav=[0,1,2,3,5,6,4].map(i=>btn('<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons[i]+'"/></svg>'+sections[i],'navigate('+i+')',i===page?'selected':'')).join('')
   m.innerHTML=`<div class="teacher${page===0?' teacher-overview':''}"><nav aria-label="Teacher menu">${nav}</nav><div style="min-width:0">
   <div class=bar>${page===0?'<span style="margin-right:auto" aria-hidden="true"></span>':'<h1>'+sections[page]+'</h1>'}${page===3||page===5||selected===-1?(live?badge('Shared question bank'):badge('Local data')):live?badge(roster.length+' accounts · Live updates'):badge('Demo · 30 fictional students')}${page<3&&selected!==-1?selectMenu('Reporting period',reportingPeriods.map(periodLabel),periodLabel(period),'setReportingPeriod(this.selectedIndex)'):''}</div>
   <div class=teacher-content>${view(people,rows)}</div></div></div>`
+  for(const el of m.querySelectorAll('[data-sort-scroll]')){const pos=scrollPositions.get(el.dataset.sortScroll);if(pos){el.scrollLeft=pos.left;el.scrollTop=pos.top}}
+  if(focusKey!==undefined&&focusCol!==undefined){const target=Array.from(m.querySelectorAll('button[data-sort-col]')).find(b=>b.dataset.sortCol===focusCol&&b.closest('table')?.dataset.sortKey===focusKey);target?.focus({preventScroll:true})}
   if(page===3)panel()
 }
 
