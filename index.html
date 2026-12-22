@@ -306,6 +306,10 @@ body:has(.dashboard) header{background:#fff}
 .teacher .engagement-preview{max-width:680px}.engagement-body .cards .box{padding:12px;min-height:0;gap:4px;box-shadow:none}.engagement-body .cards .box b{font-size:30px;line-height:1.2}.engagement-body h3{margin:22px 0 8px}.engagement-track{height:10px;background:#e5edf9;border-radius:8px;overflow:hidden}.engagement-track i{display:block;height:100%;background:#104ed2}.engagement-awards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.engagement-medal{border:1px solid #dce6f7;border-radius:12px;padding:14px 8px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px}.medal-icon{border-radius:50%;width:60px;height:60px;display:grid;place-items:center;color:white;font-size:32px;border:4px double white;box-shadow:0 0 0 2px #dce6f7}.engagement-skill{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #e5edf9}.engagement-challenge{background:#edf3ff;border-radius:12px;padding:14px;margin:20px 0}.engagement-challenge h3{margin:0 0 6px}.engagement-challenge p{margin:0}.engagement-cta{display:block;text-align:center;background:#104ed2;color:white!important;text-decoration:none;border-radius:9px;padding:13px;font-weight:bold}
 .teacher .engagement-medal{background:white;color:inherit;cursor:pointer;width:100%;white-space:normal}.teacher .engagement-medal strong{font-size:17px;line-height:1.3;text-align:center}.teacher .engagement-medal:hover{border-color:#104ed2;background:#f6f9ff}.teacher .engagement-medal .certificate-link{color:#104ed2;text-decoration:underline;font-size:12px}.teacher .engagement-skill{display:grid;grid-template-columns:minmax(0,1fr) minmax(35px,25%) 48px;align-items:center}.teacher .engagement-skill strong{font-size:15px;text-align:right}.engagement-banner small{color:white;opacity:.85;display:block;margin-top:5px}.medal-icon{box-shadow:0 0 0 2px #dce6f7,0 4px 8px #10275b22}
 .teacher .engagement-medal strong{width:100%;display:block;text-align:center!important}.teacher .engagement-medal .award-ribbon{display:flex;justify-content:center;width:100%;margin:0 auto 4px}.teacher .engagement-medal .award-ribbon svg{display:block;width:86px;height:100px}.teacher .engagement-medal{align-items:center;text-align:center}
+
+.student-sections{display:flex;gap:6px;align-items:center;border-bottom:1px solid #dce4ef;margin:0 0 14px;padding:0 0 8px}.student-sections button{border:1px solid #e1e7ef;border-radius:8px;padding:10px 16px;font-weight:650;color:#243b62;background:#fff}.student-sections button.active{background:#104ed2;color:#fff;border-color:#104ed2}.student-sections button:not(.active):hover{background:#edf4ff;color:#104ed2}
+.my-achievements{max-width:1050px;margin:0 auto;padding:12px}.achievement-banner{padding:22px;border-radius:14px;background:#102b65;color:#fff;margin:12px 0 18px}.achievement-banner h3{font-size:24px;margin:0 0 7px}.achievement-banner p{margin:0;color:#dce8ff}.achievement-counts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:24px}.achievement-count{border:1px solid #e0e6ee;border-radius:14px;padding:12px;text-align:center;display:flex;align-items:center;flex-direction:column;gap:5px;background:white;color:#102b65;min-width:0}.achievement-count svg{width:70px;height:81px}.achievement-count strong{font-size:30px}.achievement-count span{font-size:13px;font-weight:650;overflow-wrap:anywhere}.achievement-records{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.achievement-record{display:flex;gap:14px;padding:16px;border:1px solid #e0e6ee;border-radius:12px;background:white;color:#102b65;align-items:center;min-width:0}.achievement-ribbon{flex:0 0 64px}.achievement-ribbon svg{width:64px;height:76px}.achievement-info{min-width:0}.achievement-info h3{margin:0;font-size:17px}.achievement-info p{margin:5px 0;font-size:14px}.achievement-info small{color:#64748b}.achievement-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}.achievement-actions a{color:#104ed2;font-size:13px;font-weight:650}.achievement-empty{border:1px solid #e0e6ee;background:#fff;padding:24px;border-radius:12px;color:#24334d}.achievement-empty h3{color:#102b65}@media(max-width:700px){.achievement-counts{grid-template-columns:repeat(2,minmax(0,1fr))}.achievement-records{grid-template-columns:1fr}.my-achievements{padding:6px}.achievement-banner h3{font-size:20px}}
+
 </style><header></header><main><div role="status" style="text-align:center;padding:12vh 16px;color:#245dcc"><p>Loading Skills Lab...</p></div><noscript><style>main [role=status]{display:none}</style><p>Please enable JavaScript in your browser to use Skills Lab.</p></noscript></main><dialog></dialog><script src="backend/sets.js"></script><script>
 const live=window.LAB
 const registeredBand=live?.band??1
@@ -1253,6 +1257,34 @@ function renderParagraph(){
  return '<div class=paragraph-work><div class=bar>'+btn('← Skills','draw(0)')+'<h2>'+genreNames[paragraphGenre]+' · Paragraph '+(paragraphSet+1)+' <small>Years '+bands[bandNumber]+'</small></h2><b>'+done+' of '+n+' correct</b></div><div class=paragraph-caption><span>Choose a gap, then an item from the bank. Items can be moved before checking.</span><span>Double points · '+paragraphPoints(r)+' earned</span></div><div class=paragraph-layout><section class=paragraph-paper aria-label="Complete the paragraph"><p>'+text+'</p></section><section class=paragraph-bank><h3>Word &amp; phrase bank'+(complete?'':'<span class=paragraph-target>Gap '+(paragraphGap+1)+' of '+n+'</span>')+'</h3><div class=paragraph-bank-list aria-label="Word and phrase choices">'+list+'</div><p class=paragraph-status role=status>'+escapeStop(paragraphMessage||(complete?'Paragraph complete!':'When all gaps are filled, check your paragraph.'))+'</p>'+(complete?btn('Back to skills','draw(0)','blue'):'<button type=button class=blue id=paragraph-check onclick="checkParagraph()"'+(r.answers.some(x=>x===null)?' disabled':'')+'>Check paragraph</button>')+'</section></div></div>'
 }
 
+
+const studentAwardTypes=[{name:'Practice Champion',symbol:'★',color:'#b78930'},{name:'Precision Writer',symbol:'◎',color:'#b78930'},{name:'Most Improved',symbol:'↗',color:'#2455c5'},{name:'Paragraph Master',symbol:'✎',color:'#2455c5'}];
+let myAwards=null,myAwardsError='',myAwardsBusy=false,myAwardsSequence=0;
+function viewAchievementPDF(id){
+ if(Number.isSafeInteger(id)&&id>0)window.open('/api/certificate/'+id+'.pdf','_blank','noopener');
+}
+function studentTabs(selected){
+ if(!live||live.admin)return '';
+ return '<nav class="student-sections" aria-label="Student menu"><button type="button" class="'+(selected==='skills'?'active':'')+'" '+(selected==='skills'?'aria-current="page"':'')+' onclick="draw(0)">Skills</button><button type="button" class="'+(selected==='achievements'?'active':'')+'" '+(selected==='achievements'?'aria-current="page"':'')+' onclick="openMyAchievements()">🏆 My Achievements</button></nav>';
+}
+async function openMyAchievements(){
+ if(!live||live.admin)return;
+ const seq=++myAwardsSequence;
+ myAwards=null;myAwardsError='';myAwardsBusy=true;draw('achievements');
+ try{const data=await request('achievements');if(seq===myAwardsSequence)myAwards=data.awards}
+ catch(e){if(seq===myAwardsSequence)myAwardsError=e.message}
+ finally{if(seq===myAwardsSequence){myAwardsBusy=false;if(mode==='achievements')draw('achievements')}}
+}
+function renderMyAchievements(){
+ const e=escapeStop,awards=myAwards||[];
+ const top=studentTabs('achievements')+'<div class=bar><h2>My Achievements</h2>'+(!myAwardsBusy?btn('Refresh','openMyAchievements()'):'')+'</div>';
+ if(myAwardsBusy)return top+'<p role=status>Loading your achievements…</p>';
+ if(myAwardsError)return top+'<p role=alert>'+e(myAwardsError)+'</p>';
+ const counts=studentAwardTypes.map(a=>'<div class="achievement-count">'+awardRibbon(a.symbol,a.color)+'<strong>'+awards.filter(x=>x.name===a.name).length+'</strong><span>'+e(a.name)+'</span></div>').join('');
+ const cards=awards.map(a=>'<article class="achievement-record"><div class="achievement-ribbon">'+awardRibbon(a.symbol,a.color)+'</div><div class="achievement-info"><h3>'+e(a.name)+'</h3><p>'+e(a.detail)+'</p><small>'+e(a.dates)+'</small><div class="achievement-actions"><button type="button" onclick="viewAchievementPDF('+a.id+')">View / print</button><a href="/api/certificate/'+a.id+'.pdf?download=1">Download PDF</a></div></div></article>').join('');
+ return '<section class="my-achievements">'+top+'<div class="achievement-banner"><h3>Your certificate collection</h3><p>'+awards.length+' award'+(awards.length===1?'':'s')+' earned across all your practice levels.</p></div><div class="achievement-counts">'+counts+'</div><h2>My certificates</h2>'+(cards?'<div class="achievement-records">'+cards+'</div>':'<div class="achievement-empty"><h3>Your first award awaits!</h3><p>Complete 50 answers, achieve 90% accuracy with at least 20 answers, improve by 10 percentage points across two qualifying weeks, or complete three paragraphs in a week.</p><p>New certificates are available after each completed Monday–Sunday week.</p>'+btn('Start practising','draw(0)','blue')+'</div>')+'</section>';
+}
+
 function renderDashboard(run, done, points, accuracy) {
   const summary = Array.from({length: baseCount}, (_,i) => ({attempted: 0, correct: 0, completed:(d.rounds[i]?.count||0)>0}))
   for (const entry of d.log) {
@@ -1273,7 +1305,7 @@ function renderDashboard(run, done, points, accuracy) {
     }).join('')
     return '<section class=skill-group style="--tint:' + tint + ';--ink:' + ink + '"><h3>' + title + '</h3>' + buttons + '</section>'
   }).join('')
-  return '<div class=dashboard>' + dashboardCharts(summary, points, accuracy) +
+  return studentTabs('skills')+'<div class=dashboard>' + dashboardCharts(summary, points, accuracy) +
     '<div class="bar dashboard-tools"><h2>Explore skills <select id=practice-level aria-label="Practice level" onchange="switchLevel(this.value)">'+bands.map((band,i)=>'<option value="'+i+'"'+(i===bandNumber?' selected':'')+'>Years '+band+'</option>').join('')+'</select></h2>' +
     (resume&&run.i===-1?btn('Mixed practice · '+resumeLabel,'resumePractice()','resume-action'):btn('Mixed practice','start(-1)')) +
     (resume&&run.i===-2?btn('Review mistakes · '+resumeLabel,'resumePractice()','resume-action'):d.miss.length?btn('Review mistakes · '+d.miss.length,'start(-2)'):'<button disabled>Review mistakes</button>') +
@@ -1587,8 +1619,8 @@ async function sendWeeklyTest(){
  if(!confirm('Send a test report containing '+r.student+'’s private learning statistics to '+recipient+'? This must be your admin email address. No student mailout will occur.'))return;
  weeklyLive.sending=true;weeklyLive.status='Sending admin test…';teacherView();
  try{
-  await request('weekly-test',{uid:data.selectedUid,recipient,confirmed:true,week:r.start});
-  weeklyLive.status='Accepted by the email provider. Check your admin inbox (and junk folder). No student emails were sent.';
+  const result=await request('weekly-test',{uid:data.selectedUid,recipient,confirmed:true,week:r.start});
+  weeklyLive.status='Accepted by the email provider. '+result.attachments+' PDF certificate'+(result.attachments===1?'':'s')+' attached. Check your admin inbox (and junk folder). No student emails were sent.';
  }catch(e){weeklyLive.status=e.message}
  finally{weeklyLive.sending=false;if(page===6)teacherView()}
 }
@@ -1599,7 +1631,7 @@ function weeklyLiveView(){
  const d=w.data,r=d?.report;
  if(!r)return '<section class=box><h2>Weekly mailout</h2><p>No active, verified student accounts available.</p>'+btn('Refresh','loadWeeklyPreview()')+'</section>';
  engagementCertificates=r.awards.map(a=>({...a,student:r.student,dates:r.dates}));
- const medal=(a,i)=>'<button type="button" class="engagement-medal" onclick="printEngagementCertificate('+i+')"><div class=award-ribbon>'+awardRibbon(a.symbol,a.color)+'</div><strong>'+e(a.name)+'</strong><small>'+e(a.detail)+'</small><small class=certificate-link>View certificate</small></button>';
+ const medal=(a,i)=>'<button type="button" class="engagement-medal" onclick="viewAchievementPDF('+a.id+')"><div class=award-ribbon>'+awardRibbon(a.symbol,a.color)+'</div><strong>'+e(a.name)+'</strong><small>'+e(a.detail)+'</small><small class=certificate-link>View certificate</small></button>';
  const trend=r.trend.map(x=>'<div class=engagement-skill><span>Week ending '+e(x.label)+'</span><span class=engagement-track><i style="width:'+(x.accuracy??0)+'%"></i></span><strong>'+(x.accuracy===null?'—':x.accuracy+'%')+'</strong></div>').join('');
  const nextAwards=r.awardProgress.length?'<h3>'+(r.awards.length?'Your next goals':'Your next achievement awaits')+'</h3><p>See how close you came this week. Awards reset for each new reporting week.</p>'+r.awardProgress.map(a=>'<div style="margin:12px 0"><strong>'+e(a.name)+'</strong><small style="display:block;margin:3px 0 6px;color:#475569">'+e(a.detail)+'</small>'+(a.rate===null?'':'<div class=engagement-track><i style="width:'+a.rate+'%"></i></div>')+'</div>').join(''):'';
  const controls='<section class=box><div class=bar><h2>Weekly mailout</h2><span class=pill>Student sending disabled</span></div><p>Completed Monday–Sunday week · Brisbane time</p><div class=bar><select aria-label="Preview student" '+(w.sending?'disabled ':'')+'onchange="loadWeeklyPreview(Number(this.value))">'+d.eligible.map(p=>'<option value="'+p.uid+'"'+(p.uid===d.selectedUid?' selected':'')+'>'+e(p.name)+'</option>').join('')+'</select><button type="button" '+(w.sending?'disabled ':'')+'onclick="loadWeeklyPreview('+d.selectedUid+')">Refresh report</button></div><p>Send this preview to your own admin inbox. Student addresses cannot be used.</p><div class=bar><input id="weekly-test-address" type="email" autocomplete="email" aria-label="Admin email address" placeholder="Your admin email address" value="'+e(w.recipient)+'" '+(w.sending?'disabled ':'')+'oninput="weeklyLive.recipient=this.value"><button type="button" '+(!d.mailReady||w.sending?'disabled ':'')+'onclick="sendWeeklyTest()">'+(w.sending?'Sending…':'Send test email')+'</button></div><p role="status" aria-live="polite">'+e(w.status||(!d.mailReady?'Email delivery is not configured.':'No automatic or bulk mailouts are enabled.'))+'</p></section>';
@@ -1654,6 +1686,7 @@ if(v==='admin')document.querySelector('header').innerHTML='<strong><em>✒</em> 
 if(live)document.querySelector('header').innerHTML='<strong>Mr C’s　| <em>Skills Lab</em></strong>'+(live.admin?'Teacher':live.name)+(live.admin?'':' <span id=save-status class=save-status role=status aria-live=polite></span>')+btn('Log out','logout()')
 if(live&&!live.admin)showSaveStatus()
 if(v=='home')m.innerHTML=renderDashboard(run,done,p,a)
+if(v==='achievements')m.innerHTML=renderMyAchievements()
 if(v==='paragraph')m.innerHTML=renderParagraph()
 if(v=='play'){let s=bank[run.i];m.innerHTML='<div class=bar>'+(done?'':btn('← Skills','draw(0)'))+'<h2>'+(s?.name||(run.i==-1?'Mixed practice':'Review mistakes'))+' <small>Years '+bands[bandNumber]+'</small></h2>'+btn('Teach Me','help('+(s?run.i:topic((run.rows.find(r=>!r.done)||run.rows[0]).id))+')','teach')+'<div class=meter>'+run.rows.map(r=>'<span class="'+(r.done?'fill':'')+'"></span>').join('')+'</div>'+run.rows.filter(r=>r.done).length+' of '+run.rows.length+' complete</div>'+run.rows.map((r,j)=>row(r,j,!s,flash?.[0]===j?flash[1]:0)).join('')+(done?completionBar(run):'')}
 flash=null;if(v==='admin')teacherView()

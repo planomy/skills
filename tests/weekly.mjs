@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {weeklyWindow,weeklyReport,weeklyEmail} from '../backend/weekly.mjs'
+import {weeklyWindow,weeklyReport,weeklyEmail,completedAwardWeeks} from '../backend/weekly.mjs'
 const now=Date.parse('2026-12-21T02:00:00Z')
 const w=weeklyWindow(now)
 assert.equal(w.dates,'14 Dec 2026 – 20 Dec 2026')
@@ -37,3 +37,9 @@ assert(sampleEmail.text.includes('Points earned: 195'))
 const pointReport=weeklyReport({name:'Points',rounds:[{day:1,n:1,correct:1,skill:0,points:10}],paragraphs:[{events:[{day:1,points:20}]}]},[],now)
 assert.equal(pointReport.points,30)
 console.log('Weekly report and email tests passed')
+
+assert.deepEqual(completedAwardWeeks(p,now),[1,0])
+assert.equal(weeklyReport(p,['Powerful Verbs'],now,1).n,30)
+assert.equal(weeklyWindow(now,1).dates,'7 Dec 2026 – 13 Dec 2026')
+assert(weeklyEmail(r,{attached:true}).html.includes('PDF certificates are attached'))
+assert(!weeklyEmail(idle,{attached:true}).html.includes('PDF certificates are attached'))

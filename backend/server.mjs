@@ -3,7 +3,8 @@ import { DatabaseSync } from 'node:sqlite'
 import { randomBytes, createHash, scrypt, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
 import { readFileSync } from 'node:fs'
-import { weeklyReport, weeklyEmail } from './weekly.mjs'
+import { weeklyReport, weeklyEmail, completedAwardWeeks } from './weekly.mjs'
+import { certificatePDF, certificateFilename, certificateAttachments } from './certificates.mjs'
 const {APP_URL,DB_PATH,ADMIN_PASSWORD,JOIN_CODE,MAIL_FROM,RESEND_API_KEY,PORT=8080}=process.env
 if(!APP_URL || !DB_PATH || !ADMIN_PASSWORD || !JOIN_CODE) throw Error('Missing service configuration')
 const local=APP_URL==='http://127.0.0.1:'+PORT
@@ -24,6 +25,13 @@ CREATE TABLE IF NOT EXISTS tokens(hash TEXT PRIMARY KEY,user INTEGER,kind TEXT,e
 CREATE INDEX IF NOT EXISTS user_tokens ON tokens(user,kind);
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT);
 CREATE TABLE IF NOT EXISTS save_receipts(student INTEGER PRIMARY KEY,save_id TEXT NOT NULL,revision INTEGER NOT NULL,payload_hash TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS achievements(
+ id INTEGER PRIMARY KEY AUTOINCREMENT, student INTEGER NOT NULL REFERENCES students(id),
+ week_start INTEGER NOT NULL, week_end INTEGER NOT NULL, name TEXT NOT NULL, detail TEXT NOT NULL,
+ student_name TEXT NOT NULL, dates TEXT NOT NULL, symbol TEXT NOT NULL, color TEXT NOT NULL, issued INTEGER NOT NULL,
+ UNIQUE(student,week_start,name)
+);
+CREATE INDEX IF NOT EXISTS achievements_student_week ON achievements(student,week_start DESC);
 `)
 const sql=q=>db.prepare(q)
 const now=Date.now, hour=3600000, day=24*hour
@@ -174,7 +182,7 @@ function currentPresence(id){
  return p&&now()-p.at<45000?p:null
 }
 // Report lifetime paragraph summaries plus server-dated daily check events. Legacy checks stay undated.
-function reportParagraphs(state,registered){
+function reportParagraphs(state,registered,at=now()){
  const levels=state?.levels||{[registered]:state}
  return Object.entries(levels).flatMap(([band,level])=>Object.entries(level?.paragraphs||{}).flatMap(([key,r])=>{
   const b=Number(band),k=Number(key),total=paragraphCounts[b]?.[k]
@@ -183,18 +191,18 @@ function reportParagraphs(state,registered){
   if(!checked&&!r.answers.some(x=>x!==null))return []
   const done=r.locked.filter(Boolean).length
   const first=r.locked.filter((v,i)=>v&&r.tries[i]===1).length
-  const points=paragraphEarned(r),events=(r.events||[]).map(e=>({...e,day:brisbaneDay(now())-brisbaneDay(e.at)})).filter(e=>e.day>=0)
+  const points=paragraphEarned(r),events=(r.events||[]).map(e=>({...e,day:brisbaneDay(at)-brisbaneDay(e.at)})).filter(e=>e.day>=0)
   return [{band:b,genre:k%4,set:Math.floor(k/4),total,done,checked,first,points,events}]
  }))
 }
-function report(summary=false){
+function report(summary=false,uid=null,at=now()){
  const extra=JSON.parse(setting("packs")||"[]")
- return sql('SELECT id,name,username,year,verified,paused,state,seen FROM students ORDER BY name').all().map((p,id)=>{
+ return (uid===null?sql('SELECT id,name,username,year,verified,paused,state,seen FROM students ORDER BY name').all():sql('SELECT id,name,username,year,verified,paused,state,seen FROM students WHERE id=?').all(uid)).map((p,id)=>{
   const state=JSON.parse(p.state),registered=Math.floor((p.year-3)/2),log=reportLog(state,registered), rounds=[],daily=new Map()
   const date=t=>Math.floor((t+10*hour)/day)
   let previous=0
   for(const x of log){
-   const elapsed=date(now())-date(x.time)
+   const elapsed=date(at)-date(x.time)
    if(elapsed<0||(!summary&&elapsed>=56))continue
    let skill=x.id>=1000000?Math.floor((x.id-1000000)%350/10):Math.floor(x.id/5)
    if(skill>=35){const name=extra[skill-35]?.skill;skill=name==='Building Tension'?27:bankNames.indexOf(name)}
@@ -209,10 +217,37 @@ function report(summary=false){
    }else rounds.push({day:elapsed,skill,band:x.band,correct:Number(x.ok),minutes,completed:x.completed===true})
   }
   if(summary)for(const item of daily.values())rounds.push(item)
-  const paragraphs=reportParagraphs(state,registered),days=[...(log.length?[date(now())-date(log.at(-1).time)]:[]),...paragraphs.flatMap(r=>r.events.map(e=>e.day))]
+  const paragraphs=reportParagraphs(state,registered,at),days=[...(log.length?[date(at)-date(log.at(-1).time)]:[]),...paragraphs.flatMap(r=>r.events.map(e=>e.day))]
   return {lastDay:days.length?Math.min(...days):null,id,uid:p.id,name:p.name,username:p.username,band:Math.floor((p.year-3)/2),verified:p.verified,paused:p.paused,online:!!currentPresence(p.id),activity:currentPresence(p.id),rounds,paragraphs}
  })
 }
+
+function achievementRows(uid,week=null){
+ const rows=week===null?sql('SELECT * FROM achievements WHERE student=? ORDER BY week_start DESC,id').all(uid):sql('SELECT * FROM achievements WHERE student=? AND week_start=? ORDER BY id').all(uid,week);
+ return rows.map(a=>({id:a.id,name:a.name,detail:a.detail,student:a.student_name,dates:a.dates,start:a.week_start,end:a.week_end,symbol:a.symbol,color:a.color}));
+}
+function recordAchievements(p,at){
+ if(!p?.verified||p.paused)return;
+ const insert=sql('INSERT OR IGNORE INTO achievements(student,week_start,week_end,name,detail,student_name,dates,symbol,color,issued) VALUES(?,?,?,?,?,?,?,?,?,?)');
+ for(const offset of completedAwardWeeks(p,at)){
+  const r=weeklyReport(p,bankNames,at,offset);
+  for(const a of r.awards)insert.run(p.uid,r.start,r.end,a.name,a.detail,r.student,r.dates,a.symbol,a.color,at);
+ }
+}
+function weeklyWithAchievements(p,at){
+ recordAchievements(p,at);
+ const r=weeklyReport(p,bankNames,at);
+ r.awards=achievementRows(p.uid,r.start);
+ r.awardProgress=r.awardProgress.filter(a=>!r.awards.some(earned=>earned.name===a.name));
+ return r;
+}
+function sweepAchievements(){
+ const at=now();
+ try{for(const p of report(true,null,at))recordAchievements(p,at)}
+ catch(e){console.error('Achievement sweep failed:',e.message)}
+}
+// Award issuance only, never sends email. Database uniqueness makes repeats safe.
+sweepAchievements();setInterval(sweepAchievements,15*60000).unref();
 const server=http.createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store')
  res.setHeader('X-Content-Type-Options','nosniff')
@@ -232,6 +267,18 @@ const server=http.createServer(async(req,res)=>{
   const admin=session?.user===0
   const user=session&&!admin?getUser(session.user):null
   const active=user?.verified&&!user.paused
+  if(req.method==='GET'&&/^\/api\/certificate\/[1-9]\d*\.pdf$/.test(path)){
+   check(admin||active,'Sign in to view your certificate.',403)
+   const id=Number(path.split('/').at(-1).split('.')[0])
+   check(Number.isSafeInteger(id),'Certificate not found.',404)
+   const row=sql('SELECT * FROM achievements WHERE id=?').get(id)
+   check(row&&(admin||row.student===user.id),'Certificate not found.',404)
+   const c={name:row.name,detail:row.detail,student:row.student_name,dates:row.dates,start:row.week_start}
+   const pdf=await certificatePDF(c)
+   const download=new URL(req.url,'http://localhost').searchParams.get('download')==='1'
+   res.writeHead(200,{'Content-Type':'application/pdf','Content-Length':pdf.length,'Content-Disposition':(download?'attachment':'inline')+'; filename="'+certificateFilename(c)+'"'})
+   return res.end(pdf)
+  }
   if(req.method==='GET'&&path==='/'){
    if(!admin&&!active)return reply(authPage,200,true)
    const info=admin?{admin:true,roster:report(true),code:code(),ready:mailReady}:{name:user.name,band:Math.floor((user.year-3)/2),uid:user.id,state:JSON.parse(user.state),rev:user.revision,lastSaveId:sql('SELECT save_id FROM save_receipts WHERE student=? AND revision=?').get(user.id,user.revision)?.save_id||null}
@@ -266,12 +313,18 @@ const server=http.createServer(async(req,res)=>{
    check(admin,'Teacher access required',403)
    return reply({roster:report(b.summary===true)})
   }
+  if(path==='/api/achievements'){
+   check(active,'Student access required',403)
+   const at=now()
+   recordAchievements(report(true,user.id,at)[0],at)
+   return reply({awards:achievementRows(user.id)})
+  }
   if(path==='/api/weekly-preview'||path==='/api/weekly-test'){
    check(admin,'Teacher access required',403)
-   const eligible=report(true).filter(p=>p.verified&&!p.paused)
+   const at=now(),eligible=report(true,null,at).filter(p=>p.verified&&!p.paused)
    const p=b.uid===undefined?eligible[0]:eligible.find(p=>p.uid===b.uid)
    if(path==='/api/weekly-preview'){
-    return reply({eligible:eligible.map(p=>({uid:p.uid,name:p.name})),selectedUid:p?.uid??null,report:p?weeklyReport(p,bankNames):null,mailReady})
+    return reply({eligible:eligible.map(p=>({uid:p.uid,name:p.name})),selectedUid:p?.uid??null,report:p?weeklyWithAchievements(p,at):null,mailReady})
    }
    check(p,'Select an active, verified student.')
    check(mailReady,'Email delivery is not configured.',503)
@@ -280,16 +333,17 @@ const server=http.createServer(async(req,res)=>{
    check(b.confirmed===true,'Confirm that this is an admin-only test.')
    check(!sql('SELECT 1 FROM students WHERE lower(email)=? LIMIT 1').get(recipient),'Use an admin address that is not registered to a student.')
    limit('weekly-admin-test',5)
-   const r=weeklyReport(p,bankNames)
+   const r=weeklyWithAchievements(p,at)
    check(b.week===r.start,'Reporting week changed. Refresh the preview before testing.',409)
-   const email=weeklyEmail(r,{test:true})
+   const attachments=await certificateAttachments(r)
+   const email=weeklyEmail(r,{test:true,attached:attachments.length>0})
    let sent
    try{
-    sent=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+RESEND_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({from:'Skills Lab <'+MAIL_FROM+'>',to:[recipient],...email}),signal:AbortSignal.timeout(10000)})
+    sent=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+RESEND_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({from:'Skills Lab <'+MAIL_FROM+'>',to:[recipient],...email,...(attachments.length?{attachments}:{})}),signal:AbortSignal.timeout(10000)})
    }catch{check(false,'Test email delivery could not be confirmed. Check your inbox before retrying.',503)}
    check(sent?.ok,'Email provider did not accept the test. Check your mail setup.',503)
    const receipt=await sent.json().catch(()=>({}))
-   return reply({accepted:true,id:receipt.id||null})
+   return reply({accepted:true,id:receipt.id||null,attachments:attachments.length})
   }
   if(path==='/api/save'){
    check(active&&user.id===b.uid,'Session ended. Please log in again.',401)
