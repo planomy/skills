@@ -256,7 +256,7 @@ async function cwHubReview(){
   const target=cwHubReviewTarget(data)
   if(!target){cw.hubReviewEmpty=true;return}
   const review=await cwApi('submissions',{id:target.id})
-  if(page===7)cw.review=review
+  if(page===7)cwPrepareReview(review)
  }catch(e){if(page===7)alert(e.message)}
  finally{cw.hubReviewLoading=false;if(page===7)teacherView()}
 }
@@ -348,8 +348,8 @@ async function cwSaveTask(event,slot,revision){
  const result=await cwAdminAction('task',{term:cw.term,slot,revision,data});if(result)document.querySelector('dialog').close()
 }
 async function cwDeleteTask(id){const term=cw.admin.terms.find(t=>t.id===cw.term);if(term&&confirm('Delete this unused challenge? If it is the last challenge, its term will also be removed.')){const r=await cwAdminAction('delete-tasks',{term:term.id,revision:term.revision,ids:[id]});if(r)document.querySelector('dialog').close()}}
-function cwReviewCanLeave(){return !cw.review?.rows.some(w=>w.dirty||w.saving)||confirm('Leave this screen without saving all teacher feedback?')}
-async function cwOpenReview(id){if(!cwReviewCanLeave())return;const scroll=cw.review?cw.reviewScroll:window.scrollY;try{const review=await cwApi('submissions',{id});if(page!==7)return;cw.reviewScroll=scroll;cw.review=review;teacherView();window.scrollTo(0,0)}catch(e){alert(e.message)}}
+function cwReviewCanLeave(){if(cw.reviewBusy||cw.review?.rows.some(w=>w.saving)){alert('Please wait for the current save to finish.');return false}return !cw.review?.rows.some(w=>w.dirty)||confirm('Leave this screen without saving all teacher feedback?')}
+async function cwOpenReview(id){if(!cwReviewCanLeave())return;const scroll=cw.review?cw.reviewScroll:window.scrollY;try{const review=await cwApi('submissions',{id});if(page!==7)return;cw.reviewScroll=scroll;cwPrepareReview(review,cw.review?.challenge.id===id);teacherView();window.scrollTo(0,0)}catch(e){alert(e.message)}}
 function cwCloseReview(){if(!cwReviewCanLeave())return;cw.review=null;cw.hubReviewEmpty=false;teacherView();window.scrollTo(0,cw.reviewScroll||0)}
 const cwReviewEmojis=['👊','💥','🧨','🔥','⚡','🎯','💯','👌','✅','👏','🙌','👍','🏆','⭐','😍','🤩','😎','😊','😁','😂','🤣','😱','😮','🤯','👀','🤔','🧐','💭','✏️','🔍','⚠️','❓','💡','🧠','🚀','✨','❤️','💙','💎']
 const cwReviewEmojiNames=['Punch','Explosion','Dynamite','Fire','Lightning','Bullseye','Perfect','Excellent','Correct','Applause','Celebration','Thumbs up','Trophy','Star','Love it','Amazing','Cool','Smile','Grin','Laugh','Rolling laugh','Surprised','Wow','Mind blown','Look again','Thinking','Examine','Thought','Pencil','Inspect','Attention','Question','Idea','Brain','Rocket','Sparkles','Heart','Blue heart','Gem']
@@ -361,8 +361,48 @@ function cwReviewEdit(row){
  }
  return row.edit
 }
+function cwPrepareReview(review,preserve=false){
+ const old=cw.reviewSelected
+ cw.review=review;cw.reviewFilter=preserve?(cw.reviewFilter||'all'):'all';cw.reviewSort=preserve?(cw.reviewSort||'name'):'name';cw.reviewSelected=preserve?old:(review.rows.find(w=>!w.archived&&!w.returned_at)||review.rows.find(w=>!w.archived))?.student
+ cwReviewNormalize()
+}
+function cwReviewVisibleRows(){
+ const rows=(cw.review?.rows||[]).filter(w=>cw.reviewFilter==='archived'?!!w.archived:!w.archived&&(cw.reviewFilter==='unmarked'?!w.returned_at:cw.reviewFilter==='returned'?!!w.returned_at:true))
+ return rows.sort((a,b)=>cw.reviewSort==='year'?a.year-b.year||a.name.localeCompare(b.name):a.name.localeCompare(b.name))
+}
+function cwReviewNormalize(){const rows=cwReviewVisibleRows();if(!rows.some(w=>w.student===cw.reviewSelected))cw.reviewSelected=rows[0]?.student??null}
+function cwReviewRender(){
+ const list=document.querySelector('.cw-mark-list'),scroll=list?.scrollTop||0
+ cwReviewNormalize();teacherView()
+ const next=document.querySelector('.cw-mark-list');if(next)next.scrollTop=scroll
+}
+function cwReviewBlocked(){return cw.reviewBusy||cw.review?.rows.some(w=>w.saving)}
+function cwReviewChoose(student){if(cwReviewBlocked())return;cw.reviewSelected=student;cwReviewRender()}
+function cwReviewSetFilter(value){if(cwReviewBlocked())return;cw.reviewFilter=value;cwReviewRender()}
+function cwReviewSetSort(value){if(cwReviewBlocked())return;cw.reviewSort=value;cwReviewRender()}
+function cwReviewStep(delta){const rows=cwReviewVisibleRows(),i=rows.findIndex(w=>w.student===cw.reviewSelected);if(rows[i+delta])cwReviewChoose(rows[i+delta].student)}
+function cwReviewFields(w){return w.fields??={feedback:cwReviewEdit(w).feedback||'',publicNote:w.public_note||'',approved:!!w.approved}}
+function cwReviewFormInput(form,student){const w=cwReviewRow(student);if(!w||w.saving)return;const f=cwReviewFields(w);f.feedback=form.elements.feedback.value;f.publicNote=form.elements.publicNote.value;f.approved=!!w.approved||form.elements.approved.checked;cwReviewDirty(student)}
+async function cwReviewFlag(el,student,flag){
+ const row=cwReviewRow(student),value=el.checked
+ if(!row||cwReviewBlocked()){el.checked=!!row?.[flag];return}
+ let permission=!!(row.showcase||row.writer),replaceWriters=[]
+ if(flag==='archived'&&value&&row.dirty){alert('Save the teacher feedback before archiving this submission.');el.checked=false;return}
+ if(flag!=='archived'&&value&&!permission){permission=confirm('Confirm you have permission to publish this writing and it contains no identifying details.');if(!permission){el.checked=!!row[flag];return}}
+ if(flag==='writer'&&value){
+  const others=cw.review.rows.filter(w=>w.writer&&w.student!==student).sort((a,b)=>a.student-b.student)
+  if(others.length&&!confirm('Replace '+others.map(w=>w.name).join(', ')+' as Writer of the Week?')){el.checked=!!row[flag];return}
+  replaceWriters=others.map(w=>w.student)
+ }
+ cw.reviewBusy=true;el.disabled=true
+ try{
+  const result=await cwApi('review-flags',{challenge:cw.review.challenge.id,student,flag,value,permission,replaceWriters,reviewRevision:row.review_revision})
+  for(const f of result.flags){const w=cwReviewRow(f.student);if(!w)continue;Object.assign(w,{showcase:f.showcase,writer:f.writer,archived:f.archived});if(w.review_revision===f.priorRevision)w.review_revision=f.review_revision}
+ }catch(e){alert(e.message)}
+ finally{cw.reviewBusy=false;cwReviewRender()}
+}
 function cwReviewSkills(row){return [...new Set([...(row.spec?.skills||[]),...row.marks.map(x=>x.skill)])]}
-function cwReviewDirty(student){const row=cwReviewRow(student);if(!row||row.saving)return;row.dirty=true;const status=document.querySelector('#cw-review-'+student+' .cw-review-status');if(status)status.textContent='Unsaved changes'}
+function cwReviewDirty(student){const row=cwReviewRow(student);if(!row||row.saving)return;row.dirty=true;row.saveMessage='';const status=document.querySelector('#cw-review-'+student+' .cw-review-status');if(status)status.textContent='Unsaved changes'}
 function cwReviewEditorUpdate(student){
  cwReviewDirty(student)
  const row=cwReviewRow(student),e=cwReviewEdit(row),id='cw-review-text-'+student
@@ -405,34 +445,40 @@ function cwReviewReset(student){
 function cwReviewToolbar(student){
  return '<div class=cw-review-tools><button type=button class=cw-bold-tool onpointerdown="event.preventDefault()" onclick="cwReviewBold('+student+')"><b>B</b> Bold</button><button type=button onpointerdown="event.preventDefault()" onclick="cwReviewComment('+student+')">Comment</button><button type=button onclick="cwReviewReset('+student+')">Reset to original</button></div><div class=cw-emoji-toolbar aria-label="Feedback emojis">'+cwReviewEmojis.map((emoji,i)=>'<button type=button title="'+cwReviewEmojiNames[i]+'" aria-label="'+cwReviewEmojiNames[i]+'" onpointerdown="event.preventDefault()" onclick="cwInsertReviewEmoji('+student+','+i+')">'+emoji+'</button>').join('')+'</div>'
 }
+function cwReviewList(rows){
+ const flag=(w,key,label)=>'<label class="cw-mark-flag" title="'+label+'"><input type=checkbox aria-label="'+label+' · '+cwE(w.name)+'" '+(w[key]?'checked ':'')+(cwReviewBlocked()?'disabled ':'')+'onchange="cwReviewFlag(this,'+w.student+',\''+key+'\')"></label>'
+ return '<div class=cw-mark-head><span>Student</span><span title="Showcase">📖</span><span title="Writer of the Week">🏆</span><span title="Archive / restore">📦</span></div><div class=cw-mark-list>'+rows.map(w=>'<div class="cw-mark-row'+(w.student===cw.reviewSelected?' selected':'')+'"><button type=button class=cw-mark-name '+(w.student===cw.reviewSelected?'aria-current="true" ':'')+'onclick="cwReviewChoose('+w.student+')" title="'+cwE(w.name)+'"><b>'+cwE(w.name)+'</b><small>Y'+w.year+' · '+(w.dirty?'Unsaved':w.returned_at?'✓ Returned':w.teacher_draft?'Draft saved':'Unmarked')+'</small></button>'+flag(w,'showcase','Showcase')+flag(w,'writer','Writer of the Week')+flag(w,'archived',w.archived?'Restore submission':'Archive submission')+'</div>').join('')+(!rows.length?'<p class=cw-muted>No submissions in this filter.</p>':'')+'</div>'
+}
 function cwReviewView(){
- const r=cw.review
- return '<div class=cw-actions>'+btn('← Hub','cwCloseReview()')+btn('Refresh','cwOpenReview('+r.challenge.id+')')+'</div><h3>'+cwE(r.challenge.data.title)+' · '+r.rows.length+' submissions</h3>'+(!r.rows.length?'<p>No submissions yet.</p>':'')+r.rows.map(w=>{
-  const key=w.student,skills=cwReviewSkills(w),e=cwReviewEdit(w)
-  return '<article class=cw-card cw-review" id="cw-review-'+key+'"><div class=cw-review-head><h3>'+cwE(w.name)+' · Year '+w.year+'</h3><small>'+cwDate(w.submitted)+' · '+cwWords(w.body)+' words</small></div><div class=cw-review-returned id="cw-returned-'+key+'">'+(w.returned_at?'Returned '+cwDate(w.returned_at):'Awaiting feedback')+'</div>'+
-  '<form class=cw-form oninput="cwReviewDirty('+key+')" onsubmit="cwReviewSave(event,'+key+')">'+cwReviewToolbar(key)+cwEditor('cw-review-text-'+key,e.body,e.marks,skills,e.bold,e.comments,'oninput="cwReviewInput(this,'+key+')"',30000,'Marked copy of student writing')+'<div id="cw-review-notes-'+key+'">'+cwNotes(e.body,e.comments,key)+'</div>'+cwLegend(skills)+
-  '<details class=cw-review-original><summary>Original student submission</summary><div class=cw-paper>'+cwMarked(w.body,w.marks,skills)+'</div></details>'+cwArea('Private teacher feedback','feedback',e.feedback,3)+cwArea('Public showcase comment (optional)','publicNote',w.public_note,2)+
-  '<div class=cw-review-flags><label class=cw-inline><input type=checkbox name=approved '+(w.approved?'checked disabled':'')+'> Approve · +100 points</label><label class=cw-inline><input type=checkbox name=showcase '+(w.showcase?'checked':'')+'> Showcase on The Hub</label><label class=cw-inline><input type=checkbox name=writer '+(w.writer?'checked':'')+'> Writer of the Week</label></div><small>The original writing, emojis from returned feedback, first name, year and public showcase comment appear publicly. Private comments and text edits stay private.</small><div class=cw-actions><button type=submit name=action value=draft>Save draft</button><button class=blue type=submit name=action value=return>Return to Student ↗</button></div><small class=cw-review-status role=status></small></form></article>'
- }).join('')
+ const r=cw.review,rows=cwReviewVisibleRows();cwReviewNormalize();const w=cwReviewRow(cw.reviewSelected),i=rows.findIndex(w=>w.student===cw.reviewSelected),active=r.rows.filter(w=>!w.archived),returned=active.filter(w=>w.returned_at).length
+ const filter='<select aria-label="Filter submissions" onchange="cwReviewSetFilter(this.value)">'+[['all','All active'],['unmarked','Unmarked'],['returned','Returned'],['archived','Archived']].map(([key,label])=>'<option value="'+key+'" '+((cw.reviewFilter||'all')===key?'selected':'')+'>'+label+'</option>').join('')+'</select><select aria-label="Sort submissions" onchange="cwReviewSetSort(this.value)"><option value=name '+(cw.reviewSort!=='year'?'selected':'')+'>Name</option><option value=year '+(cw.reviewSort==='year'?'selected':'')+'>Year</option></select>'
+ const pager='<div class=cw-mark-pager><button type=button onclick="cwReviewStep(-1)" '+(i<=0?'disabled':'')+'>← Previous</button><small>'+(i+1)+' of '+rows.length+'</small><button type=button onclick="cwReviewStep(1)" '+(i>=rows.length-1?'disabled':'')+'>Next →</button></div>'
+ return '<div class=cw-actions>'+btn('← Hub','cwCloseReview()')+btn('Refresh','cwOpenReview('+r.challenge.id+')')+'</div><div class=cw-mark-title><h3>'+cwE(r.challenge.data.title)+' · '+r.rows.length+' submissions</h3><small>'+returned+' of '+active.length+' active returned</small></div>'+(r.rows.filter(w=>w.writer).length>1?'<p class=cw-mark-warning>Multiple legacy winners are selected. Uncheck the extras or select a new winner to keep only one.</p>':'')+(!r.rows.length?'<p>No submissions yet.</p>':'<div class=cw-mark-workspace><aside class=cw-mark-sidebar aria-label="Student submissions"><div class=cw-mark-filters>'+filter+'</div>'+cwReviewList(rows)+'</aside><div class=cw-mark-main>'+(w?pager+cwReviewArticle(w):'<section class=cw-card><p>No submissions in this filter.</p></section>')+'</div></div>')
+}
+function cwReviewArticle(w){
+ const key=w.student,skills=cwReviewSkills(w),e=cwReviewEdit(w),fields=cwReviewFields(w)
+ return '<article class=cw-card cw-review" id="cw-review-'+key+'"><div class=cw-review-head><h3>'+cwE(w.name)+' · Year '+w.year+'</h3><small>'+cwDate(w.submitted)+' · '+cwWords(w.body)+' words</small></div><div class=cw-review-returned id="cw-returned-'+key+'">'+(w.returned_at?'Returned '+cwDate(w.returned_at):'Awaiting feedback')+(w.archived?' · Archived':'')+'</div>'+
+ '<form class=cw-form oninput="cwReviewFormInput(this,'+key+')" onsubmit="cwReviewSave(event,'+key+')">'+cwReviewToolbar(key)+cwEditor('cw-review-text-'+key,e.body,e.marks,skills,e.bold,e.comments,'oninput="cwReviewInput(this,'+key+')"',30000,'Marked copy of student writing')+'<div id="cw-review-notes-'+key+'">'+cwNotes(e.body,e.comments,key)+'</div>'+cwLegend(skills)+
+ '<details class=cw-review-original><summary>Original student submission</summary><div class=cw-paper>'+cwMarked(w.body,w.marks,skills)+'</div></details>'+cwArea('Private teacher feedback','feedback',fields.feedback,3)+cwArea('Public showcase comment (optional)','publicNote',fields.publicNote,2)+
+ '<div class=cw-review-flags><label class=cw-inline><input type=checkbox name=approved '+(fields.approved?'checked ':'')+(w.approved?'disabled':'')+'> Approve · +100 points</label>'+(w.showcase?'<span class=cw-mark-tag>📖 Showcase</span>':'')+(w.writer?'<span class=cw-mark-tag>🏆 Writer of the Week</span>':'')+'</div><small>Only the original writing, returned emojis, first name, year and public comment are shown publicly. Private feedback stays private.</small><div class=cw-actions><button type=submit name=action value=draft>Save draft</button><button type=submit name=action value=return>Return to student</button><button class=blue type=submit name=action value=next>Return &amp; open next →</button></div><small class=cw-review-status role=status>'+cwE(w.saveMessage||(w.dirty?'Unsaved changes':''))+'</small></form></article>'
 }
 async function cwReviewSave(event,student){
- event.preventDefault();await cwReviewApply(event.currentTarget,student,event.submitter?.value==='return')
+ event.preventDefault();const action=event.submitter?.value;await cwReviewApply(event.currentTarget,student,action==='return'||action==='next',action==='next')
 }
-async function cwReviewApply(form,student,send){
- const row=cwReviewRow(student),e=cwReviewEdit(row);if(row.saving)return
- const fd=new FormData(form),showcase=fd.has('showcase'),writer=fd.has('writer'),approved=!!row.approved||fd.has('approved')
- let permission=!!(row.showcase||row.writer)
- if((showcase||writer)&&!permission){permission=confirm('Confirm you have permission to publish this writing and it contains no identifying details.');if(!permission)return}
+async function cwReviewApply(form,student,send,advance=false){
+ const row=cwReviewRow(student),e=cwReviewEdit(row);if(cwReviewBlocked())return
+ const fd=new FormData(form),approved=!!row.approved||fd.has('approved'),before=cwReviewVisibleRows(),index=before.findIndex(w=>w.student===student)
  if(approved&&!row.approved&&!confirm('Approve this submission and award 100 bonus points?'))return
  const status=form.querySelector('.cw-review-status');status.textContent=send?'Returning…':'Saving…';row.saving=true
  const controls=[...form.querySelectorAll('button,textarea,input')],disabled=controls.map(b=>b.disabled);controls.forEach(b=>b.disabled=true)
  const feedback=fd.get('feedback'),publicNote=fd.get('publicNote'),annotation={body:e.body,marks:e.marks,bold:e.bold,comments:e.comments}
  try{
-  const result=await cwApi('review',{challenge:cw.review.challenge.id,student,feedback,publicNote,approved,showcase,writer,permission,reviewRevision:row.review_revision,annotation,returnToStudent:send})
-  e.feedback=feedback;Object.assign(row,{teacher_draft:JSON.stringify({...annotation,feedback}),review_revision:result.reviewRevision,returned_at:result.returnedAt,public_note:publicNote,approved,showcase,writer})
+  const result=await cwApi('review',{challenge:cw.review.challenge.id,student,feedback,publicNote,approved,reviewRevision:row.review_revision,annotation,returnToStudent:send})
+  e.feedback=feedback;Object.assign(row,{teacher_draft:JSON.stringify({...annotation,feedback}),review_revision:result.reviewRevision,returned_at:result.returnedAt,public_note:publicNote,approved,fields:{feedback,publicNote,approved}})
   if(send){row.feedback=feedback;row.teacher_returned=row.teacher_draft;document.getElementById('cw-returned-'+student).textContent='Returned '+cwDate(result.returnedAt)}
   row.dirty=false
-  status.textContent=send?'Returned to student ✓':'Draft saved ✓'
- }catch(e){status.textContent=e.message}
- finally{row.saving=false;controls.forEach((b,i)=>b.disabled=disabled[i]);if(row.approved)form.elements.approved.disabled=true}
+  row.saveMessage=send?'Returned to student ✓':'Draft saved ✓'
+  if(send&&advance){const next=[...before.slice(index+1),...before.slice(0,index)].find(w=>!w.returned_at&&!w.archived)||before[index+1];if(next)cw.reviewSelected=next.student}
+ }catch(e){row.saveMessage=e.message;status.textContent=e.message}
+ finally{row.saving=false;controls.forEach((b,i)=>b.disabled=disabled[i]);if(row.approved)form.elements.approved.disabled=true;cwReviewRender()}
 }

@@ -57,3 +57,21 @@ body.student-shell .dashboard{min-width:0}
 
 button.hub-check{border:1px solid transparent;border-radius:6px;background:transparent;text-align:left;padding:5px 3px;cursor:pointer;width:100%;white-space:normal}button.hub-check:hover,button.hub-check:focus-visible{background:#dcecff;border-color:#9dc4f3}button.hub-check:focus-visible{outline:2px solid #1765c6;outline-offset:2px}
 @media(max-width:650px){#student-shell-nav nav .ss-nav-button{min-width:0;flex:1 1 0;white-space:normal;line-height:1.15}#student-shell-nav nav .ss-nav-button span{white-space:normal;overflow-wrap:normal;text-align:center}button.hub-check{min-height:44px}}
+
+/* One marking sheet at a time, with compact and independently scrolling class list. */
+.cw-mark-title{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:12px 0}
+.cw-mark-title h3{margin:0}.cw-mark-workspace{display:grid;grid-template-columns: minmax(240px,285px) minmax(0,1fr);align-items:start;gap:12px}
+.cw-mark-sidebar{position:sticky;top:12px;grid-column:auto;min-width:0;padding:9px;border:1px solid #dce4ef;border-radius:12px;background:white;color:#122c53;line-height:1.25;box-shadow:0 2px 8px #19366008}
+.cw-mark-filters{display:flex;gap:5px;margin-bottom:8px}.cw-mark-filters select{min-width:0;flex:1;padding:7px 5px;font-size:12px;border-radius:7px}
+.cw-mark-head,.cw-mark-row{display:grid;grid-template-columns:minmax(0,1fr) 26px 26px 26px;align-items:center;gap:2px}
+.cw-mark-head{font-size:12px;font-weight:700;background:#edf4fc;padding:7px 4px;border-radius:7px}.cw-mark-head span:not(:first-child){text-align:center;font-size:14px}
+.cw-mark-list{overflow-y:auto;max-height:calc(100vh - 170px);min-height:60px;scrollbar-width:thin}
+.cw-mark-row{padding:4px;border-bottom:1px solid #e5ecf5;min-height:49px}.cw-mark-row.selected{background:#e1edff;border-left:3px solid #185ad2;padding-left:1px}
+.cw-mark-name{min-width:0;text-align:left;border:0;background:transparent;border-radius:5px;padding:4px 2px;font-size:13px;font-weight:650;line-height:1.2;color:#17335c;overflow:hidden}
+.cw-mark-name b,.cw-mark-name small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cw-mark-name b{color:inherit}.cw-mark-name small{font-size:11px;color:#59718d;margin-top:3px}
+.cw-mark-flag{display:grid;place-items:center;min-width:0;cursor:pointer}.cw-mark-flag input{width:16px;height:16px;margin:0;padding:0;accent-color:#1455cb;cursor:pointer}
+.cw-mark-main{min-width:0}.cw-mark-pager{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px}.cw-mark-pager button{padding:6px 9px;font-size:12px}
+.cw-mark-tag{display:inline-block;font-size:12px;color:#174877;background:#eaf2ff;border-radius:5px;padding:4px 6px}.cw-mark-warning{color:#81510b;font-size:13px}
+.cw-mark-main .cw-review{min-width:0}.cw-mark-main .cw-review-status{min-height:1em}
+@media(max-width:1050px){.cw-mark-workspace{grid-template-columns:minmax(205px,240px) minmax(0,1fr);gap:8px}.cw-mark-head,.cw-mark-row{grid-template-columns:minmax(0,1fr) 23px 23px 23px}}
+@media(max-width:800px){.cw-mark-workspace{grid-template-columns:minmax(0,1fr)}.cw-mark-sidebar{position:static}.cw-mark-list{max-height:220px}.cw-mark-head,.cw-mark-row{grid-template-columns:minmax(0,1fr) 36px 36px 36px}.cw-mark-flag input{width:20px;height:20px}}

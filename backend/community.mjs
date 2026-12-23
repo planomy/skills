@@ -74,7 +74,7 @@ export function createCommunity(db,{clock=Date.now,report,cutover=Infinity}){
  sql("INSERT OR IGNORE INTO challenge_id_sequences SELECT 'task',MAX(COALESCE((SELECT MAX(id) FROM challenges),0),COALESCE((SELECT MAX(challenge) FROM challenge_work),0),COALESCE((SELECT MAX(challenge) FROM challenge_rewards),0))").run()
  // Review drafts and returned copies never change the student's original body or marks.
  const workColumns=new Set(sql('PRAGMA table_info(challenge_work)').all().map(x=>x.name))
- for(const [name,definition] of [['teacher_draft','TEXT'],['teacher_returned','TEXT'],['review_revision','INTEGER NOT NULL DEFAULT 0'],['returned_at','INTEGER'],['feedback_seen_at','INTEGER'],['showcase_reactions','TEXT']]){
+ for(const [name,definition] of [['teacher_draft','TEXT'],['teacher_returned','TEXT'],['review_revision','INTEGER NOT NULL DEFAULT 0'],['returned_at','INTEGER'],['feedback_seen_at','INTEGER'],['showcase_reactions','TEXT'],['archived','INTEGER NOT NULL DEFAULT 0']]){
   if(!workColumns.has(name))db.exec('ALTER TABLE challenge_work ADD COLUMN '+name+' '+definition)
  }
  // Backfill older returned marking so already-featured pieces gain their reactions.
@@ -245,9 +245,28 @@ export function createCommunity(db,{clock=Date.now,report,cutover=Infinity}){
     const c=challenge(b.id);require(c,'Challenge not found.',404)
     return {challenge:c,rows:sql('SELECT w.*,s.name,s.year FROM challenge_work w JOIN students s ON s.id=w.student WHERE w.challenge=? AND w.submitted IS NOT NULL ORDER BY s.name').all(c.id).map(w=>({...w,marks:parse(w.marks),spec:spec(c,Math.floor((w.year-3)/2))}))}
    }
+   case 'review-flags':{
+    const c=challenge(b.challenge),w=getWork(b.challenge,b.student);require(c&&w?.submitted,'Submission not found.',404)
+    require(['showcase','writer','archived'].includes(b.flag)&&typeof b.value==='boolean')
+    require(b.reviewRevision===w.review_revision,'Review changed. Refresh submissions before updating.',409)
+    const flag=b.flag,value=Number(b.value)
+    require(!value||flag==='archived'||b.permission===true||w.showcase||w.writer,'Confirm permission to publish this student’s work.')
+    const others=flag==='writer'&&value?sql('SELECT student,review_revision FROM challenge_work WHERE challenge=? AND writer=1 AND student<>? ORDER BY student').all(c.id,w.student):[]
+    if(others.length)require(Array.isArray(b.replaceWriters)&&JSON.stringify(b.replaceWriters)===JSON.stringify(others.map(x=>x.student)),'Another Writer of the Week is selected. Refresh and confirm replacement.',409)
+    const touched=[{student:w.student,review_revision:w.review_revision},...others]
+    db.exec('BEGIN IMMEDIATE')
+    try{
+     if(others.length)sql('UPDATE challenge_work SET writer=0,review_revision=review_revision+1 WHERE challenge=? AND writer=1 AND student<>?').run(c.id,w.student)
+     sql('UPDATE challenge_work SET '+flag+'=?,review_revision=review_revision+1 WHERE challenge=? AND student=?').run(value,c.id,w.student)
+     db.exec('COMMIT')
+    }catch(e){db.exec('ROLLBACK');throw e}
+    return {ok:true,flags:touched.map(x=>({...sql('SELECT student,showcase,writer,archived,review_revision FROM challenge_work WHERE challenge=? AND student=?').get(c.id,x.student),priorRevision:x.review_revision}))}
+   }
    case 'review':{
     const c=challenge(b.challenge),w=getWork(b.challenge,b.student);require(c&&w?.submitted,'Submission not found.',404)
-    const publish=b.showcase===true||b.writer===true
+    const showcase=typeof b.showcase==='boolean'?b.showcase:!!w.showcase,writer=typeof b.writer==='boolean'?b.writer:!!w.writer
+    const publish=showcase||writer
+    if(b.writer===true&&!w.writer)require(!sql('SELECT 1 FROM challenge_work WHERE challenge=? AND writer=1 AND student<>?').get(c.id,w.student),'Select or replace Writer of the Week from the student list.',409)
     require(!publish||b.permission===true||w.showcase||w.writer,'Confirm permission to publish this student’s work.')
     const approved=!!w.approved||b.approved===true,publicNote=text(b.publicNote||'',2000)
     require(b.reviewRevision===w.review_revision,'Feedback changed. Refresh submissions before saving.',409)
@@ -256,7 +275,7 @@ export function createCommunity(db,{clock=Date.now,report,cutover=Infinity}){
     const review=reviewData(b.annotation,w,c,student,b.feedback),encoded=JSON.stringify(review),send=b.returnToStudent===true
     db.exec('BEGIN IMMEDIATE')
     try{
-     sql('UPDATE challenge_work SET teacher_draft=?,review_revision=review_revision+1,approved=?,showcase=?,writer=?,public_note=? WHERE challenge=? AND student=?').run(encoded,Number(approved),Number(b.showcase===true),Number(b.writer===true),publicNote,c.id,w.student)
+     sql('UPDATE challenge_work SET teacher_draft=?,review_revision=review_revision+1,approved=?,showcase=?,writer=?,public_note=? WHERE challenge=? AND student=?').run(encoded,Number(approved),Number(showcase),Number(writer),publicNote,c.id,w.student)
      if(send)sql('UPDATE challenge_work SET teacher_returned=?,returned_at=?,feedback_seen_at=NULL,feedback=?,showcase_reactions=? WHERE challenge=? AND student=?').run(encoded,at,review.feedback,JSON.stringify(publicEmojiReactions(w.body,review.body)),c.id,w.student)
      if(approved)award(w.student,c.id,'approved',100,at)
      db.exec('COMMIT')
