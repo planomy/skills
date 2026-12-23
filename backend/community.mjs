@@ -1,0 +1,177 @@
+import {weeklyWindow} from './weekly.mjs'
+const DAY=86400000,WEEK=7*DAY
+const words=s=>(s.match(/[\p{L}\p{N}]+(?:[’'-][\p{L}\p{N}]+)*/gu)||[]).length
+const parse=s=>JSON.parse(s)
+const str=(v,max)=>typeof v==='string'&&v.length<=max
+const date=t=>new Date(t+10*3600000).toISOString().slice(0,10)
+const require=(ok,message='Invalid request',status=400)=>{if(!ok)throw Object.assign(Error(message),{status})}
+const text=(v,max,required=false)=>{require(str(v,max)&&(!required||v.trim()),'Check the required fields.');return v.trim()}
+const id=v=>Number.isSafeInteger(v)&&v>0
+const validDate=v=>str(v,10)&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v
+const milestones={2:50,4:150,8:300,10:500}
+export function createCommunity(db,{clock=Date.now,report,cutover=Infinity}){
+ const sql=q=>db.prepare(q)
+ db.exec(`
+ CREATE TABLE IF NOT EXISTS hub_posts(id INTEGER PRIMARY KEY,kind TEXT NOT NULL,data TEXT NOT NULL);
+ CREATE TABLE IF NOT EXISTS challenge_terms(id INTEGER PRIMARY KEY,label TEXT NOT NULL,start INTEGER NOT NULL UNIQUE,revision INTEGER NOT NULL DEFAULT 0);
+ CREATE TABLE IF NOT EXISTS challenges(id INTEGER PRIMARY KEY,term INTEGER NOT NULL,slot INTEGER NOT NULL,data TEXT NOT NULL,revision INTEGER NOT NULL DEFAULT 0,UNIQUE(term,slot));
+ CREATE TABLE IF NOT EXISTS challenge_work(challenge INTEGER NOT NULL,student INTEGER NOT NULL,revision INTEGER NOT NULL DEFAULT 0,body TEXT NOT NULL,marks TEXT NOT NULL,submitted INTEGER,feedback TEXT NOT NULL DEFAULT '',approved INTEGER NOT NULL DEFAULT 0,showcase INTEGER NOT NULL DEFAULT 0,writer INTEGER NOT NULL DEFAULT 0,public_note TEXT NOT NULL DEFAULT '',PRIMARY KEY(challenge,student));
+ CREATE TABLE IF NOT EXISTS challenge_rewards(student INTEGER NOT NULL,challenge INTEGER NOT NULL,kind TEXT NOT NULL,points INTEGER NOT NULL,earned INTEGER NOT NULL,PRIMARY KEY(student,challenge,kind));
+ CREATE INDEX IF NOT EXISTS challenge_work_student ON challenge_work(student);
+ CREATE INDEX IF NOT EXISTS challenge_rewards_student ON challenge_rewards(student,earned);
+ `)
+ const band=u=>Math.floor((u.year-3)/2)
+ const getWork=(c,u)=>sql('SELECT * FROM challenge_work WHERE challenge=? AND student=?').get(c,u)
+ const asWork=w=>w?{revision:w.revision,body:w.body,marks:parse(w.marks),submitted:w.submitted,approved:!!w.approved,feedback:w.feedback}:null
+ const allChallenges=()=>sql('SELECT c.*,t.start,t.label FROM challenges c JOIN challenge_terms t ON t.id=c.term ORDER BY t.start,c.slot').all().map(r=>({...r,data:parse(r.data),release:r.start+r.slot*WEEK,close:r.start+(r.slot+1)*WEEK}))
+ const challenge=c=>allChallenges().find(x=>x.id===c)
+ const spec=(c,b)=>{const override=c.data.bands?.[b];return override?.enabled===false?null:{...c.data,...override,bands:undefined}}
+ const visible=(c,u)=>c.data.published&&spec(c,band(u))&&c.release>=u.created-WEEK
+ const active=(c,u,at)=>visible(c,u)&&c.release<=at&&at<c.close
+ const award=(u,c,kind,points,earned)=>sql('INSERT OR IGNORE INTO challenge_rewards VALUES(?,?,?,?,?)').run(u,c,kind,points,earned)
+ function participation(u,p,at){
+  const tasks=allChallenges().filter(c=>visible(c,u)&&c.release<=at)
+  let streak=0,best=0,current=null
+  const today=weeklyWindow(at,-1,cutover).start
+  for(const c of tasks){
+   const start=weeklyWindow(c.release+1000,-1,cutover).start
+   const first=today-start
+   const within=r=>r.day>=first&&r.day<first+7
+   const rounds=(p?.rounds||[]).filter(within).reduce((n,r)=>n+(r.completedCount??Number(r.completed===true)),0)
+   const paragraphs=(p?.paragraphs||[]).flatMap(r=>r.events||[]).filter(within).reduce((n,r)=>n+(r.completed||0),0)
+   const w=getWork(c.id,u.id),submitted=!!(w?.submitted&&w.submitted<=at&&w.submitted<c.close)
+   if(submitted)award(u.id,c.id,'submission',200,w.submitted)
+   const trifecta=rounds>=3&&paragraphs>=1&&submitted
+   if(trifecta){
+    streak++;best=Math.max(best,streak)
+    const earned=Math.min(at,c.close-1)
+    award(u.id,c.id,'trifecta',150,earned)
+    if(milestones[streak])award(u.id,c.id,'streak-'+streak,milestones[streak],earned)
+   }else if(at>=c.close)streak=0
+   if(at<c.close)current={rounds,paragraphs,submitted,trifecta,close:c.close}
+  }
+  const total=sql('SELECT COALESCE(SUM(points),0) AS n FROM challenge_rewards WHERE student=? AND earned<=?').get(u.id,at).n
+  return {current,streak,best,total}
+ }
+ function enrich(p,r,at){
+  const u=sql('SELECT id,year,created FROM students WHERE id=?').get(p.uid);if(!u)return r
+  const progress=participation(u,p,at)
+  const rewards=sql('SELECT * FROM challenge_rewards WHERE student=? AND earned<=?').all(u.id,at).filter(x=>weeklyWindow(x.earned,-1,cutover).start===r.start)
+  const bonus=rewards.reduce((n,x)=>n+x.points,0)
+  const submitted=rewards.some(x=>x.kind==='submission'),trifecta=rewards.some(x=>x.kind==='trifecta')
+  if(submitted||bonus){r.engaged=true;r.points+=bonus;r.community={submitted,trifecta,bonus,streak:progress.streak};r.encouragement=[r.encouragement,submitted?'You submitted your Weekly Challenge!':'',trifecta?'You completed your Weekly Trifecta!':''].filter(Boolean).join(' ')}
+  if(trifecta)r.awards.push({name:'Weekly Trifecta',detail:'For completing skills, a paragraph and the Weekly Challenge in one week.',symbol:'★',color:'#2455c5'})
+  return r
+ }
+ function offsets(uid,at){
+  const w=weeklyWindow(at,0,cutover)
+  return sql('SELECT earned FROM challenge_rewards WHERE student=? AND earned<=?').all(uid,at).map(x=>(w.start-weeklyWindow(x.earned,-1,cutover).start)/7).filter(x=>Number.isInteger(x)&&x>=0)
+ }
+ function student(u){
+  const at=clock(),p=report(u.id,at),progress=participation(u,p,at)
+  const tasks=allChallenges().filter(c=>visible(c,u)&&c.release<=at)
+  const own=tasks.filter(c=>c.close>at||getWork(c.id,u.id)?.submitted).map(c=>({id:c.id,title:c.data.title,genre:c.data.genre,release:c.release,close:c.close,slot:c.slot,term:c.label,spec:spec(c,band(u)),work:asWork(getWork(c.id,u.id)),current:at<c.close}))
+  const posts=sql('SELECT * FROM hub_posts ORDER BY id DESC').all().map(r=>({id:r.id,kind:r.kind,...parse(r.data)})).filter(r=>r.kind!=='event'||r.date>=date(at)).sort((a,b)=>Number(!!b.pinned)-Number(!!a.pinned)||(a.kind==='event'&&b.kind==='event'?a.date.localeCompare(b.date):b.id-a.id))
+  const showcased=sql('SELECT w.*,s.name,s.year FROM challenge_work w JOIN students s ON s.id=w.student WHERE w.submitted IS NOT NULL AND (w.showcase=1 OR w.writer=1) AND s.verified=1 AND s.paused=0 ORDER BY w.submitted DESC').all().map(w=>({first:w.name.split(' ')[0],year:w.year,body:w.body,marks:parse(w.marks),note:w.public_note,writer:!!w.writer,showcase:!!w.showcase,title:challenge(w.challenge)?.data.title||'',skills:spec(challenge(w.challenge),Math.floor((w.year-3)/2))?.skills||[]}))
+  return {tasks:own,progress,posts,showcased,at}
+ }
+ function adminView(){
+  const terms=sql('SELECT * FROM challenge_terms ORDER BY start DESC').all()
+  const tasks=allChallenges().map(c=>({...c,locked:sql('SELECT 1 FROM challenge_work WHERE challenge=? LIMIT 1').get(c.id)!=null,submissions:sql('SELECT COUNT(*) n FROM challenge_work WHERE challenge=? AND submitted IS NOT NULL').get(c.id).n}))
+  return {terms,tasks,posts:sql('SELECT * FROM hub_posts ORDER BY id DESC').all().map(r=>({id:r.id,kind:r.kind,...parse(r.data)})),at:clock()}
+ }
+ function validateSpec(v,base=false){
+  require(v&&typeof v==='object')
+  const min=Number(v.min),max=Number(v.max)
+  require(Number.isInteger(min)&&Number.isInteger(max)&&min>=10&&max>=min&&max<=1500,'Set a valid word range (10–1,500).')
+  require(Array.isArray(v.skills)&&v.skills.length>=1&&v.skills.length<=12&&new Set(v.skills).size===v.skills.length&&v.skills.every(k=>Number.isInteger(k)&&k>=0&&k<35),'Choose 1–12 distinct skills.')
+  return {min,max,skills:v.skills,enabled:v.enabled!==false}
+ }
+ function taskData(v){
+  const main=validateSpec(v,true)
+  const genre=text(v.genre,40,true);require(['Narrative','Persuasive','Informative','Analytical'].includes(genre))
+  const bands={};for(const [k,value] of Object.entries(v.bands||{})){require(/^[0-4]$/.test(k));bands[k]=value.enabled===false?{enabled:false}:validateSpec(value)}
+  const image=v.image||'';require(str(image,500000)&&(!image||/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(image)),'Choose a PNG, JPEG or WebP image under 350 KB.')
+  return {...main,title:text(v.title,120,true),genre,instructions:text(v.instructions,6000,true),image,bands,published:v.published===true}
+ }
+ function saveTask(b){
+  const t=sql('SELECT * FROM challenge_terms WHERE id=?').get(b.term)
+  require(t&&Number.isInteger(b.slot)&&b.slot>=0&&b.slot<10,'Invalid week.')
+  const old=sql('SELECT * FROM challenges WHERE term=? AND slot=?').get(t.id,b.slot)
+  require(!old||old.revision===b.revision,'Challenge changed; refresh first.',409)
+  require(!old||!sql('SELECT 1 FROM challenge_work WHERE challenge=? LIMIT 1').get(old.id),'Student drafts or submissions exist. Duplicate this challenge into a future slot to change requirements.',409)
+  require(t.start+(b.slot+1)*WEEK>clock(),'That week has closed.')
+  const data=taskData(b.data)
+  if(old)sql('UPDATE challenges SET data=?,revision=revision+1 WHERE id=?').run(JSON.stringify(data),old.id)
+  else sql('INSERT INTO challenges(term,slot,data) VALUES(?,?,?)').run(t.id,b.slot,JSON.stringify(data))
+ }
+ function adminAction(b){
+  const at=clock()
+  switch(b.action){
+   case 'admin':return adminView()
+   case 'term':{
+    require(validDate(b.start),'Choose a Sunday date.')
+    const start=Date.parse(b.start+'T07:00:00Z')
+    require(new Date(start).getUTCDay()===0,'The first challenge releases on Sunday at 5 pm Brisbane time.')
+    require(!sql('SELECT 1 FROM challenge_terms WHERE start<? AND start+?>?').get(start+10*WEEK,10*WEEK,start),'Term schedules cannot overlap.')
+    sql('INSERT INTO challenge_terms(label,start) VALUES(?,?)').run(text(b.label,60,true),start);break
+   }
+   case 'task':saveTask(b);break
+   case 'delete-task':{
+    const c=challenge(b.id);require(c&&c.release>at&&!sql('SELECT 1 FROM challenge_work WHERE challenge=?').get(c.id),'Only unused future challenges can be removed.')
+    sql('DELETE FROM challenges WHERE id=?').run(c.id);break
+   }
+   case 'reorder':{
+    const t=sql('SELECT * FROM challenge_terms WHERE id=?').get(b.term)
+    require(t&&t.revision===b.revision,'Planner changed; refresh.',409)
+    require(Array.isArray(b.order)&&b.order.length===10&&b.order.every(x=>x===null||id(x)),'Invalid order.')
+    const rows=allChallenges().filter(c=>c.term===t.id),requested=b.order.filter(Boolean)
+    require(requested.length===rows.length&&new Set(requested).size===rows.length&&rows.every(c=>requested.includes(c.id)),'Invalid challenge order.')
+    for(const c of rows){const next=b.order.indexOf(c.id);require(next===c.slot||(c.release>at&&t.start+next*WEEK>at&&!sql('SELECT 1 FROM challenge_work WHERE challenge=?').get(c.id)),'Released challenges cannot be moved.')}
+    db.exec('BEGIN IMMEDIATE');try{sql('UPDATE challenges SET slot=slot+20 WHERE term=?').run(t.id);b.order.forEach((v,i)=>{if(v)sql('UPDATE challenges SET slot=?,revision=revision+1 WHERE id=?').run(i,v)});sql('UPDATE challenge_terms SET revision=revision+1 WHERE id=?').run(t.id);db.exec('COMMIT')}catch(e){db.exec('ROLLBACK');throw e}break
+   }
+   case 'post':{
+    require(['announcement','event'].includes(b.kind))
+    const v=b.data||{},data={title:text(v.title,120,true),body:text(v.body||'',3000),pinned:v.pinned===true}
+    if(b.kind==='event'){require(validDate(v.date),'Choose an event date.');data.date=v.date;data.time=text(v.time||'',100);data.link=text(v.link||'',1000);if(data.link){let u;try{u=new URL(data.link)}catch{}require(u?.protocol==='https:'&&!u.username&&!u.password,'Use a valid HTTPS booking link.')}}
+    if(b.id){require(id(b.id)&&sql('SELECT 1 FROM hub_posts WHERE id=?').get(b.id));sql('UPDATE hub_posts SET kind=?,data=? WHERE id=?').run(b.kind,JSON.stringify(data),b.id)}else sql('INSERT INTO hub_posts(kind,data) VALUES(?,?)').run(b.kind,JSON.stringify(data))
+    break
+   }
+   case 'delete-post':require(id(b.id));sql('DELETE FROM hub_posts WHERE id=?').run(b.id);break
+   case 'submissions':{
+    const c=challenge(b.id);require(c,'Challenge not found.',404)
+    return {challenge:c,rows:sql('SELECT w.*,s.name,s.year FROM challenge_work w JOIN students s ON s.id=w.student WHERE w.challenge=? AND w.submitted IS NOT NULL ORDER BY s.name').all(c.id).map(w=>({...w,marks:parse(w.marks),spec:spec(c,Math.floor((w.year-3)/2))}))}
+   }
+   case 'review':{
+    const c=challenge(b.challenge),w=getWork(b.challenge,b.student);require(c&&w?.submitted,'Submission not found.',404)
+    const publish=b.showcase===true||b.writer===true
+    require(!publish||b.permission===true||w.showcase||w.writer,'Confirm permission to publish this student’s work.')
+    const approved=!!w.approved||b.approved===true
+    db.exec('BEGIN IMMEDIATE');try{sql('UPDATE challenge_work SET feedback=?,approved=?,showcase=?,writer=?,public_note=? WHERE challenge=? AND student=?').run(text(b.feedback||'',6000),Number(approved),Number(b.showcase===true),Number(b.writer===true),text(b.publicNote||'',2000),c.id,w.student);if(approved)award(w.student,c.id,'approved',100,at);db.exec('COMMIT')}catch(e){db.exec('ROLLBACK');throw e}
+    return {ok:true}
+   }
+   default:require(false,'Unknown admin operation.')
+  }
+  return adminView()
+ }
+ function studentAction(b,u){
+  if(b.action==='view')return student(u)
+  require(['draft','submit'].includes(b.action),'Unknown operation.')
+  const at=clock(),c=challenge(b.id);require(c&&visible(c,u),'Challenge not found.',404)
+  const w=getWork(c.id,u.id)
+  if(w?.submitted&&b.action==='submit')return {work:asWork(w),progress:participation(u,report(u.id,at),at)}
+  require(active(c,u,at)&&!w?.submitted,'This challenge is closed or already submitted.',409)
+  require((w?.revision||0)===b.revision,'Draft changed on another device. Reopen the challenge before saving.',409)
+  require(str(b.body,15000)&&Array.isArray(b.marks)&&b.marks.length<=100,'Writing is too long or annotations are invalid.')
+  const s=spec(c,band(u)),marks=b.marks.map(m=>{require(m&&Number.isInteger(m.skill)&&s.skills.includes(m.skill)&&Number.isInteger(m.start)&&Number.isInteger(m.end)&&m.start>=0&&m.end>m.start&&m.end<=b.body.length&&b.body.slice(m.start,m.end).trim(),'Invalid annotation.');return {skill:m.skill,start:m.start,end:m.end}})
+  if(b.action==='submit'){const n=words(b.body);require(n>=s.min&&n<=s.max,'Write '+s.min+'–'+s.max+' words before submitting.');require(s.skills.every(k=>marks.some(m=>m.skill===k)),'Annotate every required skill before submitting.')}
+  const rev=(w?.revision||0)+1,submitted=b.action==='submit'?at:null
+  db.exec('BEGIN IMMEDIATE');try{
+   sql('INSERT INTO challenge_work(challenge,student,revision,body,marks,submitted) VALUES(?,?,?,?,?,?) ON CONFLICT(challenge,student) DO UPDATE SET revision=excluded.revision,body=excluded.body,marks=excluded.marks,submitted=excluded.submitted').run(c.id,u.id,rev,b.body,JSON.stringify(marks),submitted)
+   if(submitted)award(u.id,c.id,'submission',200,at)
+   db.exec('COMMIT')
+  }catch(e){db.exec('ROLLBACK');throw e}
+  return {work:asWork(getWork(c.id,u.id)),...(submitted?{progress:participation(u,report(u.id,at),at)}:{})}
+ }
+ return {studentAction,adminAction,enrich,offsets,participation}
+}
