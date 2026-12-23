@@ -39,13 +39,12 @@ function studentShell(v){
  const side=document.getElementById('student-shell-nav'),enabled=!!live&&!live.admin;
  document.body.classList.toggle('student-shell',enabled);if(!side)return;
  side.hidden=!enabled;if(!enabled)return;
- const key=['home','play','paragraph'].includes(v)?'skills':v,item=ssItems.find(x=>x[0]===key)||ssItems[0];
+ const key=['home','play','paragraph'].includes(v)?'skills':v;
  if(side.dataset.page!==key){
   side.dataset.page=key;
   side.innerHTML='<div class=ss-nav-inner><div class=ss-brand><span>Mr C’s</span><span>Skills Lab</span><i></i></div><nav aria-label="Student menu">'+ssItems.map(([k,label,action])=>'<button type=button class="ss-nav-button'+(k===key?' active':'')+'" '+(k===key?'aria-current="page"':'')+' onclick="'+action+'">'+ssIcon(k)+'<span>'+label+'</span></button>').join('')+'</nav></div>';
  }
- const title=item[1],subtitle={hub:'Your writing community',skills:'Build your writing skills'}[key]||'';
- document.querySelector('header').innerHTML='<div class=ss-header-title><span class=ss-mobile-brand>Mr C’s Skills Lab</span><span class=ss-page-name>'+cwE(title)+'</span>'+(subtitle?'<span class=ss-page-sub>'+cwE(subtitle)+'</span>':'')+'</div><div class=ss-user><span class=ss-avatar aria-hidden=true>'+cwE(ssInitials(live.name))+'</span><span class=ss-user-name>'+cwE(live.name)+'</span><span id=save-status class=save-status role=status aria-live=polite></span>'+btn('Log out','logout()')+'</div>';
+ document.querySelector('header').innerHTML='<div class=ss-header-title><span class=ss-mobile-brand>Mr C’s Skills Lab</span></div><div class=ss-user><span class=ss-avatar aria-hidden=true>'+cwE(ssInitials(live.name))+'</span><span class=ss-user-name>'+cwE(live.name)+'</span><span id=save-status class=save-status role=status aria-live=polite></span>'+btn('Log out','logout()')+'</div>';
 }
 function hubIcon(k){return '<span class=hub-icon>'+ssIcon(k)+'</span>'}
 function cwTrifecta(p){
