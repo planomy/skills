@@ -223,20 +223,561 @@ const set2Explanations=[
   "The rejected phrase does not build uncertainty or anticipation through the specified technique."
 ];
 
-const set2Skills = Object.freeze([...Array(22).keys(),24,26,27]);
+// Completion of Set 2: fresh stop-word models and fresh examples for existing binary tasks.
+const set2StopModels=[
+  [
+    [
+      "The little mouse was able to squeeze through a crack that was in the wall.",
+      "The tiny mouse squeezed through a crack in the wall."
+    ],
+    [
+      "When the bell at the school rang, the children went running out to the oval.",
+      "When the school bell rang, children raced onto the oval."
+    ],
+    [
+      "There was a spider that was hanging from a thread in the corner of the room.",
+      "A spider dangled from a thread in the room's corner."
+    ],
+    [
+      "After the wind had died down, the boat was able to sail back to the shore.",
+      "After the wind eased, the boat sailed ashore."
+    ],
+    [
+      "With a piece of chalk that was blue, Ava drew a picture of a whale on the pavement.",
+      "With blue chalk, Ava drew a whale on the pavement."
+    ],
+    [
+      "The farmer was carrying a basket that was full of eggs from the shed.",
+      "The farmer carried a basket of eggs from the shed."
+    ],
+    [
+      "As the children were walking through the bush, they heard the sound of a kookaburra laughing.",
+      "Walking through the bush, the children heard a kookaburra laugh."
+    ],
+    [
+      "Beside the road there was a puddle that was getting bigger as the rain fell.",
+      "Beside the road, a puddle swelled in the rain."
+    ],
+    [
+      "The baby turtle was moving slowly in the direction of the sea.",
+      "The baby turtle crawled towards the sea."
+    ],
+    [
+      "Because the soil was very dry, Mia had to give the plants some water.",
+      "Because the soil was parched, Mia watered the plants."
+    ]
+  ],
+  [
+    [
+      "With a torch that was giving off only a little light, the explorers made their way into the cave.",
+      "With a faint torch beam, the explorers entered the cave."
+    ],
+    [
+      "The puppy that had been left out in the rain was shaking because it was cold.",
+      "Left in the rain, the puppy shivered with cold."
+    ],
+    [
+      "Although the current in the river was quite strong, the swimmers were able to reach the bank.",
+      "Despite the strong current, the swimmers reached the riverbank."
+    ],
+    [
+      "Across the surface of the ocean, the whales were coming up to get a breath of air.",
+      "Across the ocean, whales surfaced for air."
+    ],
+    [
+      "In order to stop the soil from being washed away, the volunteers planted grasses on the slope.",
+      "To prevent erosion, volunteers planted grasses on the slope."
+    ],
+    [
+      "After the competition was over, the team that had won was given a trophy made of silver.",
+      "After the competition, the winning team received a silver trophy."
+    ],
+    [
+      "A sound that was like a crack of thunder came from the tree that was falling.",
+      "A thunderous crack erupted from the falling tree."
+    ],
+    [
+      "Before the new bridge was built, the people who lived in the village had to travel across the river by boat.",
+      "Before the bridge's construction, villagers crossed the river by boat."
+    ],
+    [
+      "The temperature of the water in the container went down over the course of the afternoon.",
+      "Throughout the afternoon, the container's water cooled."
+    ],
+    [
+      "Having decided to help the shelter, the students began to collect blankets that were no longer needed.",
+      "Determined to help the shelter, students began collecting unwanted blankets."
+    ]
+  ],
+  [
+    [
+      "Along the banks of the creek, the plants that were growing there helped to provide shelter for insects.",
+      "Along the creek banks, vegetation sheltered insects."
+    ],
+    [
+      "As the amount of rainfall began to decrease, the level of water in the reservoir gradually went down.",
+      "As rainfall began decreasing, reservoir levels gradually fell."
+    ],
+    [
+      "With the help of records that had been kept by the settlers, the historians were able to find out when the settlement was established.",
+      "Using settlers' records, historians determined the settlement's founding date."
+    ],
+    [
+      "Although the design of the first model had a number of flaws, the engineers continued to make improvements to it.",
+      "Despite flaws in the initial model, engineers continued refining its design."
+    ],
+    [
+      "After the animals had been moved to a place that was safe, the volunteers began to repair the enclosures that had been damaged.",
+      "After the animals' relocation to safety, volunteers began repairing damaged enclosures."
+    ],
+    [
+      "The speaker made use of a personal story in order to show the audience the way the policy affected her family.",
+      "Using a personal story, the speaker illustrated the policy's impact on her family."
+    ],
+    [
+      "By making comparisons between the two sets of results, the students were able to identify a pattern that had not been noticed before.",
+      "Comparing both sets of results, students identified a previously unnoticed pattern."
+    ],
+    [
+      "Despite the fact that the protagonist was afraid of what might happen, she made the decision to tell the truth.",
+      "Despite fearing the consequences, the protagonist chose to tell the truth."
+    ],
+    [
+      "Throughout the course of the investigation, the detective found that there were differences between the accounts given by the witnesses.",
+      "Throughout the investigation, the detective identified discrepancies between witness accounts."
+    ],
+    [
+      "In response to the concerns that had been raised by residents, the council made changes to the design of the proposed park.",
+      "Responding to residents' concerns, the council revised the proposed park's design."
+    ]
+  ],
+  [
+    [
+      "Throughout the course of the film, the director makes use of recurring shots of empty rooms to reinforce the sense that the protagonist is isolated.",
+      "Throughout the film, recurring shots of empty rooms reinforce the protagonist's isolation."
+    ],
+    [
+      "Although the narrator gives the impression that he is being honest, the details that he leaves out of his account undermine his credibility.",
+      "Despite the narrator's apparent honesty, his omissions undermine his credibility."
+    ],
+    [
+      "Through the use of a contrast between the two families, the playwright draws attention to the differences in wealth that exist within society.",
+      "By contrasting the families, the playwright highlights societal wealth disparities."
+    ],
+    [
+      "As a result of the way in which the author changes the order of events, readers are encouraged to question the reliability of what they remember.",
+      "Disrupting chronology, the author encourages readers to question memory's reliability."
+    ],
+    [
+      "In the scene that comes at the end of the film, the silence of the character suggests that she has doubts about the decision she has made.",
+      "In the final scene, the character's silence suggests doubts about her decision."
+    ],
+    [
+      "Rather than giving the audience a solution that is clear, the director leaves the conflict in a state in which it has not been resolved.",
+      "Rather than offering clear closure, the director leaves the conflict unresolved."
+    ],
+    [
+      "By making repeated references to the image of a locked gate, the poet creates a feeling that the speaker has little freedom.",
+      "Recurring locked-gate imagery suggests the speaker's restricted freedom."
+    ],
+    [
+      "The writer uses a voice that is deliberately detached in order to encourage readers to examine the effects of the violence that occurs.",
+      "Deliberate narrative detachment encourages readers to examine violence's effects."
+    ],
+    [
+      "Despite the fact that the speech makes a promise of equality, the language that is used reinforces the divisions that already exist.",
+      "Despite promising equality, the speech reinforces existing divisions through its language."
+    ],
+    [
+      "When the character is faced with the possibility that she may lose the approval of her family, she begins to reconsider the choice she has made.",
+      "Facing potential familial disapproval, the character begins reconsidering her choice."
+    ]
+  ],
+  [
+    [
+      "Through the use of a structure in which events are not presented in chronological order, the novelist challenges the assumption that memories can be relied upon as accurate accounts of the past.",
+      "Through non-linear structure, the novelist challenges assumptions about memory's historical reliability."
+    ],
+    [
+      "Although the institution makes claims about the importance of treating people equally, the decisions that are made by its officials reveal the influence of privileges that have been inherited.",
+      "Despite professed egalitarianism, institutional decisions reveal inherited privilege's influence."
+    ],
+    [
+      "By making a comparison between the public statements of the protagonist and the actions that she takes in private, the narrative reveals the extent to which her ethical convictions are inconsistent.",
+      "Contrasting public statements with private conduct, the narrative exposes inconsistencies in the protagonist's ethical convictions."
+    ],
+    [
+      "In the sequence that brings the film to a close, the fact that the same image appears again complicates the idea that the conflict has been resolved.",
+      "In the closing sequence, recurring imagery complicates the conflict's apparent resolution."
+    ],
+    [
+      "Rather than presenting the character's journey as a process through which she achieves freedom, the text reveals the ways in which her pursuit of independence produces new forms of dependence.",
+      "Rather than depicting liberation, the text reveals how the character's pursuit of independence generates new dependencies."
+    ],
+    [
+      "With a narrative voice that is characterised by restraint, the author invites the reader to examine the way in which the character attempts to justify the choices that she has made.",
+      "Through restrained narration, the author invites scrutiny of the character's attempts at self-justification."
+    ],
+    [
+      "The poet makes repeated use of images that are associated with the natural environment in order to explore the way in which memories are passed from one generation to the next.",
+      "Recurring natural imagery allows the poet to explore memory's intergenerational transmission."
+    ],
+    [
+      "As the account that is given by the narrator begins to contradict the accounts of the other witnesses, his claim that he is an impartial observer becomes increasingly difficult to accept.",
+      "As competing testimonies contradict the narrator's account, his claim to impartiality becomes increasingly untenable."
+    ],
+    [
+      "Despite the fact that the protagonist appears to have challenged the established hierarchy, her acceptance of the rewards that it offers raises questions about the nature of her resistance.",
+      "Despite apparently challenging established hierarchy, the protagonist's acceptance of its rewards complicates her resistance."
+    ],
+    [
+      "By drawing attention to the distance that exists between the ideals that are expressed in the speech and the actions that are taken by the institution, the author exposes the hypocrisy that sustains its authority.",
+      "By highlighting disparities between professed ideals and institutional conduct, the author exposes the hypocrisy sustaining its authority."
+    ]
+  ]
+];
+const set2GrammarFresh=[
+  {
+    "1": [
+      "Choose the grammatically correct word. · Yesterday, both kittens __ asleep beneath the chair.",
+      "were",
+      "was",
+      "Both kittens is a plural subject, so use were."
+    ],
+    "2": [
+      "Choose the grammatically correct word. · Every evening, Ruby __ her pet rabbit.",
+      "feeds",
+      "feed",
+      "Ruby is a singular subject; feeds agrees with it."
+    ],
+    "4": [
+      "Choose the grammatically correct word. · Mum has __ the parcel already.",
+      "sent",
+      "sended",
+      "The past participle of send is sent."
+    ],
+    "5": [
+      "Choose the grammatically correct word. · Beneath the tree, three puppies __ sleeping.",
+      "are",
+      "is",
+      "Three puppies is plural; are agrees with it."
+    ],
+    "7": [
+      "Choose the complete sentence.",
+      "Under the verandah, the sleepy cat stretched.",
+      "Under the verandah beside the sleepy cat.",
+      "The second option has no complete main clause."
+    ],
+    "8": [
+      "Choose the correct pronoun.",
+      "After school, Noah and I visited the library.",
+      "After school, Noah and me visited the library.",
+      "Use I as part of the subject performing the action."
+    ],
+    "9": [
+      "Choose the sentence with consistent past tense.",
+      "Ella unlocked the door and stepped inside.",
+      "Ella unlocked the door and steps inside.",
+      "Both actions occurred in the past."
+    ]
+  },
+  {
+    "0": [
+      "Choose the grammatically correct word. · Beneath the stairs, a box of old photographs __ discovered yesterday.",
+      "was",
+      "were",
+      "The singular subject is a box, not photographs."
+    ],
+    "1": [
+      "Choose the grammatically correct word in formal written English. · Neither of the two answers __ correct in this example.",
+      "is",
+      "are",
+      "Neither takes singular agreement in this formal construction."
+    ],
+    "2": [
+      "Choose the grammatically correct word. · The choir has __ at three concerts this month.",
+      "sung",
+      "sang",
+      "Has requires the past participle sung."
+    ],
+    "3": [
+      "Choose the grammatically correct word. · Each of the garden plots __ a different variety of tomato.",
+      "contains",
+      "contain",
+      "Each is singular, so contains is correct."
+    ],
+    "5": [
+      "Choose the sentence with consistent past tense.",
+      "Gripping the rope, Ava climbed aboard, steadied herself and waved.",
+      "Gripping the rope, Ava climbed aboard, steadies herself and waved.",
+      "Climbed, steadied and waved maintain past tense."
+    ],
+    "6": [
+      "Choose the complete sentence.",
+      "Although the wind strengthened, the sailors continued towards the harbour.",
+      "Although the wind strengthened throughout the afternoon.",
+      "An although clause needs a main clause."
+    ],
+    "7": [
+      "Choose the sentence in which Ruby performs both actions.",
+      "Lifting the lid, Ruby discovered a tiny silver pendant.",
+      "Lifting the lid, a tiny silver pendant surprised Ruby.",
+      "The introductory action must describe Ruby, not the pendant."
+    ],
+    "8": [
+      "Choose the correct pronoun.",
+      "Before lunch, the coach spoke to Liam and me.",
+      "Before lunch, the coach spoke to Liam and I.",
+      "Me is the object of the preposition to."
+    ],
+    "9": [
+      "Choose the sentence meaning that exactly three photographs were selected.",
+      "Amelia selected only three photographs.",
+      "Only Amelia selected three photographs.",
+      "Only must modify three photographs, rather than Amelia."
+    ]
+  },
+  {
+    "0": [
+      "Choose the grammatically correct word. · Across the reserve, several populations of native birds __ steadily.",
+      "fluctuate",
+      "fluctuates",
+      "The plural subject populations requires fluctuate."
+    ],
+    "1": [
+      "Choose the grammatically correct word. · Each of the recorded temperatures __ a separate stage of the experiment.",
+      "represents",
+      "represent",
+      "Each is singular, even though temperatures is plural."
+    ],
+    "3": [
+      "Choose the complete sentence.",
+      "Despite repeated objections from residents, the council approved the revised proposal.",
+      "Despite repeated objections from residents regarding the revised proposal.",
+      "The introductory phrase requires a main clause."
+    ],
+    "4": [
+      "Choose the sentence in which the hikers enter the clearing.",
+      "Entering the clearing, the hikers encountered a herd of deer.",
+      "Entering the clearing, a herd of deer startled the hikers.",
+      "The opening action must attach to the hikers, who enter the clearing."
+    ],
+    "5": [
+      "Choose the sentence meaning the students used a magnifying glass.",
+      "Using a magnifying glass, the students examined the insect's wings.",
+      "Using a magnifying glass, the insect's wings were examined by the students.",
+      "The opening participial phrase needs the students as its grammatical subject."
+    ],
+    "6": [
+      "Choose the parallel structure.",
+      "To restore the creek, volunteers removed rubbish, planted reeds and monitored water quality.",
+      "To restore the creek, volunteers removed rubbish, planting reeds and monitored water quality.",
+      "The three coordinated actions need matching past-tense verbs."
+    ],
+    "7": [
+      "Choose the logical comparison.",
+      "During the trial, the temperature of the shaded container was lower than that of the exposed container.",
+      "During the trial, the temperature of the shaded container was lower than the exposed container.",
+      "Compare temperature with temperature, not with a container."
+    ],
+    "8": [
+      "Choose the sentence clearly identifying Priya as the person who apologised.",
+      "When Priya met Sophie, Priya apologised for the mistake.",
+      "When Priya met Sophie, she apologised for the mistake.",
+      "Repeating Priya removes the ambiguity of she."
+    ],
+    "9": [
+      "Choose the sentence maintaining past tense in a narrative.",
+      "With a map tucked beneath his arm, Ethan crossed the platform and boarded the train.",
+      "With a map tucked beneath his arm, Ethan crossed the platform and boards the train.",
+      "Crossed and boarded maintain consistent narrative past tense."
+    ]
+  },
+  {
+    "0": [
+      "Choose the grammatically correct word. · Throughout the play, the contrast between the two protagonists __ the central conflict.",
+      "intensifies",
+      "intensify",
+      "The subject is contrast, which is singular."
+    ],
+    "1": [
+      "Choose the grammatically correct word in formal written English. · Neither of the two proposed readings __ the narrator's final admission.",
+      "explains",
+      "explain",
+      "Neither takes singular agreement in this formal construction."
+    ],
+    "2": [
+      "Choose the sentence in which readers examine the final paragraph.",
+      "By examining the final paragraph, readers can identify a shift in tone.",
+      "By examining the final paragraph, a shift in tone becomes apparent.",
+      "Readers, not a shift in tone, perform the examination."
+    ],
+    "3": [
+      "Choose the parallel structure.",
+      "Through his argument, the speaker seeks to inform, persuade and inspire the audience.",
+      "Through his argument, the speaker seeks to inform, persuade and inspiring the audience.",
+      "The verbs following to must share the same base form."
+    ],
+    "4": [
+      "Choose the logical comparison.",
+      "Unlike the antagonist's account, the narrator's recollections contain several inconsistencies.",
+      "Unlike the antagonist, the narrator's recollections contain several inconsistencies.",
+      "Compare accounts or recollections, not recollections with a person."
+    ],
+    "5": [
+      "Choose the complete analytical sentence.",
+      "While the director establishes an atmosphere of unease, the soundtrack introduces a contrasting sense of calm.",
+      "While the director establishes an atmosphere of unease through the opening sequence.",
+      "The while clause must be connected to a complete main clause."
+    ],
+    "6": [
+      "Choose the sentence clearly identifying the poet as the person employing symbolism.",
+      "Employing images of decay, the poet questions the permanence of authority.",
+      "Employing images of decay, the permanence of authority is questioned.",
+      "The opening action needs an explicit subject: the poet."
+    ],
+    "7": [
+      "Choose the sentence meaning the critic questions exactly two claims.",
+      "The critic questions only two claims.",
+      "Only the critic questions two claims.",
+      "Only modifies the number of claims, not the critic."
+    ],
+    "8": [
+      "Choose the sentence maintaining the literary present tense.",
+      "As the narrative unfolds, the protagonist questions her allegiance and confronts her former mentor.",
+      "As the narrative unfolds, the protagonist questions her allegiance and confronted her former mentor.",
+      "Questions and confronts maintain literary present tense."
+    ],
+    "9": [
+      "Choose the sentence clearly identifying the brother as the person who feels betrayed.",
+      "When the narrator confronts his brother, his brother feels betrayed.",
+      "When the narrator confronts his brother, he feels betrayed.",
+      "The explicit noun phrase identifies the brother rather than leaving he ambiguous."
+    ]
+  },
+  {
+    "0": [
+      "Choose the grammatically correct word. · The interplay between irony and symbolism __ the text's apparent moral certainty.",
+      "destabilises",
+      "destabilise",
+      "Interplay is the singular head of the subject."
+    ],
+    "1": [
+      "Choose the grammatically correct word. · Each of the narrator's contradictory recollections __ a different version of the past.",
+      "constructs",
+      "construct",
+      "Each requires singular agreement, not agreement with recollections."
+    ],
+    "2": [
+      "Choose the logical comparison.",
+      "The director's treatment of memory is more fragmented than the novelist's.",
+      "The director's treatment of memory is more fragmented than the novelist.",
+      "Compare the two treatments of memory, rather than a treatment with a person."
+    ],
+    "3": [
+      "Choose the sentence in which the critic interprets the imagery.",
+      "By interpreting the recurring imagery, the critic identifies tensions beneath the text's apparent resolution.",
+      "By interpreting the recurring imagery, tensions beneath the text's apparent resolution become evident.",
+      "The critic must be the grammatical subject performing the interpretation."
+    ],
+    "4": [
+      "Choose the parallel structure.",
+      "Through its fragmented narrative, the memoir challenges inherited myths, exposes selective recollection and interrogates personal responsibility.",
+      "Through its fragmented narrative, the memoir challenges inherited myths, exposes selective recollection and interrogating personal responsibility.",
+      "The three coordinated verbs require the same finite form."
+    ],
+    "5": [
+      "Choose the complete analytical sentence.",
+      "Although the narrator acknowledges his complicity, his subsequent omissions complicate that admission.",
+      "Although the narrator acknowledges his complicity and subsequently omits crucial details.",
+      "A subordinate although clause cannot stand alone as a complete sentence."
+    ],
+    "6": [
+      "Choose the sentence in which the protagonist confronts her past.",
+      "Confronting her past, the protagonist reconsiders the institution's authority.",
+      "Confronting her past, the institution's authority becomes questionable.",
+      "The opening action must attach to the protagonist, not authority."
+    ],
+    "7": [
+      "Choose the sentence meaning the critic doubts the accuracy of the interpretation, not whether an interpretation exists.",
+      "The critic questions how accurate the interpretation is.",
+      "The critic questions whether an interpretation exists.",
+      "How accurate questions quality; whether an interpretation exists questions existence."
+    ],
+    "8": [
+      "Choose the sentence clearly identifying the official as the person concealing information.",
+      "When the official interviewed the investigator, the official concealed relevant information.",
+      "When the official interviewed the investigator, he concealed relevant information.",
+      "Naming the official eliminates the ambiguity of he."
+    ],
+    "9": [
+      "Choose the sentence maintaining consistent literary present tense.",
+      "Through conflicting testimonies, the narrative interrogates institutional authority and exposes the limits of objective truth.",
+      "Through conflicting testimonies, the narrative interrogates institutional authority and exposed the limits of objective truth.",
+      "Interrogates and exposes maintain literary present."
+    ]
+  }
+];
+const set2PunctuationFresh={
+  "3:6": [
+    "Only the witnesses who saw the incident were questioned. · Which sentence communicates this meaning?",
+    "Witnesses who saw the incident were questioned.",
+    "Witnesses, who saw the incident, were questioned.",
+    "The restrictive clause identifies which witnesses were questioned. Commas would imply that all witnesses saw the incident."
+  ],
+  "4:5": [
+    "In the novel, only those officials who accept bribes face prosecution. · Which sentence accurately communicates this meaning?",
+    "Officials who accept bribes face prosecution.",
+    "Officials, who accept bribes, face prosecution.",
+    "No commas are needed around an essential identifying clause. Commas would present accepting bribes as extra information about all officials."
+  ]
+};
+Object.assign(set2Directions,{
+  "22": "Identify every stop word, then reproduce the improved model. Compare the word counts; keep necessary grammatical words.",
+  "23": "Choose the most concise rewrite that retains all significant information. Shorter is not always better.",
+  "25": "Choose the sentence whose main function matches the requested author sentence type.",
+  "28": "Choose the opening that demonstrates the specified persuasive hook.",
+  "29": "Choose the connective or continuation that expresses the logical relationship between the ideas.",
+  "30": "Choose the expression that best demonstrates the specified persuasive device.",
+  "31": "Choose the modality that matches the intended obligation, permission, probability or certainty.",
+  "32": "Choose the evidence, interpretation or explanation that directly supports the claim. Practice examples and data are fictional.",
+  "33": "Choose the punctuation mark or sentence that communicates the requested meaning correctly.",
+  "34": "Choose the grammatical word or construction that meets the instruction."
+});
+Object.assign(set2Explanations,{
+  "23": "Preserve significant information while removing unnecessary wording.",
+  "25": "The rejected sentence performs a different primary narrative function.",
+  "28": "The rejected opening uses a different technique from the requested hook.",
+  "29": "The rejected connective or continuation signals a different logical relationship.",
+  "30": "The rejected expression does not demonstrate the requested persuasive device as clearly.",
+  "31": "The rejected choice changes the intended strength, certainty or obligation of the claim.",
+  "32": "The rejected choice is less directly relevant, overstates the evidence or repeats it without sufficient explanation.",
+  "33": "The rejected punctuation does not satisfy the stated grammatical or meaning requirement.",
+  "34": "The rejected construction does not satisfy the stated grammatical or meaning requirement."
+});
+const set2Skills=Object.freeze(Array.from({length:35},(_,i)=>i));
 const set2Offset = 2000000;
 const isSet2Id = id => Number.isInteger(id)&&id>=set2Offset&&id<set2Offset+1750&&set2Skills.includes(Math.floor((id-set2Offset)%350/10));
 function practiceSet2(band,first=practiceBank(band)){
  const out={};
  for(const skill of set2Skills){
   const source=first[skill];
+  if(skill===22){
+   out[skill]={tip:set2Directions[skill]+(band===4?' Aim for approximately 28% stop words in analytical writing, as a guide rather than a rigid rule.':''),items:set2StopModels[band].map(([prompt,answer])=>({prompt,answer,also:[],clue:'Identify the stop words, then reproduce the model.',stopActivity:true,set2:true}))};
+   continue;
+  }
   const distractors=set2Distractors[skill]?.[band]?.split('|');
   if(distractors&&distractors.length!==10)throw Error('Set 2 distractor count '+band+'/'+skill);
   out[skill]={tip:set2Directions[skill],items:source.items.map((q,row)=>{
-   const wrong=distractors?distractors[row]:q.wrong[0];
+   const fresh=skill===34?set2GrammarFresh[band][row]:skill===33?set2PunctuationFresh[band+':'+row]:null;
+   if(fresh){
+    const [prompt,answer,wrong,wrongFeedback]=fresh;
+    return {prompt,answer,wrong:[wrong],set2:true,wrongFeedback,correctFeedback:''};
+   }
+   const wrong=distractors?distractors[row]:q.wrong[skill===23?row%2:0];
    const accepted=[q.answer,...(q.allValid?q.wrong||[]:[]),...(q.also||[])];
    if(!wrong||accepted.some(a=>a.trim().toLowerCase()===wrong.trim().toLowerCase()))throw Error('Set 2 conflicting alternative '+band+'/'+skill+'/'+row);
-   return {prompt:q.prompt,answer:q.answer,wrong:[wrong],set2:true,wrongFeedback:(!distractors&&q.feedback?.[wrong])||set2Explanations[skill],correctFeedback:q.feedback?.[q.answer]||''};
+   return {prompt:q.prompt,answer:q.answer,wrong:[wrong],set2:true,wrongFeedback:(!distractors&&(q.explanation?.[wrong]||q.feedback?.[wrong]))||set2Explanations[skill],correctFeedback:q.explanation?.[q.answer]||q.feedback?.[q.answer]||''};
   })};
  }
  return out;
