@@ -1,4 +1,4 @@
-import {weeklyWindow,reportingDay} from './weekly.mjs'
+import {weeklyWindow,reportingDay,nextSundayCutoff} from './weekly.mjs'
 const DAY=86400000,WEEK=7*DAY
 const words=s=>(s.match(/[\p{L}\p{N}]+(?:[’'-][\p{L}\p{N}]+)*/gu)||[]).length
 const parse=s=>JSON.parse(s)
@@ -17,9 +17,38 @@ export function createCommunity(db,{clock=Date.now,report,cutover=Infinity}){
  CREATE TABLE IF NOT EXISTS challenges(id INTEGER PRIMARY KEY,term INTEGER NOT NULL,slot INTEGER NOT NULL,data TEXT NOT NULL,revision INTEGER NOT NULL DEFAULT 0,UNIQUE(term,slot));
  CREATE TABLE IF NOT EXISTS challenge_work(challenge INTEGER NOT NULL,student INTEGER NOT NULL,revision INTEGER NOT NULL DEFAULT 0,body TEXT NOT NULL,marks TEXT NOT NULL,submitted INTEGER,feedback TEXT NOT NULL DEFAULT '',approved INTEGER NOT NULL DEFAULT 0,showcase INTEGER NOT NULL DEFAULT 0,writer INTEGER NOT NULL DEFAULT 0,public_note TEXT NOT NULL DEFAULT '',PRIMARY KEY(challenge,student));
  CREATE TABLE IF NOT EXISTS challenge_rewards(student INTEGER NOT NULL,challenge INTEGER NOT NULL,kind TEXT NOT NULL,points INTEGER NOT NULL,earned INTEGER NOT NULL,PRIMARY KEY(student,challenge,kind));
+ CREATE TABLE IF NOT EXISTS challenge_id_sequences(name TEXT PRIMARY KEY,last INTEGER NOT NULL);
  CREATE INDEX IF NOT EXISTS challenge_work_student ON challenge_work(student);
  CREATE INDEX IF NOT EXISTS challenge_rewards_student ON challenge_rewards(student,earned);
  `)
+ // Existing planners retain their ten weeks; a standalone current-week planner occupies just one.
+ if(!sql('PRAGMA table_info(challenge_terms)').all().some(x=>x.name==='weeks'))db.exec('ALTER TABLE challenge_terms ADD COLUMN weeks INTEGER NOT NULL DEFAULT 10')
+ sql("INSERT OR IGNORE INTO challenge_id_sequences SELECT 'term',COALESCE(MAX(id),0) FROM challenge_terms").run()
+ sql("INSERT OR IGNORE INTO challenge_id_sequences SELECT 'task',MAX(COALESCE((SELECT MAX(id) FROM challenges),0),COALESCE((SELECT MAX(challenge) FROM challenge_work),0),COALESCE((SELECT MAX(challenge) FROM challenge_rewards),0))").run()
+ const nextId=name=>sql('UPDATE challenge_id_sequences SET last=last+1 WHERE name=? RETURNING last').get(name).last
+ const createTerm=(label,start,weeks=10)=>{
+  require(!sql('SELECT 1 FROM challenge_terms WHERE start<? AND start+weeks*?>?').get(start+weeks*WEEK,WEEK,start),'Term schedules cannot overlap.')
+  const id=nextId('term')
+  sql('INSERT INTO challenge_terms(id,label,start,weeks) VALUES(?,?,?,?)').run(id,label,start,weeks)
+  return id
+ }
+ const isProtected=c=>!!(sql('SELECT 1 FROM challenge_work WHERE challenge=? LIMIT 1').get(c)||sql('SELECT 1 FROM challenge_rewards WHERE challenge=? LIMIT 1').get(c))
+ const removeTasks=(term,ids,revision)=>{
+  db.exec('BEGIN IMMEDIATE')
+  try{
+   const t=sql('SELECT * FROM challenge_terms WHERE id=?').get(term)
+   require(t&&t.revision===revision,'Planner changed; refresh first.',409)
+   require(Array.isArray(ids)&&ids.every(id)&&new Set(ids).size===ids.length,'Invalid challenge selection.')
+   const rows=sql('SELECT id FROM challenges WHERE term=?').all(term)
+   require(ids.length>0||rows.length===0,'Select challenges to remove.')
+   require(ids.every(x=>rows.some(r=>r.id===x)),'Planner changed; refresh first.',409)
+   require(ids.every(x=>!isProtected(x)),'Student drafts, submissions or rewards exist. Those challenges cannot be removed.',409)
+   for(const x of ids)sql('DELETE FROM challenges WHERE id=? AND term=?').run(x,term)
+   if(rows.length===ids.length)sql('DELETE FROM challenge_terms WHERE id=?').run(term)
+   else sql('UPDATE challenge_terms SET revision=revision+1 WHERE id=?').run(term)
+   db.exec('COMMIT')
+  }catch(e){db.exec('ROLLBACK');throw e}
+ }
  const band=u=>Math.floor((u.year-3)/2)
  const getWork=(c,u)=>sql('SELECT * FROM challenge_work WHERE challenge=? AND student=?').get(c,u)
  const asWork=w=>w?{revision:w.revision,body:w.body,marks:parse(w.marks),submitted:w.submitted,approved:!!w.approved,feedback:w.feedback}:null
@@ -77,7 +106,7 @@ export function createCommunity(db,{clock=Date.now,report,cutover=Infinity}){
  }
  function adminView(){
   const terms=sql('SELECT * FROM challenge_terms ORDER BY start DESC').all()
-  const tasks=allChallenges().map(c=>({...c,locked:sql('SELECT 1 FROM challenge_work WHERE challenge=? LIMIT 1').get(c.id)!=null,submissions:sql('SELECT COUNT(*) n FROM challenge_work WHERE challenge=? AND submitted IS NOT NULL').get(c.id).n}))
+  const tasks=allChallenges().map(c=>({...c,locked:isProtected(c.id),submissions:sql('SELECT COUNT(*) n FROM challenge_work WHERE challenge=? AND submitted IS NOT NULL').get(c.id).n}))
   return {terms,tasks,posts:sql('SELECT * FROM hub_posts ORDER BY id DESC').all().map(r=>({id:r.id,kind:r.kind,...parse(r.data)})),at:clock()}
  }
  function validateSpec(v,base=false){
@@ -96,14 +125,14 @@ export function createCommunity(db,{clock=Date.now,report,cutover=Infinity}){
  }
  function saveTask(b){
   const t=sql('SELECT * FROM challenge_terms WHERE id=?').get(b.term)
-  require(t&&Number.isInteger(b.slot)&&b.slot>=0&&b.slot<10,'Invalid week.')
+  require(t&&Number.isInteger(b.slot)&&b.slot>=0&&b.slot<t.weeks,'Invalid week.')
   const old=sql('SELECT * FROM challenges WHERE term=? AND slot=?').get(t.id,b.slot)
   require(!old||old.revision===b.revision,'Challenge changed; refresh first.',409)
-  require(!old||!sql('SELECT 1 FROM challenge_work WHERE challenge=? LIMIT 1').get(old.id),'Student drafts or submissions exist. Duplicate this challenge into a future slot to change requirements.',409)
+  require(!old||!isProtected(old.id),'Student drafts or submissions exist. Duplicate this challenge into a future slot to change requirements.',409)
   require(t.start+(b.slot+1)*WEEK>clock(),'That week has closed.')
   const data=taskData(b.data)
   if(old)sql('UPDATE challenges SET data=?,revision=revision+1 WHERE id=?').run(JSON.stringify(data),old.id)
-  else sql('INSERT INTO challenges(term,slot,data) VALUES(?,?,?)').run(t.id,b.slot,JSON.stringify(data))
+  else sql('INSERT INTO challenges(id,term,slot,data) VALUES(?,?,?,?)').run(nextId('task'),t.id,b.slot,JSON.stringify(data))
   sql('UPDATE challenge_terms SET revision=revision+1 WHERE id=?').run(t.id)
  }
  function adminAction(b){
@@ -114,21 +143,28 @@ export function createCommunity(db,{clock=Date.now,report,cutover=Infinity}){
     require(validDate(b.start),'Choose a Sunday date.')
     const start=Date.parse(b.start+'T07:00:00Z')
     require(new Date(start).getUTCDay()===0,'The first challenge releases on Sunday at 5 pm Brisbane time.')
-    require(!sql('SELECT 1 FROM challenge_terms WHERE start<? AND start+?>?').get(start+10*WEEK,10*WEEK,start),'Term schedules cannot overlap.')
-    sql('INSERT INTO challenge_terms(label,start) VALUES(?,?)').run(text(b.label,60,true),start);break
+    createTerm(text(b.label,60,true),start);break
+   }
+   case 'current-term':{
+    const start=nextSundayCutoff(at)-WEEK
+    const existing=sql('SELECT * FROM challenge_terms WHERE start<=? AND start+weeks*?>?').get(start,WEEK,start)
+    const currentTerm=existing?.id??createTerm('Week of '+date(start),start,1)
+    return {...adminView(),currentTerm}
    }
    case 'task':saveTask(b);break
+   case 'delete-tasks':removeTasks(b.term,b.ids,b.revision);break
    case 'delete-task':{
-    const c=challenge(b.id);require(c&&c.release>at&&!sql('SELECT 1 FROM challenge_work WHERE challenge=?').get(c.id),'Only unused future challenges can be removed.')
-    sql('DELETE FROM challenges WHERE id=?').run(c.id);sql('UPDATE challenge_terms SET revision=revision+1 WHERE id=?').run(c.term);break
+    const c=challenge(b.id);require(c,'Challenge not found.',404)
+    const t=sql('SELECT * FROM challenge_terms WHERE id=?').get(c.term)
+    removeTasks(t.id,[c.id],t.revision);break
    }
    case 'reorder':{
     const t=sql('SELECT * FROM challenge_terms WHERE id=?').get(b.term)
     require(t&&t.revision===b.revision,'Planner changed; refresh.',409)
-    require(Array.isArray(b.order)&&b.order.length===10&&b.order.every(x=>x===null||id(x)),'Invalid order.')
+    require(Array.isArray(b.order)&&b.order.length===t.weeks&&b.order.every(x=>x===null||id(x)),'Invalid order.')
     const rows=allChallenges().filter(c=>c.term===t.id),requested=b.order.filter(Boolean)
     require(requested.length===rows.length&&new Set(requested).size===rows.length&&rows.every(c=>requested.includes(c.id)),'Invalid challenge order.')
-    for(const c of rows){const next=b.order.indexOf(c.id);require(next===c.slot||(c.release>at&&t.start+next*WEEK>at&&!sql('SELECT 1 FROM challenge_work WHERE challenge=?').get(c.id)),'Released challenges cannot be moved.')}
+    for(const c of rows){const next=b.order.indexOf(c.id);require(next===c.slot||(c.release>at&&t.start+next*WEEK>at&&!isProtected(c.id)),'Released challenges cannot be moved.')}
     db.exec('BEGIN IMMEDIATE');try{sql('UPDATE challenges SET slot=slot+20 WHERE term=?').run(t.id);b.order.forEach((v,i)=>{if(v)sql('UPDATE challenges SET slot=?,revision=revision+1 WHERE id=?').run(i,v)});sql('UPDATE challenge_terms SET revision=revision+1 WHERE id=?').run(t.id);db.exec('COMMIT')}catch(e){db.exec('ROLLBACK');throw e}break
    }
    case 'post':{

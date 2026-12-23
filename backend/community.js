@@ -179,20 +179,54 @@ async function cwSavePost(event,kind,id){event.preventDefault();const f=event.cu
 async function cwDeletePost(id){if(confirm('Remove this post from The Hub?'))await cwAdminAction('delete-post',{id})}
 function cwTermNew(){cwModal('New term planner','<form class=cw-form onsubmit="cwCreateTerm(event)">'+cwField('Term name','label','Term 1 · '+new Date().getFullYear(),'text',true)+cwField('First release date (Sunday)','start','','date',true)+'<small>Ten weekly slots, released Sunday 5 pm Brisbane time. Leave a slot unpublished for a break.</small><button class=blue>Create term</button></form>')}
 async function cwCreateTerm(event){event.preventDefault();const data=Object.fromEntries(new FormData(event.currentTarget));const r=await cwAdminAction('term',data);if(r){cw.term=r.terms.find(t=>t.label===data.label&&cwDay(t.start)===data.start)?.id??r.terms[0].id;document.querySelector('dialog').close();teacherView()}}
+function cwAddChallenge(){
+ const data=cw.admin,term=data?.terms.find(t=>t.id===cw.term)
+ if(!data)return
+ const slots=term?Array.from({length:term.weeks},(_,i)=>i).filter(i=>!data.tasks.some(t=>t.term===term.id&&t.slot===i)&&term.start+i*604800000>data.at):[]
+ cwModal('Add challenge','<form class=cw-form onsubmit="cwAddChoice(event)"><label>Release week <select name=slot><option value=current>Current week — publish now</option>'+slots.map(i=>'<option value="'+i+'">Week '+(i+1)+' · '+cwDay(term.start+i*604800000)+'</option>').join('')+'</select></label><small>Challenges close at 5 pm Brisbane time on Sunday.</small><button class=blue>Continue</button></form>')
+}
+async function cwAddChoice(event){
+ event.preventDefault()
+ const slot=new FormData(event.currentTarget).get('slot')
+ if(slot!=='current'){cwTaskEdit(Number(slot));return}
+ const r=await cwAdminAction('current-term')
+ if(!r)return
+ cw.term=r.currentTerm
+ const term=r.terms.find(t=>t.id===cw.term),i=Math.floor((r.at-term.start)/604800000)
+ const task=r.tasks.find(t=>t.term===term.id&&t.slot===i)
+ teacherView()
+ if(task?.locked){document.querySelector('dialog').close();alert('This week already has a challenge with student work or rewards.');return}
+ cwTaskEdit(i)
+}
+function cwSelectedTasks(){return [...document.querySelectorAll('.cw-task-select:checked')].map(el=>Number(el.value))}
+function cwUpdateSelection(){
+ const boxes=[...document.querySelectorAll('.cw-task-select:not(:disabled)')],n=cwSelectedTasks().length,all=document.querySelector('#cw-select-all'),del=document.querySelector('#cw-delete-selected')
+ if(all){all.checked=boxes.length>0&&n===boxes.length;all.indeterminate=n>0&&n<boxes.length}
+ if(del){del.disabled=n===0;del.textContent='Delete selected ('+n+')'}
+}
+function cwSelectAll(el){document.querySelectorAll('.cw-task-select:not(:disabled)').forEach(box=>box.checked=el.checked);cwUpdateSelection()}
+async function cwDeleteSelected(empty=false){
+ const term=cw.admin?.terms.find(t=>t.id===cw.term);if(!term)return
+ const ids=empty?[]:cwSelectedTasks(),tasks=cw.admin.tasks.filter(t=>t.term===term.id)
+ if(!empty&&!ids.length)return
+ const removingTerm=tasks.length===ids.length
+ if(!confirm(removingTerm?'Delete this term and all its unused challenges?':'Delete '+ids.length+' selected challenge(s)? Other weeks will stay in place.'))return
+ await cwAdminAction('delete-tasks',{term:term.id,revision:term.revision,ids})
+}
 function cwAdminChallenge(){
  const data=cw.admin,term=data?.terms.find(t=>t.id===cw.term)
  if(cw.review)return cwReviewView()
  const tasks=data?.tasks.filter(x=>x.term===cw.term)||[]
- const top='<div class=cw-actions>'+btn('New term','cwTermNew()','blue')+btn('Refresh','cwAdminLoad()')+(data?.terms.length?'<label>Term <select onchange="cw.term=Number(this.value);teacherView()">'+data.terms.map(t=>'<option value="'+t.id+'" '+(t.id===cw.term?'selected':'')+'>'+cwE(t.label)+'</option>').join('')+'</select></label>':'')+'</div>'
- if(!term)return top+'<div class=cw-card><h3>Plan your term</h3><p>Create a ten-week term to prepare and schedule challenges in advance.</p></div>'
- return top+'<section class=cw-card><div class=cw-planner-head><div><h3>'+cwE(term.label)+'</h3><small>'+tasks.length+' / 10 prepared · '+tasks.filter(c=>c.data.published).length+' scheduled</small></div><small>Drag future rows to reorder · arrows work on touchscreens</small></div><div class=cw-planner>'+Array.from({length:10},(_,i)=>{
+ const top='<div class=cw-actions>'+btn('New term','cwTermNew()')+btn('Add challenge','cwAddChallenge()','blue')+btn('Refresh','cwAdminLoad()')+(data?.terms.length?'<label>Term <select onchange="cw.term=Number(this.value);teacherView()">'+data.terms.map(t=>'<option value="'+t.id+'" '+(t.id===cw.term?'selected':'')+'>'+cwE(t.label)+'</option>').join('')+'</select></label>':'')+'</div>'
+ if(!term)return top+'<div class=cw-card><h3>Plan your term</h3><p>Create a term to schedule challenges in advance, or add a challenge for this week.</p></div>'
+ return top+'<section class=cw-card><div class=cw-planner-head><div><h3>'+cwE(term.label)+'</h3><small>'+tasks.length+' / '+term.weeks+' prepared · '+tasks.filter(c=>c.data.published).length+' scheduled</small></div><small>Drag future rows to reorder · arrows work on touchscreens</small></div><div class=cw-actions cw-bulk-actions>'+(tasks.length?'<label class=cw-inline><input id=cw-select-all type=checkbox onchange="cwSelectAll(this)" '+(!tasks.some(t=>!t.locked)?'disabled':'')+'> Select all</label><button class=cw-delete id=cw-delete-selected disabled onclick="cwDeleteSelected()">Delete selected (0)</button>'+(tasks.some(t=>t.locked)?'<small>Challenges with student work or rewards are protected.</small>':''):'<button class=cw-delete onclick="cwDeleteSelected(true)">Delete term</button>')+'</div><div class=cw-planner>'+Array.from({length:term.weeks},(_,i)=>{
   const t=tasks.find(x=>x.slot===i),release=term.start+i*604800000,closed=release+604800000<=data.at,future=release>data.at,locked=t?.locked||closed
-  return '<div class=cw-plan-row '+(future?'draggable=true ondragstart="cw.drag='+i+';event.dataTransfer.setData(\'text/plain\',\''+i+'\')" ondragover="event.preventDefault()" ondrop="cwDrop(event,'+i+')"':'')+'><span class=cw-grip>'+ (future?'⠿':'·')+'</span><div class=cw-week><b>W'+(i+1)+'</b><small>'+cwDay(release)+'</small></div><div class=cw-plan-title><b>'+cwE(t?.data.title||'Empty slot')+'</b><small>'+(t?cwE(t.data.genre)+' · '+t.data.skills.length+' skills · '+(t.data.published?(future?'Scheduled':closed?'Closed':'Live'):'Draft'):'Not prepared')+'</small></div><div class=cw-plan-actions>'+(t?btn('Submissions ('+t.submissions+')','cwOpenReview('+t.id+')'):'')+(!locked?btn(t?'Edit':'Create','cwTaskEdit('+i+')',t?'':'blue'):'')+(future?btn('↑','cwMove('+i+',-1)')+btn('↓','cwMove('+i+',1)'):'')+'</div></div>'
+  return '<div class=cw-plan-row '+(future?'draggable=true ondragstart="cw.drag='+i+';event.dataTransfer.setData(\'text/plain\',\''+i+'\')" ondragover="event.preventDefault()" ondrop="cwDrop(event,'+i+')"':'')+'>'+(t?'<input class=cw-task-select type=checkbox value="'+t.id+'" aria-label="Select week '+(i+1)+' for deletion" onchange="cwUpdateSelection()" '+(t.locked?'disabled title="Student work or rewards exist"':'')+'>':'<span></span>')+'<span class=cw-grip>'+ (future?'⠿':'·')+'</span><div class=cw-week><b>W'+(i+1)+'</b><small>'+cwDay(release)+'</small></div><div class=cw-plan-title><b>'+cwE(t?.data.title||'Empty slot')+'</b><small>'+(t?cwE(t.data.genre)+' · '+t.data.skills.length+' skills · '+(t.data.published?(future?'Scheduled':closed?'Closed':'Live'):'Draft'):'Not prepared')+'</small></div><div class=cw-plan-actions>'+(t?btn('Submissions ('+t.submissions+')','cwOpenReview('+t.id+')'):'')+(!locked?btn(t?'Edit':'Create','cwTaskEdit('+i+')',t?'':'blue'):'')+(future?btn('↑','cwMove('+i+',-1)')+btn('↓','cwMove('+i+',1)'):'')+'</div></div>'
  }).join('')+'</div></section>'
 }
 async function cwReorder(from,to){
- const term=cw.admin?.terms.find(t=>t.id===cw.term);if(!term||from===to||to<0||to>9)return
- const list=Array.from({length:10},(_,i)=>cw.admin.tasks.find(t=>t.term===cw.term&&t.slot===i)?.id??null)
+ const term=cw.admin?.terms.find(t=>t.id===cw.term);if(!term||from===to||to<0||to>=term.weeks)return
+ const list=Array.from({length:term.weeks},(_,i)=>cw.admin.tasks.find(t=>t.term===cw.term&&t.slot===i)?.id??null)
  const [x]=list.splice(from,1);list.splice(to,0,x);await cwAdminAction('reorder',{term:term.id,revision:term.revision,order:list})
 }
 function cwDrop(event,to){event.preventDefault();const from=cw.drag;cw.drag=null;if(Number.isInteger(from))cwReorder(from,to)}
@@ -200,11 +234,12 @@ function cwMove(from,delta){cwReorder(from,from+delta)}
 function cwPicker(name,selected=[]){return '<div class=cw-picker>'+bank.slice(0,35).map((s,i)=>'<label><input type=checkbox name="'+name+'" value="'+i+'" '+(selected.includes(i)?'checked':'')+'>'+cwE(s.name)+'</label>').join('')+'</div>'}
 function cwSpecInputs(prefix,v){return '<div class=cw-range>'+cwField('Minimum words',prefix+'min',v.min??80,'number',true)+cwField('Maximum words',prefix+'max',v.max??120,'number',true)+'</div>'+cwPicker(prefix+'skills',v.skills||[])}
 function cwTaskEdit(slot,copyId=null){
+ const term=cw.admin.terms.find(t=>t.id===cw.term),current=term.start+slot*604800000<=cw.admin.at
  const old=cw.admin.tasks.find(t=>t.term===cw.term&&t.slot===slot),copy=cw.admin.tasks.find(t=>t.id===copyId),v=copy?.data||old?.data||{genre:'Narrative',min:80,max:120,skills:[],bands:{}}
  cwModal('Week '+(slot+1)+' · '+(old?'Edit challenge':'Create challenge'),'<form class=cw-form id=cw-task-form onsubmit="cwSaveTask(event,'+slot+','+(old?.revision??'null')+')">'+(!old&&cw.admin.tasks.length?'<label>Duplicate an existing challenge <select onchange="if(this.value)cwTaskEdit('+slot+',Number(this.value))"><option value="">Start from scratch</option>'+cw.admin.tasks.map(t=>'<option value="'+t.id+'" '+(t.id===copyId?'selected':'')+'>'+cwE(t.label+' · '+t.data.title)+'</option>').join('')+'</select></label>':'')+
  cwField('Title','title',v.title,'text',true)+'<label>Genre <select name=genre>'+['Narrative','Persuasive','Informative','Analytical'].map(x=>'<option '+(x===v.genre?'selected':'')+'>'+x+'</option>').join('')+'</select></label>'+cwArea('Writing instructions / stimulus','instructions',v.instructions,5)+
  '<label>Optional image (PNG, JPEG or WebP, under 350 KB)<input type=file name=image accept="image/png,image/jpeg,image/webp"></label>'+(v.image?'<label class=cw-inline><input type=checkbox name=removeImage> Remove existing image</label><img class=cw-stimulus src="'+cwE(v.image)+'" alt="Current stimulus">':'')+
- '<h3>Default requirements</h3>'+cwSpecInputs('',v)+'<details><summary>Different requirements by year band (optional)</summary>'+bands.map((b,i)=>{const o=v.bands?.[i],state=o?.enabled===false?'off':o?'custom':'inherit';return '<div class=cw-band-spec><label>Years '+b+' <select name="band'+i+'" onchange="this.closest(\'.cw-band-spec\').querySelector(\'.cw-override\').hidden=this.value!==\'custom\'"><option value=inherit '+(state==='inherit'?'selected':'')+'>Use default</option><option value=custom '+(state==='custom'?'selected':'')+'>Custom requirements</option><option value=off '+(state==='off'?'selected':'')+'>Not applicable</option></select></label><div class=cw-override '+(state==='custom'?'':'hidden')+'>'+cwSpecInputs('b'+i,o?.enabled===false?v:o||v)+'</div></div>'}).join('')+'</details><label class=cw-inline><input type=checkbox name=published '+(v.published?'checked':'')+'> Schedule this challenge for automatic release</label><div class=cw-actions><button class=blue>Save challenge</button>'+(old&&old.release>cw.admin.at?'<button type=button onclick="cwDeleteTask('+old.id+')">Delete future challenge</button>':'')+'</div></form>')
+ '<h3>Default requirements</h3>'+cwSpecInputs('',v)+'<details><summary>Different requirements by year band (optional)</summary>'+bands.map((b,i)=>{const o=v.bands?.[i],state=o?.enabled===false?'off':o?'custom':'inherit';return '<div class=cw-band-spec><label>Years '+b+' <select name="band'+i+'" onchange="this.closest(\'.cw-band-spec\').querySelector(\'.cw-override\').hidden=this.value!==\'custom\'"><option value=inherit '+(state==='inherit'?'selected':'')+'>Use default</option><option value=custom '+(state==='custom'?'selected':'')+'>Custom requirements</option><option value=off '+(state==='off'?'selected':'')+'>Not applicable</option></select></label><div class=cw-override '+(state==='custom'?'':'hidden')+'>'+cwSpecInputs('b'+i,o?.enabled===false?v:o||v)+'</div></div>'}).join('')+'</details><label class=cw-inline><input type=checkbox name=published '+((old?v.published:current||v.published)?'checked':'')+'> '+(current?'Publish immediately':'Schedule this challenge for automatic release')+'</label><div class=cw-actions><button class=blue>Save challenge</button>'+(old&&!old.locked?'<button type=button onclick="cwDeleteTask('+old.id+')">Delete challenge</button>':'')+'</div></form>')
  document.querySelector('#cw-task-form').dataset.image=v.image||''
 }
 async function cwSaveTask(event,slot,revision){
@@ -215,7 +250,7 @@ async function cwSaveTask(event,slot,revision){
  const file=fd.get('image');if(file?.size){if(file.size>350000){alert('Choose an image under 350 KB.');return}data.image=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(file)})}
  const result=await cwAdminAction('task',{term:cw.term,slot,revision,data});if(result)document.querySelector('dialog').close()
 }
-async function cwDeleteTask(id){if(confirm('Delete this future challenge?')){const r=await cwAdminAction('delete-task',{id});if(r)document.querySelector('dialog').close()}}
+async function cwDeleteTask(id){const term=cw.admin.terms.find(t=>t.id===cw.term);if(term&&confirm('Delete this unused challenge? If it is the last challenge, its term will also be removed.')){const r=await cwAdminAction('delete-tasks',{term:term.id,revision:term.revision,ids:[id]});if(r)document.querySelector('dialog').close()}}
 async function cwOpenReview(id){try{cw.review=await cwApi('submissions',{id});teacherView()}catch(e){alert(e.message)}}
 function cwCloseReview(){cw.review=null;teacherView()}
 function cwReviewView(){
