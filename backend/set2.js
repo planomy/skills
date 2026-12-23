@@ -36,11 +36,11 @@ const set2Distractors = {
     "oversimplifies|fleeting|obscures|fallacious|considerate|diminished|ignores|peripheral|loses|rejection"
   ],
   "5": [
-    "burst of colour|weight of the bread|brightness of the water|the rustle of distant leaves|shape of the lemonade glass|a patch of sunlight|pattern of old socks|scratchy surface|the rumble of thunder|smooth skin of a peach",
-    "the colour of the sea|number of seedlings|speckled appearance|the roar of rushing water|outline of a ceramic bowl|the flicker of a torch|dark colour of decomposing leaves|colour of the handle|the whistle of distant birds|spiky skin",
-    "the total number of stalls|rough texture of fresh timber|faint odour|the sound of rushing water|triangular shape|the gleam of lightning|texture of dried herbs|pattern engraved on its handle|the whine of machinery|deep amber colour",
-    "an abstract sense of foreboding|pale colour of lavender|rusty appearance|the distant hum of machinery|brittle texture of a paper wrapper|the faint glow of the hallway clock|sterile white colour|dark colour of the stone|the muffled sound of voices|deep crimson colour",
-    "an abstract sense of uncertainty|estimated age of the building|faded colour|the date of the original encounter|warm colour of the coffee|the pale reflection of her footsteps|rough texture of eucalyptus bark|faded handwriting on the paper|a low hum of machinery|glossy surface"
+    "burst of colour|weight of the bread|brightness of the water|the rustle of distant leaves|shape of the lemonade glass|a patch of sunlight|number of socks|scratchy surface|the rumble of thunder|price of a ripe peach",
+    "the number of nearby shelters|number of seedlings|speckled appearance|the photographer's personal opinion|outline of a ceramic bowl|the flicker of a torch|dark colour of decomposing leaves|colour of the handle|the whistle of distant birds|spiky skin",
+    "the total number of stalls|rough texture of fresh timber|faint odour|the photographer's judgement of the experiment|triangular shape|the gleam of lightning|texture of dried herbs|estimated manufacturing date|the whine of machinery|deep amber colour",
+    "an abstract sense of foreboding|pale colour of lavender|rusty appearance|the director's personal opinion|brittle texture of a paper wrapper|the number of rooms in the house|sterile white colour|dark colour of the stone|an explanation of the building's history|deep crimson colour",
+    "an abstract sense of uncertainty|estimated age of the building|faded colour|the date of the original encounter|warm colour of the coffee|the station's opening date|rough texture of eucalyptus bark|faded handwriting on the paper|a statement of the filmmaker's intention|glossy surface"
   ],
   "6": [
     "jogged|clattered|nibbled|cantered|bellowed|nudged|loosened her grip|waded|stared|murmured",
@@ -66,7 +66,7 @@ const set2Distractors = {
   "9": [
     "which had never learnt to swim|who housed the old lawnmower|who had a torn seam|who butterflies danced above the grass|which had encouraged her throughout the season|who carried passengers across the bay|who sparkled in the sunlight|who koalas rested in the branches|which loved performing|where sniffed around the garden",
     "who fertile soil supported farming|which had promised to restore the park|who restricted access to nesting sites|who had been carefully prepared|who a restored steam engine awaited them|which were drifting towards the rocks|who absorbed different amounts of water|who had deteriorated over time|who farms stretched towards the mountains|where had organised the fundraiser",
-    "warmed by the central heating in their homes|home to the riverbank samples being examined|having interviewed the researchers|responsible for swimming through Arctic waters|having interviewed the historians|providing shade for the mature trees above them|having persuaded themselves that its benefits were imaginary|scarred by the detective's questioning|having hidden the detective beneath a loose floorboard|having flooded the river with their homes",
+    "having insulated the Arctic coastline|having interviewed its farming communities|having interviewed the researchers|who were responsible for maintaining local facilities|having interviewed the historians|providing shade for the mature trees above them|which were convinced of its long-term benefits|who had been scarred by years of erosion|who had been hidden beneath a loose floorboard|which were displaced by the rising waters",
     "which surrounded by barren fields|who driven by conflicting ambitions|having scarred by industrial expansion|who haunted by childhood memories|which been gathered from independent investigations|which a recurring symbol of separation|having unsupported by reliable evidence|that governed by rigid social expectations|which had concealed throughout the earlier chapters|who challenges established conventions",
     "both a witness to and participated in the tragedy|which sustained by institutional privilege|that resistant to simplistic moral judgements|which undermined by subtle visual contradictions|having embedded within public discourse|which an emblem of unresolved grief|which shaped by personal grievances|that continually renegotiated through memory|which governed by surveillance and conformity|who challenges prevailing definitions of justice"
   ],
@@ -93,9 +93,72 @@ const set2Distractors = {
   ],
   "13": [
     "the warmth of the oven and the brightness of the kitchen|the colour of the swings and the shape of the slide|the fragrance of the roses and the softness of the petals|the warmth of the blanket and the glow of the sunrise|the price of the ice cream and the cost of the bus fare|the clang of the pans and the rattle of the spoons|the roughness of the carpet and the warmth of the bed|the price of the coat and the cost of the boots|the colours of the stalls and the shapes of the baskets|the roughness of the bark and the warmth of the sun",
-    "the dimness of the moonlight and the outline of the mountains|the date of the journey and the name of the campsite|the colour of the curtain and the height of the stage|the smell of damp soil and the scrape of a branch|the chill of the breeze and the silence of the street|the shape of the staircase and the creak of the floorboards|the darkness of the clouds and the brightness of the lightning|the weight of the envelope and the shape of its stamp|the roughness of the path and the smell of wet leaves|the time of the party and the number of guests",
+    "the dimness of the moonlight and the outline of the mountains|the colour of the tent and the number of campers|the colour of the curtain and the height of the stage|the smell of damp soil and the scrape of a branch|the chill of the breeze and the silence of the street|the shape of the staircase and the creak of the floorboards|the darkness of the clouds and the brightness of the lightning|the weight of the envelope and the shape of its stamp|the roughness of the path and the smell of wet leaves|the time of the party and the number of guests",
     "trade restrictions and border disputes|habitat restoration and the removal of invasive species|confirmed funding and widespread community support|modern textbooks and recent historical documentaries|the date of the disaster and the location of the evacuation centre|her height and the colour of her hair|reduced school funding and fewer public transport routes|the title of the experiment and the names of the researchers|road signs and decorative streetlights|the colour of the river sign and the date of the council meeting",
     "secure self-esteem and confidence in his relationships|an uplifting soundtrack and a voice-over narration|the publication date of the article and its page numbers|the scent of fresh flowers and the arrival of spring|her hairstyle and her choice of clothing|the dialogue spoken by the central characters|the publication date and the speaker's name|the warmth of the sunlight and the sound of laughter|the venue and the date of the speech|the colour of his jacket and the size of his office",
-    "equal access to education, fair wages and inclusive representation|her date of birth and her place of residence|the publisher's address and the book's price|the publication date and the number of paragraphs|the actors' vocal pitch and the volume of the music|the date of the decision and the length of the meeting|the font size and the dimensions of the page|the title of the chapter and the typeface of the headings|the number of chapters and the length of the novel|two identical accounts that affirm the narrator's version of events"
+    "equal access to education, fair wages and inclusive representation|her date of birth and her place of residence|the publisher's address and the book's price|the publication date and the number of paragraphs|the actors' vocal pitch and the volume of the music|the height of the courtroom and the colour of its walls|the font size and the dimensions of the page|the title of the chapter and the typeface of the headings|the number of chapters and the length of the novel|two identical accounts that affirm the narrator's version of events"
+  ],
+  "14": [
+    "At the kitchen table|After lunch|On the school oval|Before dinner|In the garden shed|During the lesson|Beside her bed|On Saturday morning|At the kitchen bench|On sunny afternoons",
+    "Inside the classroom|At lunchtime|After school|Beneath the waves|On Friday morning|At the next meeting|In the exhibition hall|Before the bell rang|Inside the community hall|Behind the school buildings",
+    "At the next meeting|On the laboratory bench|During the second trial|Inside the main gallery|In the crowded hall|Along the riverbank|In the final section of the report|Behind the community centre|After the confrontation|During their final lesson",
+    "In the final chapter|During the meeting|In the opening sequence|On the front page|In the final act|After the revelation|At the conclusion of the debate|In the closing stanza|After the screening|In the opening chapter",
+    "Throughout the final chapter|At the height of the confrontation|After the initial discussion|In the closing sequence|In the final section of the essay|Within the institutional headquarters|In the final stanza|During the concluding act|At the community meeting|In the concluding paragraph"
+  ],
+  "15": [
+    "Before sunrise|After school|On Saturday morning|After a long sleep|When the tide receded|During the holidays|As the tide went out|After midnight|Throughout the winter|Early in the morning",
+    "After sunset|As spring arrived|During their expedition|When the storm arrived|As night fell|When danger approached|At dawn|Just before sunrise|After the heavy rain|Before their descent",
+    "After midnight|During the hottest months|Long after the settlement was abandoned|As the lights flickered|When the current slowed|Before the vote|During the heat of the day|After weeks of excavation|Just before dawn|As the tide receded",
+    "During the opening sequence|As the narrative begins|Throughout the final act|As the confrontation intensifies|After the speaker's revelation|Following his return|Throughout the film|When the guests arrive|In the closing moments|As the opening chapter unfolds",
+    "As the central conflict develops|During the final confrontation|At the climax of the play|As the speaker reflects on the past|After the inheritance is disclosed|As the narrative approaches its resolution|During the narrator's childhood|When the celebrations commence|As the protagonist's choices diminish|After the protagonist returns"
+  ],
+  "16": [
+    "Behind the old shed|Beside the kitchen sink|Outside the classroom|At the end of the hallway|Beneath the soil|At the front gate|Above the distant hills|Beneath the dining table|Beside the pool|Near the front door",
+    "In front of the goal|Outside the cabin|In the garden bed|Beside the market stalls|At the edge of the forest|Beneath the narrow bridge|Inside the auditorium|Beside the mountain track|At the museum entrance|At the kitchen table",
+    "Inside the laboratory|Beyond the closed door|Along the damaged coastline|Behind the lectern|Within the museum archives|Across the grassland|Inside the detective's office|At the council chambers|Within the abandoned house|Beside the collection containers",
+    "Within the family home|At the edge of the frame|Beside the riverbank|Behind the lectern|Within the narrator's study|Inside the crowded auditorium|Beyond the closed door|At opposite ends of the stage|On the front page|Within the abandoned estate",
+    "Within the protagonist's private quarters|On the public stage|At the edge of the frame|Beside the neglected memorial|Within the public archive|In the witness box|Outside the institutional headquarters|Within the deserted station|Inside the childhood home|At the centre of the public gathering"
+  ],
+  "17": [
+    "Beside the garden gate|In the middle of the night|At the kitchen sink|After school|During the afternoon|Before the lesson|At the doorway|Beside the fireplace|Early in the morning|Along the garden fence",
+    "Inside the dark cave|At the end of the hallway|Before nightfall|At the edge of the beach|During the afternoon|Beside the damaged bridge|Beneath the bedroom window|Along the riverbank|At the far end of the paddock|Late in the afternoon",
+    "Along the riverbank|Inside the abandoned house|During the second trial|At the next council meeting|In the opening chapter|Inside the community hall|The following morning|At the museum archives|In the final paragraph of her speech|During the testing phase",
+    "During the opening sequence|Inside the abandoned building|In the final stanza|In the opening paragraph|At the start of the novel|During the final act|At the community meeting|After the confrontation|Throughout the closing sequence|In the final chapter",
+    "Throughout the final chapter|In the concluding act|Inside the institution's headquarters|In the final section of the essay|During the closing sequence|In the concluding paragraph|Throughout the opening stanza|During his adult life|In the second paragraph|At the end of the novel"
+  ],
+  "18": [
+    "With her teddy bear|Beside the pond|With a watering can|In the hallway|With her present|Across the lawn|Inside the bedroom|With a folded blanket|With one hand on the railing|Under the old gum tree",
+    "With his flickering torch|With the envelope in her hands|Against the fierce wind|Beneath the verandah|With their measuring instruments|Through the crowded market|With protective gloves|In a gentle voice|With torches in their hands|With his schoolbag beside him",
+    "With the collected data|Along the trail of broken branches|With surviving documents at their disposal|With examples from personal experience|After reviewing the statements|With water-quality measurements|In the opening chapter|With several new materials|At the council chambers|Along the eroded coastline",
+    "With expansive camera shots|Through ambiguous imagery|With the newly disclosed information|During the conversation|With independent evidence|Through the contrast between loyalties|With a restricted field of vision|On the basis of the available evidence|Through descriptions of the storm|With reference to recurring motifs",
+    "Through traditional character archetypes|With official terminology|Through the sequence of revelations|With fragments of historical narratives|On the basis of its ideological commitments|Through memories of apparent acquiescence|With contrasting interiors and estates|Despite the ambiguities in the final encounter|Through patterns of moral compromise|With contrasting childhood and adult perspectives"
+  ],
+  "19": [
+    "Under the bedroom window|Before the first bell|Beside the kitchen sink|With a tiny key|In the crowded room|After lunch|Beside the front door|With a towel over his shoulder|With a folded towel|Before dinner",
+    "At the kitchen table|Behind the stage curtain|With the photograph in his hand|At the end of the path|Beside the damaged fence|In the schoolyard|Under the gallery lights|At the entrance to the cave|After the competition|From the riverbank",
+    "At dawn|Inside the family home|Before the council meeting|Along the familiar street|During the second trial|Inside the interview room|At the lectern|Outside the courtroom|Along the walking track|In the final chapter",
+    "After the confrontation|Inside the family home|During the final chapter|At the public meeting|Before the deadline|Behind the lectern|At dusk|In the closing scene|At the kitchen table|During the concluding address",
+    "Within the institutional headquarters|During the family gathering|At the public ceremony|Inside the confined apartment|At the assembled forum|After the public inquiry|Before the awards ceremony|In the final encounter|Inside the ancestral home|During the closing exchange"
+  ],
+  "20": [
+    "Probable|A floating leaf|Caution|A speeding rocket|Coldness and tiredness|Her heart pounded|Tiny feathers|Careful|Coldness and wetness|Her hands were clasped together",
+    "Possibility|Her heart pounded|A silver ribbon|Caution|Coldness and hunger|A thin veil|Its wings were folded|Silence|Dust and exhaustion|Their captain was injured",
+    "Possibility|A polished mirror|Careful|Coldness and hunger|His brow was furrowed|Bruises and exhaustion|Its sails were torn|Probable|Sufficient water is available|The initial response was favourable",
+    "Irony|An argument|Significance|Bitterness and distrust|Her hands were clasped tightly|Its windows were shattered|The ending appears optimistic|The narrator's account is unreliable|Of particular significance are|Carefully chosen visual contrasts",
+    "Clarity|Irony|Possibility|Disillusionment and distrust|Her composure was visibly deteriorating|Its grandeur had diminished|The central conflict appears resolved|The narrator's testimony is regarded as unreliable|Of particular significance are|More troubling were"
+  ],
+  "21": [
+    "stopped|evaporated|perched|leaned against|darkened with|faded|discarded|lacks|remained|returned",
+    "anchored|halted|remained|sank below|dulled|repaired|excludes|emptied|settled|withdrew",
+    "reinforce|ignore|retreated|lacks|lies beneath|dried out|displaces|excludes|lightened|forfeited",
+    "conceals|relieves the tension|accepts|lies beneath|lacks|introduces|avoids|resolves|remains|loses",
+    "obscures|endorses|conceals|excludes|establishes|lies beneath|dispels|evades|remains|forfeits"
+  ],
+  "24": [
+    "was visible above the rooftops|moved across the ground|made a quiet sound|made a loud noise|washed onto the sand|reflected the light|entered the room through the curtains|moved through the air|bent in the wind|made a creaking noise",
+    "flowed through the valley|made a loud noise|increased rapidly|made the path darker|were very tall|developed cracks|increased steadily|struck the window|increased among the people|grew between the tracks",
+    "carried a small amount of water|circulated among the residents|was noticeable throughout the building|were exchanged by the speakers|struck the headland repeatedly|lasted sixty seconds|entered the water|increased with each failure|became louder and softer|moved across the horizon",
+    "affects the protagonist's decisions|is located beside the bed|separates the neighbours into opposing groups|makes her dependent on the institution|appears in several scenes|conceals evidence of its misconduct|changes over time|becomes widespread|is positioned at the table|damages his relationships",
+    "is reconstructed through several accounts|preserves its original hierarchy|appears in multiple scenes|becomes more restricted|is evident in the institution's public statements|appears in the closing shot|present events from his perspective|serves a political purpose|mentions several kinds of trees|introduces additional restrictions on public speech"
   ]
 };
