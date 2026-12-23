@@ -392,7 +392,7 @@ const server=http.createServer(async(req,res)=>{
   }
   if(path==='/api/presence'){
    check(active,'Student access required',403)
-   check(['home','play','complete','away','challenge'].includes(b.screen))
+   check(['home','play','complete','away','challenge','paragraphs'].includes(b.screen))
    check(Number.isInteger(b.skill)&&b.skill>=-2&&b.skill<35)
    const genre=Number.isInteger(b.genre)&&b.genre>=0&&b.genre<4?b.genre:undefined
    check(validNumber(b.done)&&validNumber(b.total)&&b.done<=b.total&&b.total<=(genre===undefined?10:15))

@@ -927,11 +927,11 @@ refreshLevel()
 initializeSaving()
 function switchLevel(value){
  const next=Number(value)
- if(!validBand(next)||next===bandNumber||mode!=='home')return
+ if(!validBand(next)||next===bandNumber||!['home','paragraphs'].includes(mode))return
  bandNumber=next
  d=levels[next]??=emptyLevel()
  refreshLevel()
- draw(0)
+ draw(mode)
  document.getElementById('practice-level')?.focus({preventScroll:true})
 }
 function validate(a){
@@ -1215,7 +1215,15 @@ function paragraphMenu(){
   const status=records.length>1?complete+'/'+records.length+' complete':complete?'✓ Complete':records.some(Boolean)?'In progress':'Not attempted'
   return '<button type=button class=genre-tile onclick="chooseParagraph('+i+')">'+name+'<small class=genre-progress><span>'+status+'</span><strong title="First-attempt accuracy across checked paragraphs">'+(attempted?Math.round(100*correct/attempted)+'%':'—')+'</strong></small></button>'
  }).join('')
- return '<section class="skill-group putting-group" aria-label="Putting it together"><h3>Putting it together <small>Double points</small></h3><div class=genre-tiles>'+row+'</div></section>'
+ return '<section class="skill-group putting-group" aria-label="Choose a genre"><h3>Choose a genre <small>Double points</small></h3><div class=genre-tiles>'+row+'</div></section>'
+}
+function practiceLevelSelect(){
+ return '<select id=practice-level aria-label="Practice level" onchange="switchLevel(this.value)">'+bands.map((band,i)=>'<option value="'+i+'"'+(i===bandNumber?' selected':'')+'>Years '+band+'</option>').join('')+'</select>'
+}
+function renderParagraphDashboard(){
+ const records=genreNames.flatMap((_,i)=>paragraphResults(bandNumber,i)).filter(Boolean),checked=records.filter(r=>r.tries.some(n=>n>0)),attempted=checked.reduce((n,r)=>n+r.tries.length,0),correct=checked.reduce((n,r)=>n+r.locked.filter((v,i)=>v&&r.tries[i]===1).length,0),complete=records.filter(r=>r.locked.every(Boolean)).length,total=genreNames.reduce((n,_,i)=>n+paragraphModels(bandNumber,i).length,0)
+ const card=(label,value)=>'<section class=stat-card><h2>'+label+'</h2><div class=stat-number>'+value+'</div></section>'
+ return '<div class="dashboard paragraph-dashboard"><div class="bar dashboard-tools">'+practiceLevelSelect()+(!live?btn('← Skills','draw(0)'):'')+'</div><div class=dashboard-kpis>'+card('PARAGRAPHS COMPLETED',complete+' / '+total)+card('PARAGRAPH ACCURACY',attempted?Math.round(100*correct/attempted)+'%':'—')+card('PARAGRAPH POINTS',records.reduce((n,r)=>n+paragraphPoints(r),0).toLocaleString('en-AU'))+'</div><div class=dashboard-groups>'+paragraphMenu()+'</div></div>'
 }
 function chooseParagraph(genre){
  const models=paragraphModels(bandNumber,genre)
@@ -1311,7 +1319,7 @@ function renderParagraph(){
   const used=r.answers.indexOf(k),locked=used>=0&&r.locked[used]
   return '<button type=button class="phrase'+(used>=0?' used':'')+'" '+(locked?'disabled':'onclick="placeParagraphPhrase('+k+')"')+'><span>'+escapeStop(words[k])+'</span>'+(used>=0?'<small>'+(locked?'✓ ':'')+'Gap '+(used+1)+'</small>':'')+'</button>'
  }).join('')
- return '<div class=paragraph-work><div class=bar>'+btn('← Skills','draw(0)')+'<h2>'+genreNames[paragraphGenre]+' · Paragraph '+(paragraphSet+1)+' <small>Years '+bands[bandNumber]+'</small></h2><b>'+done+' of '+n+' correct</b></div><div class=paragraph-caption><span>Choose a gap, then an item from the bank. Items can be moved before checking.</span><span>Double points · '+paragraphPoints(r)+' earned</span></div><div class=paragraph-layout><section class=paragraph-paper aria-label="Complete the paragraph"><p>'+text+'</p></section><section class=paragraph-bank><h3>Word &amp; phrase bank'+(complete?'':'<span class=paragraph-target>Gap '+(paragraphGap+1)+' of '+n+'</span>')+'</h3><div class=paragraph-bank-list aria-label="Word and phrase choices">'+list+'</div><p class=paragraph-status role=status>'+escapeStop(paragraphMessage||(complete?'Paragraph complete!':'When all gaps are filled, check your paragraph.'))+'</p>'+(complete?btn('Back to skills','draw(0)','blue'):'<button type=button class=blue id=paragraph-check onclick="checkParagraph()"'+(r.answers.some(x=>x===null)?' disabled':'')+'>Check paragraph</button>')+'</section></div></div>'
+ return '<div class=paragraph-work><div class=bar>'+btn('← Paragraphs',"draw('paragraphs')")+'<h2>'+genreNames[paragraphGenre]+' · Paragraph '+(paragraphSet+1)+' <small>Years '+bands[bandNumber]+'</small></h2><b>'+done+' of '+n+' correct</b></div><div class=paragraph-caption><span>Choose a gap, then an item from the bank. Items can be moved before checking.</span><span>Double points · '+paragraphPoints(r)+' earned</span></div><div class=paragraph-layout><section class=paragraph-paper aria-label="Complete the paragraph"><p>'+text+'</p></section><section class=paragraph-bank><h3>Word &amp; phrase bank'+(complete?'':'<span class=paragraph-target>Gap '+(paragraphGap+1)+' of '+n+'</span>')+'</h3><div class=paragraph-bank-list aria-label="Word and phrase choices">'+list+'</div><p class=paragraph-status role=status>'+escapeStop(paragraphMessage||(complete?'Paragraph complete!':'When all gaps are filled, check your paragraph.'))+'</p>'+(complete?btn('Back to paragraphs',"draw('paragraphs')",'blue'):'<button type=button class=blue id=paragraph-check onclick="checkParagraph()"'+(r.answers.some(x=>x===null)?' disabled':'')+'>Check paragraph</button>')+'</section></div></div>'
 }
 
 
@@ -1368,11 +1376,11 @@ function renderDashboard(run, done, points, accuracy) {
     return '<section class=skill-group style="--tint:' + tint + ';--ink:' + ink + '"><h3>' + title + '</h3>' + buttons + '</section>'
   }).join('')
   return studentTabs('skills')+'<div class=dashboard>' + dashboardCharts(summary, points, accuracy) +
-    '<div class="bar dashboard-tools"><h2>Explore skills <select id=practice-level aria-label="Practice level" onchange="switchLevel(this.value)">'+bands.map((band,i)=>'<option value="'+i+'"'+(i===bandNumber?' selected':'')+'>Years '+band+'</option>').join('')+'</select></h2>' +
+    '<div class="bar dashboard-tools"><h2>Explore skills '+practiceLevelSelect()+'</h2>' + (!live?btn('Paragraphs',"draw('paragraphs')"):'') +
     (resume&&run.i===-1?btn('Mixed practice · '+resumeLabel,'resumePractice()','resume-action'):btn('Mixed practice','start(-1)')) +
     (resume&&run.i===-2?btn('Review mistakes · '+resumeLabel,'resumePractice()','resume-action'):d.miss.length?btn('Review mistakes · '+d.miss.length,'start(-2)'):'<button disabled>Review mistakes</button>') +
     btn('Surprise me','start(Math.floor(Math.random()*baseCount))') +
-    '</div><div class=round-legend><span><i style="background:#DC4444"></i>Below 70%</span><span><i style="background:#E9A326"></i>70–89%</span><span><i style="background:#219B68"></i>90–100%</span><span><i style="background:#8995a7"></i>In progress</span><span><i style="background:#E2E9F4"></i>Not attempted</span></div><div class=dashboard-groups>' + tiles + paragraphMenu() + '</div></div>'
+    '</div><div class=round-legend><span><i style="background:#DC4444"></i>Below 70%</span><span><i style="background:#E9A326"></i>70–89%</span><span><i style="background:#219B68"></i>90–100%</span><span><i style="background:#8995a7"></i>In progress</span><span><i style="background:#E2E9F4"></i>Not attempted</span></div><div class=dashboard-groups>' + tiles + '</div></div>'
 }
 
 // Fictional class. Never write sample answers to the student's practice log.
@@ -1582,6 +1590,7 @@ function activityLabel(p){
  const a=p.activity
  const level=validBand(a.band)?' · Years '+bands[a.band]:''
  if(a.screen==='home')return 'On dashboard'+level
+ if(a.screen==='paragraphs')return 'Browsing paragraphs'+level
  if(Number.isInteger(a.genre)&&genreNames[a.genre])return 'Paragraph · '+genreNames[a.genre]+' · '+a.done+'/'+a.total+(a.screen==='complete'?' complete':'')+level
  if(a.screen==='challenge')return 'Weekly Challenge'+level
  const name=bank[a.skill]?.name||(a.skill===-2?'Review mistakes':'Mixed practice')
@@ -1879,7 +1888,8 @@ if(v==='admin')document.querySelector('header').innerHTML='<strong><em>✒</em> 
 if(live)document.querySelector('header').innerHTML='<strong><em>scribblab</em></strong>'+(live.admin?'Teacher':live.name)+(live.admin?'':' <span id=save-status class=save-status role=status aria-live=polite></span>')+btn('Log out','logout()')
 studentShell(v)
 if(live&&!live.admin)showSaveStatus()
-if(v=='home')m.innerHTML=renderDashboard(run,done,p,a)
+if(v=='home')m.innerHTML=renderDashboard(run,done,p,stats(d.log)[1])
+if(v==='paragraphs')m.innerHTML=renderParagraphDashboard()
 if(v==='hub')m.innerHTML=cwHub()
 if(v==='challenge')m.innerHTML=cwChallenge()
 if(v==='achievements')m.innerHTML=renderMyAchievements()
@@ -1891,7 +1901,7 @@ let presenceBusy=false, rosterBusy=false
 async function sendPresence(){
  if(!live||live.admin||presenceBusy)return
  const run=d.run,playing=mode==='play'&&run,paragraph=mode==='paragraph'?paragraphRecord():null
- const screen=document.hidden?'away':mode==='challenge'?'challenge':paragraph?(paragraph.locked.every(Boolean)?'complete':'play'):playing?(run.rows.every(r=>r.done)?'complete':'play'):'home'
+ const screen=document.hidden?'away':mode==='challenge'?'challenge':mode==='paragraphs'?'paragraphs':paragraph?(paragraph.locked.every(Boolean)?'complete':'play'):playing?(run.rows.every(r=>r.done)?'complete':'play'):'home'
  const skill=playing?(run.i>=35?group(run.i):run.i):-1
  presenceBusy=true
  try{await request('presence',{screen,band:bandNumber,skill:skill>=-2&&skill<35?skill:-1,set:playing?practiceSet(run):undefined,genre:paragraph?paragraphGenre:undefined,done:paragraph?paragraph.locked.filter(Boolean).length:playing?run.rows.filter(r=>r.done).length:0,total:paragraph?paragraph.locked.length:playing?run.rows.length:0})}catch{}finally{presenceBusy=false}

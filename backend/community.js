@@ -82,15 +82,15 @@ async function cwOpenReturned(id){cw.selected=id;cw.original=null;await cwLoad('
 async function cwAcknowledgeFeedback(){const t=cwTask(),r=t?.work?.returned;if(mode!=='challenge'||!r?.unread)return;try{const result=await cwApi('feedback-seen',{id:t.id,returnedAt:r.at});t.work=result.work;if(mode==='challenge'&&cw.selected===t.id)draw('challenge')}catch{}}
 function cwStatus(){return cw.loading&&!cw.data?'<p role=status>Loading…</p>':cw.error?'<p role=alert>'+cwE(cw.error)+'</p>':''}
 // Shared student navigation. Simple line icons; artwork belongs in the content, not the menu.
-const ssPaths={hub:'M3 10l9-7 9 7v11H3z M9 21v-8h6v8',skills:'M12 3l10 5-10 5L2 8z M2 12l10 5 10-5 M2 16l10 5 10-5',challenge:'M14 5l5 5 M3 21l5-1 13-13-4-4L4 16z',achievements:'M7 3h10v7a5 5 0 0 1-10 0z M7 5H3v3a4 4 0 0 0 4 4 M17 5h4v3a4 4 0 0 1-4 4 M12 15v5 M7 21h10',calendar:'M3 5h18v16H3z M7 3v4 M17 3v4 M3 10h18 M7 14h2 M12 14h2 M7 17h2 M12 17h2',megaphone:'M3 9h5l13-5v16L8 15H3z M8 15l2 6h4l-2-5',book:'M12 5C8 2 5 3 2 4v16c4-2 7-1 10 1 3-2 6-3 10-1V4c-3-1-6-2-10 1z M12 5v16',target:'M21 11a9 9 0 1 1-9-8 M17 12a5 5 0 1 1-5-5 M12 12l9-9 M17 3h4v4',chat:'M3 4h18v13h-9l-6 5v-5H3z M7 10h1 M12 10h1 M17 10h1'};
+const ssPaths={hub:'M3 10l9-7 9 7v11H3z M9 21v-8h6v8',skills:'M12 3l10 5-10 5L2 8z M2 12l10 5 10-5 M2 16l10 5 10-5',paragraphs:'M5 3h10l4 4v14H5z M15 3v5h4 M8 12h8 M8 16h8',challenge:'M14 5l5 5 M3 21l5-1 13-13-4-4L4 16z',achievements:'M7 3h10v7a5 5 0 0 1-10 0z M7 5H3v3a4 4 0 0 0 4 4 M17 5h4v3a4 4 0 0 1-4 4 M12 15v5 M7 21h10',calendar:'M3 5h18v16H3z M7 3v4 M17 3v4 M3 10h18 M7 14h2 M12 14h2 M7 17h2 M12 17h2',megaphone:'M3 9h5l13-5v16L8 15H3z M8 15l2 6h4l-2-5',book:'M12 5C8 2 5 3 2 4v16c4-2 7-1 10 1 3-2 6-3 10-1V4c-3-1-6-2-10 1z M12 5v16',target:'M21 11a9 9 0 1 1-9-8 M17 12a5 5 0 1 1-5-5 M12 12l9-9 M17 3h4v4',chat:'M3 4h18v13h-9l-6 5v-5H3z M7 10h1 M12 10h1 M17 10h1'};
 const ssIcon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="'+ssPaths[k]+'"/></svg>';
-const ssItems=[['hub','The Hub','openHub()'],['skills','Skills','draw(0)'],['challenge','Weekly Challenge','openWeeklyChallenge()'],['achievements','My Achievements','openMyAchievements()']];
+const ssItems=[['hub','The Hub','openHub()'],['skills','Skills','draw(0)'],['paragraphs','Paragraphs',"draw('paragraphs')"],['challenge','Weekly Challenge','openWeeklyChallenge()'],['achievements','My Achievements','openMyAchievements()']];
 const ssInitials=n=>String(n||'').trim().split(/\s+/).slice(0,2).map(s=>s[0]||'').join('').toUpperCase();
 function studentShell(v){
  const side=document.getElementById('student-shell-nav'),enabled=!!live&&!live.admin;
  document.body.classList.toggle('student-shell',enabled);if(!side)return;
  side.hidden=!enabled;if(!enabled)return;
- const key=['home','play','paragraph'].includes(v)?'skills':v;
+ const key=['home','play'].includes(v)?'skills':v==='paragraph'?'paragraphs':v;
  if(side.dataset.page!==key){
   side.dataset.page=key;
   side.innerHTML='<div class=ss-nav-inner><div class=ss-brand><span>scribblab</span><i></i></div><nav aria-label="Student menu">'+ssItems.map(([k,label,action])=>'<button type=button class="ss-nav-button'+(k===key?' active':'')+'" '+(k===key?'aria-current="page"':'')+' onclick="'+action+'">'+ssIcon(k)+'<span>'+label+'</span></button>').join('')+'</nav></div>';
@@ -100,9 +100,9 @@ function studentShell(v){
 function hubIcon(k){return '<span class=hub-icon>'+ssIcon(k)+'</span>'}
 function cwTrifecta(p){
  const w=p?.current;
- const checks=[['Skills',Math.min(w?.rounds||0,3)+' / 3 rounds',(w?.rounds||0)>=3],['Paragraph',Math.min(w?.paragraphs||0,1)+' / 1 paragraph',(w?.paragraphs||0)>=1],['Challenge',w?.submitted?'Submitted':'Not submitted',!!w?.submitted]];
+ const checks=[['Skills',Math.min(w?.rounds||0,3)+' / 3 rounds',(w?.rounds||0)>=3,'draw(0)','Skills'],['Paragraph',Math.min(w?.paragraphs||0,1)+' / 1 paragraph',(w?.paragraphs||0)>=1,"draw('paragraphs')",'Paragraphs'],['Challenge',w?.submitted?'Submitted':'Not submitted',!!w?.submitted,'openWeeklyChallenge()','Weekly Challenge']];
  const count=checks.filter(x=>x[2]).length;
- return '<section class="hub-panel hub-trifecta"><div class=hub-stat-title>'+hubIcon('target')+'<div><h3>Weekly Trifecta</h3><small>+150 points</small></div></div><div class=hub-trifecta-body><div class=hub-ring style="--progress:'+count*100/3+'%" role=img aria-label="'+count+' of 3 activities completed"><span>'+count+'/3</span></div><div class=hub-checks>'+checks.map(([title,desc,done])=>'<div class=hub-check><i class="'+(done?'done':'')+'">'+(done?'✓':'○')+'</i><span>'+title+'<small>'+desc+'</small></span></div>').join('')+'</div></div>'+(w?'':'<small class=hub-stat-foot>No challenge scheduled this week</small>')+'</section>';
+ return '<section class="hub-panel hub-trifecta"><div class=hub-stat-title>'+hubIcon('target')+'<div><h3>Weekly Trifecta</h3><small>+150 points</small></div></div><div class=hub-trifecta-body><div class=hub-ring style="--progress:'+count*100/3+'%" role=img aria-label="'+count+' of 3 activities completed"><span>'+count+'/3</span></div><div class=hub-checks>'+checks.map(([title,desc,done,action,destination])=>'<button type=button class=hub-check aria-label="Go to '+destination+' · '+desc+'" onclick="'+action+'"><i class="'+(done?'done':'')+'" aria-hidden=true>'+(done?'✓':'○')+'</i><span>'+title+'<small>'+desc+'</small></span></button>').join('')+'</div></div>'+(w?'':'<small class=hub-stat-foot>No challenge scheduled this week</small>')+'</section>';
 }
 function hubStreak(p){
  const n=Number(p?.streak||0),best=Number(p?.best||0),next=[2,4,8,10].find(x=>x>n);
