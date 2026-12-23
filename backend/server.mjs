@@ -112,8 +112,8 @@ async function send(u,kind,origin){
  const token=issue(u.id,kind,kind==='activate'?day:hour)
  const title=kind==='activate'?'Activate your account':'Reset your password'
  const link=origin+'/?account=1#'+kind+'='+token
- const data={from:'Skills Lab <'+MAIL_FROM+'>',to:[u.email],subject:'Mr C’s Skills Lab — '+title,
- text:'Your Skills Lab username is '+u.username+'.\n\n'+title+' within '+(kind==='activate'?'24 hours':'one hour')+':\n'+link+'\n\nIf you did not request this, ignore this email.'}
+ const data={from:'scribblab <'+MAIL_FROM+'>',to:[u.email],subject:'scribblab — '+title,
+ text:'Your scribblab username is '+u.username+'.\n\n'+title+' within '+(kind==='activate'?'24 hours':'one hour')+':\n'+link+'\n\nIf you did not request this, ignore this email.'}
  try{
   const r=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+RESEND_API_KEY,'Content-Type':'application/json'},body:JSON.stringify(data),signal:AbortSignal.timeout(10000)})
   if(!r.ok)throw Error()
@@ -285,7 +285,7 @@ const liveWeeklyReport=(p,at)=>enrichedWeeklyReport(p,at,-1)
 async function mailPayload(r,recipient,test=false){
  const attachments=await certificateAttachments(r)
  const email=weeklyEmail(r,{test,attached:attachments.length>0})
- return {from:'Skills Lab <'+MAIL_FROM+'>',to:[recipient],...email,...(attachments.length?{attachments}:{})}
+ return {from:'scribblab <'+MAIL_FROM+'>',to:[recipient],...email,...(attachments.length?{attachments}:{})}
 }
 const emailEligible=(uid,recipient)=>{
  const u=getUser(uid)
@@ -388,7 +388,7 @@ const server=http.createServer(async(req,res)=>{
    res.setHeader('Set-Cookie',cookieValue('',0));return reply({})
   }
   if(path==='/api/community'){
-   check(admin||active,'Sign in to Skills Lab.',403)
+   check(admin||active,'Sign in to scribblab.',403)
    return reply(admin?community.adminAction(b):community.studentAction(b,user))
   }
   if(path==='/api/presence'){

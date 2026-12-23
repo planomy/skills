@@ -49,11 +49,11 @@ export function certificateDescription(c){
  return c.name==='Practice Champion'?'For answering '+c.detail.replace(/ answers$/,'')+' questions in this week’s writing practice.':c.name==='Precision Writer'?'For achieving '+c.detail+' in this week’s writing practice.':c.name==='Most Improved'?'For outstanding improvement: '+c.detail+'.':c.name==='Paragraph Master'?'For completing '+c.detail.replace(/ completed$/,'')+' in this week’s writing practice.':c.detail;
 }
 export function certificateFilename(c){
- return (c.preview?'PREVIEW-':'')+'Skills-Lab-'+c.name.replace(/[^a-zA-Z0-9]+/g,'-')+'-'+new Date(c.start*86400000).toISOString().slice(0,10)+'.pdf';
+ return (c.preview?'PREVIEW-':'')+'scribblab-'+c.name.replace(/[^a-zA-Z0-9]+/g,'-')+'-'+new Date(c.start*86400000).toISOString().slice(0,10)+'.pdf';
 }
 export function certificatePDF(c){
  return new Promise((resolve,reject)=>{
-  const doc=new PDFDocument({size:A4,margin:0,compress:true,info:{Title:c.name+' Award',Author:'Mr C’s Skills Lab'}});
+  const doc=new PDFDocument({size:A4,margin:0,compress:true,info:{Title:c.name+' Award',Author:'scribblab'}});
   const chunks=[];doc.on('data',b=>chunks.push(b));doc.on('end',()=>resolve(Buffer.concat(chunks)));doc.on('error',reject);
   try{
    const [W,H]=A4;
@@ -69,7 +69,7 @@ export function certificatePDF(c){
     const measured=doc.widthOfString(value,opts),lineH=doc.currentLineHeight(true);
     doc.fillColor(color).text(value,W*cx/100-measured/2,H*top/100+(boxH-lineH)/2,{lineBreak:false,characterSpacing:spacing});
    }
-   slot('Mr C’s Skills Lab',{top:24,width:56,height:5,size:3.7,font:'bold'});
+   slot('scribblab',{top:24,width:56,height:5,size:3.7,font:'bold'});
    slot('WRITING ACHIEVEMENT',{top:29.5,width:62,height:3,size:1.35,font:'sans',spacing:1.8});
    slot('Certificate of Achievement',{top:32.8,width:68,height:5.2,size:3.65});
    slot('Proudly presented to',{top:38,width:62,height:3.2,size:1.8});
@@ -78,7 +78,7 @@ export function certificatePDF(c){
    slot(certificateDescription(c),{top:65.4,width:77,height:3.6,size:1.9});
    if(c.preview)slot('TEST PREVIEW · NOT AN ISSUED AWARD',{top:69.1,width:65,height:1.8,size:1.05,font:'sans',color:'#785400'});
    slot('Mr C',{cx:22,top:78,width:25,height:5,size:3.3,font:'italic'});
-   slot('Skills Lab Coach',{cx:22,top:83,width:25,height:3.5,size:1.5});
+   slot('scribblab Coach',{cx:22,top:83,width:25,height:3.5,size:1.5});
    slot(c.dates,{cx:73,top:77,width:23,height:4,size:1.7,font:'bold'});
    slot('Reporting period',{cx:73,top:81,width:23,height:3,size:1.35});
    doc.lineWidth(.55).strokeColor('#132957').moveTo(W*.095,H*.83).lineTo(W*.345,H*.83).stroke();

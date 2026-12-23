@@ -33,7 +33,7 @@ export function checkProgressContinuity(next,previous,{registeredBand=1,legacyCo
     const legacy=x.id<5*(legacyCount+(Number(band)===1?packCount:0));
     const modern=x.id>=1000000&&x.id<1000000+5*350&&Math.floor((x.id-1000000)/350)===Number(band);
     const second=x.id>=2000000&&x.id<2000000+5*350&&Math.floor((x.id-2000000)/350)===Number(band);
-    requireProgress(legacy||modern||second,'Unknown question or wrong practice level. Reload Skills Lab.');
+    requireProgress(legacy||modern||second,'Unknown question or wrong practice level. Reload scribblab.');
     requireProgress(x.ok?x.p===10:[0,5].includes(x.p),'Invalid answer points.');
     requireProgress(x.time>0&&x.time<=at+24*3600000,'Invalid answer date. Check your device clock.');
    }

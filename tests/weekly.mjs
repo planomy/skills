@@ -19,7 +19,7 @@ const completion=weeklyReport({name:'Finisher',rounds:[],paragraphs:[{events:[{d
 assert.equal(completion.n,0);assert.equal(completion.engaged,true);assert.equal(completion.accuracy,null)
 assert(weeklyEmail(completion).html.includes('Paragraph Master'))
 const email=weeklyEmail({...r,firstName:'<script>alert(1)</script>'},{test:true})
-assert(email.subject.startsWith('[ADMIN TEST]'));assert(email.html.includes('&lt;script&gt;'));assert(!email.html.includes('<script>'));assert(email.text.includes('ADMIN TEST ONLY'))
+assert(email.subject.startsWith('[ADMIN TEST] scribblab –'));assert(email.html.includes('>scribblab</h1>'));assert(email.text.includes('scribblab |'));assert(email.html.includes('&lt;script&gt;'));assert(!email.html.includes('<script>'));assert(email.text.includes('ADMIN TEST ONLY'))
 const sample=weeklyReport({name:'Sample Student',rounds:[{day:1,n:8,correct:8,skill:0,points:80},{day:1,n:5,correct:4,skill:1,points:45},{day:1,n:5,correct:2,skill:2,points:20},{day:1,n:5,correct:5,skill:3,points:50}],paragraphs:[]},['Descriptors','Adjectives','Verbs','Starts'],now)
 assert.equal(sample.n,23);assert.equal(sample.accuracy,83);assert.equal(sample.points,195)
 assert.equal(sample.trend[3].label,'20 Dec');assert.equal(sample.trend[0].accuracy,null)
