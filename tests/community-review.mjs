@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
-import {createCommunity} from '../backend/community.mjs'
+import {createCommunity,publicEmojiReactions} from '../backend/community.mjs'
 const db=new DatabaseSync(':memory:')
 db.exec('CREATE TABLE students(id INTEGER PRIMARY KEY,name TEXT,year INTEGER,created INTEGER,verified INTEGER,paused INTEGER)')
 const start=Date.parse('2026-12-20T07:00:00Z'),WEEK=604800000
@@ -25,6 +25,7 @@ assert.equal(view().returned,null);assert.equal(view().feedback,'');assert.equal
 assert(!JSON.stringify(student(2,'view')).includes('Strong image!'))
 assert.equal(student(2,'view').showcased[0].body,body)
 assert.equal(student(2,'view').showcased[0].note,'Great writing')
+assert.deepEqual(student(2,'view').showcased[0].reactions,[])
 assert.equal(JSON.parse(admin('submissions',{id}).rows[0].teacher_draft).body,reviewBody)
 assert.throws(()=>review(0,true),/Feedback changed/)
 assert.throws(()=>review(1,true,{annotation:{...annotation,bold:[{start:0,end:999}]}}),/Invalid bold/)
@@ -34,6 +35,7 @@ assert.equal(result.returnedAt,now)
 assert.deepEqual(view().returned,{...annotation,feedback:'Good work!',at:now,unread:true})
 assert.equal(view().body,body);assert.deepEqual(view().marks,marks)
 assert.equal(view().feedback,'Good work!')
+assert.deepEqual(student(2,'view').showcased[0].reactions,[{at:body.length,emoji:'👊'}])
 assert(!JSON.stringify(student(2,'view')).includes('Strong image!'))
 assert.throws(()=>student(2,'feedback-seen',{id,returnedAt:now}),/not found/)
 student(1,'feedback-seen',{id,returnedAt:now-1});assert.equal(view().returned.unread,true)
@@ -42,14 +44,23 @@ now+=1000
 const changed={...annotation,body:body+' 🔥'}
 review(2,false,{annotation:changed,feedback:'Private draft update'})
 assert.equal(view().returned.body,reviewBody);assert.equal(view().feedback,'Good work!')
-app=createCommunity(db,opts);assert.equal(view().returned.body,reviewBody)
+db.exec('UPDATE challenge_work SET showcase_reactions=NULL');app=createCommunity(db,opts);assert.equal(view().returned.body,reviewBody)
+assert.deepEqual(student(2,'view').showcased[0].reactions,[{at:body.length,emoji:'👊'}])
 assert.equal(JSON.parse(admin('submissions',{id}).rows[0].teacher_draft).feedback,'Private draft update')
 review(3,true,{annotation:changed,feedback:'Returned update'})
 assert.equal(view().returned.body,changed.body);assert.equal(view().returned.unread,true)
 assert.equal(view().feedback,'Returned update')
+assert.deepEqual(student(2,'view').showcased[0].reactions,[{at:body.length,emoji:'🔥'}])
 assert.throws(()=>student(1,'draft',{id,body:'overwrite',marks:[],revision:1}),/closed or already submitted/)
 assert.equal(db.prepare("SELECT COUNT(*) n FROM challenge_rewards WHERE student=1 AND kind='approved'").get().n,1)
 now=start+WEEK+1000
 assert.equal(view().returned.body,changed.body)
 assert.equal(view().body,body)
 console.log('Teacher review: isolated drafts, returned annotations, private feedback, unread notices, original showcase, stale revisions, persistent history and idempotent points passed.')
+
+const sample='The house loomed above the trees. Wow! 👏'
+const marked='The house loomed 👏 👏 👏 above the trees 😱 🤣 . Wow! 👏'
+assert.deepEqual(publicEmojiReactions(sample,marked),[{at:16,emoji:'👏'},{at:16,emoji:'👏'},{at:16,emoji:'👏'},{at:sample.indexOf('trees')+5,emoji:'😱'},{at:sample.indexOf('trees')+5,emoji:'🤣'}])
+const edited='The old house loomed 👏 above the trees. private words Only 🔥 hidden. Wow! 👏'
+assert.deepEqual(publicEmojiReactions(sample,edited),[{at:16,emoji:'👏'}])
+console.log('Showcase reaction extraction, privacy, original emoji preservation and backfill passed.')

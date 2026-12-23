@@ -1,5 +1,52 @@
 import {weeklyWindow,reportingDay,nextSundayCutoff} from './weekly.mjs'
 const DAY=86400000,WEEK=7*DAY
+// Only recognised teacher reaction emojis may be published from a returned review.
+const publicEmojiSet=new Set(['👊','💥','🧨','🔥','⚡','🎯','💯','👌','✅','👏','🙌','👍','🏆','⭐','😍','🤩','😎','😊','😁','😂','🤣','😱','😮','🤯','👀','🤔','🧐','💭','✏️','🔍','⚠️','❓','💡','🧠','🚀','✨','❤️','💙','💎'])
+const reactionPattern=new RegExp([...publicEmojiSet].sort((a,b)=>b.length-a.length).join('|')+"|[\\p{L}\\p{N}]+(?:[’'-][\\p{L}\\p{N}]+)*|[^\\s]",'gu')
+const reactionTokens=s=>Array.from(s.matchAll(reactionPattern),match=>({text:match[0],start:match.index,end:match.index+match[0].length}))
+export function publicEmojiReactions(original,marked){
+ const a=reactionTokens(original),b=reactionTokens(marked),matches=new Int32Array(b.length).fill(-1)
+ // Common case: the teacher only inserted emojis. Match in linear time.
+ let cursor=0,exact=true
+ for(let j=0;j<b.length;j++){
+  if(a[cursor]?.text===b[j].text)matches[j]=cursor++
+  else if(!publicEmojiSet.has(b[j].text)){exact=false;break}
+ }
+ if(cursor!==a.length)exact=false
+ if(!exact){
+  matches.fill(-1)
+  const cols=b.length+1,cells=(a.length+1)*cols
+  if(cells<=4000000){
+   const dp=new Uint16Array(cells)
+   for(let i=a.length-1;i>=0;i--)for(let j=b.length-1;j>=0;j--){
+    dp[i*cols+j]=a[i].text===b[j].text?1+dp[(i+1)*cols+j+1]:Math.max(dp[(i+1)*cols+j],dp[i*cols+j+1])
+   }
+   for(let i=0,j=0;i<a.length&&j<b.length;){
+    if(a[i].text===b[j].text){matches[j]=i;i++;j++}
+    else if(dp[(i+1)*cols+j]>dp[i*cols+j+1])i++
+    else j++
+   }
+  }else{
+   // Bound work for unusually large edited copies; retain only unambiguous edge anchors.
+   let i=0,j=0
+   while(i<a.length&&j<b.length){if(a[i].text===b[j].text){matches[j]=i;i++;j++}else if(publicEmojiSet.has(b[j].text))j++;else break}
+   let x=a.length-1,y=b.length-1
+   while(x>=i&&y>=j){if(a[x].text===b[y].text){matches[y]=x;x--;y--}else if(publicEmojiSet.has(b[y].text))y--;else break}
+  }
+ }
+ const reactions=[]
+ for(let i=0;i<b.length;i++){
+  if(matches[i]!==-1||!publicEmojiSet.has(b[i].text))continue
+  let prev=i-1,next=i+1
+  while(prev>=0&&matches[prev]===-1&&publicEmojiSet.has(b[prev].text))prev--
+  while(next<b.length&&matches[next]===-1&&publicEmojiSet.has(b[next].text))next++
+  const left=prev>=0?matches[prev]:-1,right=next<b.length?matches[next]:-1
+  const at=left>=0?a[left].end:right>=0?a[right].start:-1
+  if(at>=0)reactions.push({at,emoji:b[i].text})
+ }
+ return reactions
+}
+
 const words=s=>(s.match(/[\p{L}\p{N}]+(?:[’'-][\p{L}\p{N}]+)*/gu)||[]).length
 const parse=s=>JSON.parse(s)
 const str=(v,max)=>typeof v==='string'&&v.length<=max
@@ -27,8 +74,13 @@ export function createCommunity(db,{clock=Date.now,report,cutover=Infinity}){
  sql("INSERT OR IGNORE INTO challenge_id_sequences SELECT 'task',MAX(COALESCE((SELECT MAX(id) FROM challenges),0),COALESCE((SELECT MAX(challenge) FROM challenge_work),0),COALESCE((SELECT MAX(challenge) FROM challenge_rewards),0))").run()
  // Review drafts and returned copies never change the student's original body or marks.
  const workColumns=new Set(sql('PRAGMA table_info(challenge_work)').all().map(x=>x.name))
- for(const [name,definition] of [['teacher_draft','TEXT'],['teacher_returned','TEXT'],['review_revision','INTEGER NOT NULL DEFAULT 0'],['returned_at','INTEGER'],['feedback_seen_at','INTEGER']]){
+ for(const [name,definition] of [['teacher_draft','TEXT'],['teacher_returned','TEXT'],['review_revision','INTEGER NOT NULL DEFAULT 0'],['returned_at','INTEGER'],['feedback_seen_at','INTEGER'],['showcase_reactions','TEXT']]){
   if(!workColumns.has(name))db.exec('ALTER TABLE challenge_work ADD COLUMN '+name+' '+definition)
+ }
+ // Backfill older returned marking so already-featured pieces gain their reactions.
+ for(const row of sql('SELECT challenge,student,body,teacher_returned FROM challenge_work WHERE teacher_returned IS NOT NULL AND showcase_reactions IS NULL').all()){
+  const returned=parse(row.teacher_returned)
+  sql('UPDATE challenge_work SET showcase_reactions=? WHERE challenge=? AND student=?').run(JSON.stringify(publicEmojiReactions(row.body,returned.body)),row.challenge,row.student)
  }
  const nextId=name=>sql('UPDATE challenge_id_sequences SET last=last+1 WHERE name=? RETURNING last').get(name).last
  const createTerm=(label,start,weeks=10)=>{
@@ -106,7 +158,7 @@ export function createCommunity(db,{clock=Date.now,report,cutover=Infinity}){
   const tasks=allChallenges().filter(c=>visible(c,u)&&c.release<=at)
   const own=tasks.filter(c=>c.close>at||getWork(c.id,u.id)?.submitted).map(c=>({id:c.id,title:c.data.title,genre:c.data.genre,release:c.release,close:c.close,slot:c.slot,term:c.label,spec:spec(c,band(u)),work:asWork(getWork(c.id,u.id)),current:at<c.close}))
   const posts=sql('SELECT * FROM hub_posts ORDER BY id DESC').all().map(r=>({id:r.id,kind:r.kind,...parse(r.data)})).filter(r=>r.kind!=='event'||r.date>=date(at)).sort((a,b)=>Number(!!b.pinned)-Number(!!a.pinned)||(a.kind==='event'&&b.kind==='event'?a.date.localeCompare(b.date):b.id-a.id))
-  const showcased=sql('SELECT w.*,s.name,s.year FROM challenge_work w JOIN students s ON s.id=w.student WHERE w.submitted IS NOT NULL AND (w.showcase=1 OR w.writer=1) AND s.verified=1 AND s.paused=0 ORDER BY w.submitted DESC').all().map(w=>({first:w.name.split(' ')[0],year:w.year,body:w.body,marks:parse(w.marks),note:w.public_note,writer:!!w.writer,showcase:!!w.showcase,title:challenge(w.challenge)?.data.title||'',skills:spec(challenge(w.challenge),Math.floor((w.year-3)/2))?.skills||[]}))
+  const showcased=sql('SELECT w.*,s.name,s.year FROM challenge_work w JOIN students s ON s.id=w.student WHERE w.submitted IS NOT NULL AND (w.showcase=1 OR w.writer=1) AND s.verified=1 AND s.paused=0 ORDER BY w.submitted DESC').all().map(w=>({first:w.name.split(' ')[0],year:w.year,body:w.body,marks:parse(w.marks),reactions:w.showcase_reactions?parse(w.showcase_reactions):[],note:w.public_note,writer:!!w.writer,showcase:!!w.showcase,title:challenge(w.challenge)?.data.title||'',skills:spec(challenge(w.challenge),Math.floor((w.year-3)/2))?.skills||[]}))
   return {tasks:own,progress,posts,showcased,at}
  }
  function adminView(){
@@ -205,7 +257,7 @@ export function createCommunity(db,{clock=Date.now,report,cutover=Infinity}){
     db.exec('BEGIN IMMEDIATE')
     try{
      sql('UPDATE challenge_work SET teacher_draft=?,review_revision=review_revision+1,approved=?,showcase=?,writer=?,public_note=? WHERE challenge=? AND student=?').run(encoded,Number(approved),Number(b.showcase===true),Number(b.writer===true),publicNote,c.id,w.student)
-     if(send)sql('UPDATE challenge_work SET teacher_returned=?,returned_at=?,feedback_seen_at=NULL,feedback=? WHERE challenge=? AND student=?').run(encoded,at,review.feedback,c.id,w.student)
+     if(send)sql('UPDATE challenge_work SET teacher_returned=?,returned_at=?,feedback_seen_at=NULL,feedback=?,showcase_reactions=? WHERE challenge=? AND student=?').run(encoded,at,review.feedback,JSON.stringify(publicEmojiReactions(w.body,review.body)),c.id,w.student)
      if(approved)award(w.student,c.id,'approved',100,at)
      db.exec('COMMIT')
     }catch(e){db.exec('ROLLBACK');throw e}

@@ -7,17 +7,23 @@ const cwWords=s=>(s.match(/[\p{L}\p{N}]+(?:[’'-][\p{L}\p{N}]+)*/gu)||[]).lengt
 const cwColours=['#dceaff','#ddf5e7','#fff0c6','#fbe0ed','#ebe3ff','#ffe5ce','#d9f3f7','#e2ebf1','#e7efca','#f6ddec','#d9e4fe','#f8e3b9']
 const cwSkill=k=>bank[k]?.name||'Skill'
 const cwApi=(action,b={})=>request('community',{action,...b})
-function cwMarked(body,marks,skills){
+function cwMarked(body,marks,skills,reactions=[]){
  const valid=marks.filter(x=>x.start>=0&&x.end<=body.length&&x.end>x.start&&skills.includes(x.skill))
- const bounds=[...new Set([0,body.length,...valid.flatMap(x=>[x.start,x.end])])].sort((a,b)=>a-b)
+ const safe=reactions.filter(x=>Number.isInteger(x.at)&&x.at>=0&&x.at<=body.length&&cwReviewEmojis.includes(x.emoji))
+ const at=pos=>{
+  const items=safe.filter(x=>x.at===pos).map(x=>'<span class=cw-public-reaction>'+cwE(x.emoji)+'</span>')
+  return items.length?(pos>0&&!/\s/u.test(body[pos-1])?' ':'')+items.join(' ')+(pos<body.length&&!/[\s\p{P}]/u.test(body[pos])?' ':''):''
+ }
+ const bounds=[...new Set([0,body.length,...valid.flatMap(x=>[x.start,x.end]),...safe.map(x=>x.at)])].sort((a,b)=>a-b)
  let html=''
  for(let i=0;i<bounds.length-1;i++){
   const a=bounds[i],b=bounds[i+1],part=cwE(body.slice(a,b)),cover=valid.filter(x=>x.start<=a&&x.end>=b),starts=valid.filter(x=>x.start===a)
   const labels=[...new Set(cover.map(x=>skills.indexOf(x.skill)+1))]
   const marker=[...new Set(starts.map(x=>skills.indexOf(x.skill)+1))].map(n=>'<sup class=cw-mark-number style="background:'+cwColours[n-1]+'">'+n+'</sup>').join('')
+  html+=at(a)
   html+=cover.length?'<span class=cw-highlight style="background:'+cwColours[labels[0]-1]+';'+(labels.length>1?'border-bottom:2px solid #4f46a5;':'')+'" title="'+cwE(labels.map(n=>n+' '+cwSkill(skills[n-1])).join(', '))+'">'+marker+part+'</span>':part
  }
- return html||'<span class=cw-muted>Your annotated paragraph will appear here.</span>'
+ return html+at(body.length)||'<span class=cw-muted>Your annotated paragraph will appear here.</span>'
 }
 // A native textarea supplies reliable editing, selection, keyboard and mobile behaviour.
 // Its aligned, non-interactive text layer paints the annotations in the same visible editor.
@@ -122,7 +128,7 @@ function hubAnnouncements(ann){
  return '<section class="hub-panel hub-notice"><div class=hub-card-title>'+hubIcon('megaphone')+'<h3>Announcements from Mr C</h3></div>'+(ann.length?ann.map(a=>'<article class=hub-announcement>'+(a.pinned?'<small>PINNED</small>':'')+'<h4>'+cwE(a.title)+'</h4><p class=cw-pre>'+cwE(a.body)+'</p></article>').join(''):'<div class=hub-empty><p>You’re all caught up.</p><small>News and important messages will appear here.</small></div>')+'</section>';
 }
 function hubShowcase(show){
- return '<section class=hub-showcase><div class=hub-showcase-head>'+ssIcon('book')+'<h2>Writing Showcase</h2><span>Great writing from our students</span>'+(show.length?'<small>'+show.length+' '+(show.length===1?'piece':'pieces')+'</small>':'')+'</div>'+(show.length?show.map(w=>'<article class=hub-show-piece><div class=hub-show-main><div class=hub-show-author><span class=hub-author-avatar aria-hidden=true>'+cwE(ssInitials(w.first))+'</span><h3>'+cwE(w.first)+'</h3><small>Year '+w.year+'</small><span class=hub-show-tag>'+cwE(w.title)+'</span></div><div class=hub-show-writing>'+cwMarked(w.body,w.marks,w.skills)+'</div><div class=hub-show-skills><h4>Writing skills used</h4>'+cwLegend(w.skills)+'</div></div>'+(w.note?'<div class=hub-feedback>'+ssIcon('chat')+'<b>Mr C’s feedback:</b><span class=cw-pre>'+cwE(w.note)+'</span></div>':'')+'</article>').join(''):'<div class=hub-show-empty>'+ssIcon('book')+'<div><h3>Our students’ writing belongs here.</h3><p>Selected paragraphs, highlighted skills and Mr C’s feedback will appear when work is published.</p></div></div>')+'</section>';
+ return '<section class=hub-showcase><div class=hub-showcase-head>'+ssIcon('book')+'<h2>Writing Showcase</h2><span>Great writing from our students</span>'+(show.length?'<small>'+show.length+' '+(show.length===1?'piece':'pieces')+'</small>':'')+'</div>'+(show.length?show.map(w=>'<article class=hub-show-piece><div class=hub-show-main><div class=hub-show-author><span class=hub-author-avatar aria-hidden=true>'+cwE(ssInitials(w.first))+'</span><h3>'+cwE(w.first)+'</h3><small>Year '+w.year+'</small><span class=hub-show-tag>'+cwE(w.title)+'</span></div><div class=hub-show-writing>'+cwMarked(w.body,w.marks,w.skills,w.reactions||[])+'</div><div class=hub-show-skills><h4>Writing skills used</h4>'+cwLegend(w.skills)+'</div></div>'+(w.note?'<div class=hub-feedback>'+ssIcon('chat')+'<b>Mr C’s feedback:</b><span class=cw-pre>'+cwE(w.note)+'</span></div>':'')+'</article>').join(''):'<div class=hub-show-empty>'+ssIcon('book')+'<div><h3>Our students’ writing belongs here.</h3><p>Selected paragraphs, highlighted skills and Mr C’s feedback will appear when work is published.</p></div></div>')+'</section>';
 }
 function cwHub(){
  const data=cw.data,p=data?.progress,current=data?.tasks.find(t=>t.current),posts=data?.posts||[],show=data?.showcased||[],ann=posts.filter(x=>x.kind==='announcement'),events=posts.filter(x=>x.kind==='event'),writers=show.filter(x=>x.writer);
@@ -384,7 +390,7 @@ function cwReviewView(){
   return '<article class=cw-card cw-review" id="cw-review-'+key+'"><div class=cw-review-head><h3>'+cwE(w.name)+' · Year '+w.year+'</h3><small>'+cwDate(w.submitted)+' · '+cwWords(w.body)+' words</small></div><div class=cw-review-returned id="cw-returned-'+key+'">'+(w.returned_at?'Returned '+cwDate(w.returned_at):'Awaiting feedback')+'</div>'+
   '<form class=cw-form oninput="cwReviewDirty('+key+')" onsubmit="cwReviewSave(event,'+key+')">'+cwReviewToolbar(key)+cwEditor('cw-review-text-'+key,e.body,e.marks,skills,e.bold,e.comments,'oninput="cwReviewInput(this,'+key+')"',30000,'Marked copy of student writing')+'<div id="cw-review-notes-'+key+'">'+cwNotes(e.body,e.comments,key)+'</div>'+cwLegend(skills)+
   '<details class=cw-review-original><summary>Original student submission</summary><div class=cw-paper>'+cwMarked(w.body,w.marks,skills)+'</div></details>'+cwArea('Private teacher feedback','feedback',e.feedback,3)+cwArea('Public showcase comment (optional)','publicNote',w.public_note,2)+
-  '<div class=cw-review-flags><label class=cw-inline><input type=checkbox name=approved '+(w.approved?'checked disabled':'')+'> Approve · +100 points</label><label class=cw-inline><input type=checkbox name=showcase '+(w.showcase?'checked':'')+'> Showcase on The Hub</label><label class=cw-inline><input type=checkbox name=writer '+(w.writer?'checked':'')+'> Writer of the Week</label></div><small>Only original student writing, first name, year and public showcase comment are shown publicly.</small><div class=cw-actions><button type=submit name=action value=draft>Save draft</button><button class=blue type=submit name=action value=return>Return to Student ↗</button></div><small class=cw-review-status role=status></small></form></article>'
+  '<div class=cw-review-flags><label class=cw-inline><input type=checkbox name=approved '+(w.approved?'checked disabled':'')+'> Approve · +100 points</label><label class=cw-inline><input type=checkbox name=showcase '+(w.showcase?'checked':'')+'> Showcase on The Hub</label><label class=cw-inline><input type=checkbox name=writer '+(w.writer?'checked':'')+'> Writer of the Week</label></div><small>The original writing, emojis from returned feedback, first name, year and public showcase comment appear publicly. Private comments and text edits stay private.</small><div class=cw-actions><button type=submit name=action value=draft>Save draft</button><button class=blue type=submit name=action value=return>Return to Student ↗</button></div><small class=cw-review-status role=status></small></form></article>'
  }).join('')
 }
 async function cwReviewSave(event,student){
