@@ -130,7 +130,22 @@ try{
  monitor(admin,'admin')
  await login(admin,'admin','local-test-admin')
  // Marking layout fixture: short/long names, selected row and internal scrollbar.
- await evalPage(admin,()=>{page=7;cwPrepareReview({challenge:{id:999,data:{title:'Layout fixture'}},rows:Array.from({length:26},(_,i)=>({student:i+1,name:i===0?'A':i===1?'A very long student name':'Student '+i,year:7,body:'Original student writing.',marks:[],submitted:Date.now(),returned_at:i===0?Date.now():null,review_revision:0}))});teacherView()})
+ const teacherMenu=admin.locator('nav[aria-label="Teacher menu"]')
+ assert.deepEqual(await teacherMenu.locator('button').allTextContents(),['Overview','Students','Results','Activities','Hub Setup','Submissions','Mailouts','Accounts'])
+ await teacherMenu.getByRole('button',{name:'Activities',exact:true}).click()
+ await admin.getByRole('button',{name:'Paragraph activities',exact:true}).click()
+ await admin.getByText(/Paragraph bank ·/).waitFor()
+ assert.equal(await teacherMenu.locator('button.selected').innerText(),'Activities')
+ await admin.getByRole('button',{name:'Skill activities',exact:true}).click()
+ await admin.getByLabel('Preview set').waitFor()
+ await teacherMenu.getByRole('button',{name:'Hub Setup',exact:true}).click()
+ await poll(admin,()=>!!cw.admin&&!cw.adminBusy)
+ assert.equal(await admin.getByRole('button',{name:/Review submissions|^Submissions \(/}).count(),0)
+ await teacherMenu.getByRole('button',{name:'Submissions',exact:true}).click()
+ await poll(admin,()=>page===8&&!cw.submissionLoading)
+ await admin.getByRole('heading',{name:'Submissions',exact:true}).waitFor()
+ assert.equal(await admin.getByRole('button',{name:'Add announcement',exact:true}).count(),0)
+ await evalPage(admin,()=>{page=8;cwPrepareReview({challenge:{id:999,data:{title:'Layout fixture'}},rows:Array.from({length:26},(_,i)=>({student:i+1,name:i===0?'A':i===1?'A very long student name':'Student '+i,year:7,body:'Original student writing.',marks:[],submitted:Date.now(),returned_at:i===0?Date.now():null,review_revision:0}))});teacherView()})
  for(const width of [1440,1024,390]){
   await admin.setViewportSize({width,height:850})
   const layout=await evalPage(admin,()=>{const head=[...document.querySelectorAll('.cw-mark-head span:not(:first-child)')],center=e=>{const r=e.getBoundingClientRect();return r.x+r.width/2};return {head:head.map(center),rows:[...document.querySelectorAll('.cw-mark-row')].map(row=>[...row.querySelectorAll('input')].map(center)),listWidth:document.querySelector('.cw-mark-list').clientWidth,rowWidths:[...document.querySelectorAll('.cw-mark-row')].map(row=>row.getBoundingClientRect().width)}})
@@ -139,7 +154,7 @@ try{
   for(const w of layout.rowWidths)assert(Math.abs(w-layout.listWidth)<1.5,'Row should fill list at '+width)
  }
  await admin.setViewportSize({width:1440,height:900})
- await evalPage(admin,()=>{cw.review=null;cw.admin={at:Date.now(),terms:[{id:999,label:'Test term',start:Date.now(),weeks:1}],tasks:[{id:999,term:999,slot:0,revision:0,data:{title:'Matrix fixture',genre:'Narrative',instructions:'Write a paragraph.',min:80,max:120,skills:[0,1],bands:{1:{min:60,max:90,skills:[1,2],enabled:true},3:{enabled:false}}}}],posts:[]};cw.term=999;cwTaskEdit(0)})
+ await evalPage(admin,()=>{page=7;cw.review=null;cw.admin={at:Date.now(),terms:[{id:999,label:'Test term',start:Date.now(),weeks:1}],tasks:[{id:999,term:999,slot:0,revision:0,data:{title:'Matrix fixture',genre:'Narrative',instructions:'Write a paragraph.',min:80,max:120,skills:[0,1],bands:{1:{min:60,max:90,skills:[1,2],enabled:true},3:{enabled:false}}}}],posts:[]};cw.term=999;cwTaskEdit(0)})
  const matrix=admin.locator('.cw-matrix')
  assert.equal(await matrix.locator('tbody tr').count(),35)
  assert.equal(await matrix.locator('[data-skill]').count(),175)
@@ -168,7 +183,7 @@ try{
  assert(['ascending','descending'].includes(direction))
  await sort.click()
  assert.notEqual(await sort.locator('xpath=..').getAttribute('aria-sort'),direction)
- for(const name of ['Results','Activities','Paragraphs','Accounts','Overview']){
+ for(const name of ['Results','Activities','Hub Setup','Submissions','Accounts','Overview']){
   await admin.getByRole('button',{name,exact:true}).click()
   await admin.locator('.teacher-content').waitFor()
   assert((await admin.locator('.teacher-content').innerText()).length>0,name+' rendered empty')
