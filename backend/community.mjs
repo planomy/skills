@@ -25,6 +25,11 @@ export function createCommunity(db,{clock=Date.now,report,cutover=Infinity}){
  if(!sql('PRAGMA table_info(challenge_terms)').all().some(x=>x.name==='weeks'))db.exec('ALTER TABLE challenge_terms ADD COLUMN weeks INTEGER NOT NULL DEFAULT 10')
  sql("INSERT OR IGNORE INTO challenge_id_sequences SELECT 'term',COALESCE(MAX(id),0) FROM challenge_terms").run()
  sql("INSERT OR IGNORE INTO challenge_id_sequences SELECT 'task',MAX(COALESCE((SELECT MAX(id) FROM challenges),0),COALESCE((SELECT MAX(challenge) FROM challenge_work),0),COALESCE((SELECT MAX(challenge) FROM challenge_rewards),0))").run()
+ // Review drafts and returned copies never change the student's original body or marks.
+ const workColumns=new Set(sql('PRAGMA table_info(challenge_work)').all().map(x=>x.name))
+ for(const [name,definition] of [['teacher_draft','TEXT'],['teacher_returned','TEXT'],['review_revision','INTEGER NOT NULL DEFAULT 0'],['returned_at','INTEGER'],['feedback_seen_at','INTEGER']]){
+  if(!workColumns.has(name))db.exec('ALTER TABLE challenge_work ADD COLUMN '+name+' '+definition)
+ }
  const nextId=name=>sql('UPDATE challenge_id_sequences SET last=last+1 WHERE name=? RETURNING last').get(name).last
  const createTerm=(label,start,weeks=10)=>{
   require(!sql('SELECT 1 FROM challenge_terms WHERE start<? AND start+weeks*?>?').get(start+weeks*WEEK,WEEK,start),'Term schedules cannot overlap.')
@@ -51,7 +56,7 @@ export function createCommunity(db,{clock=Date.now,report,cutover=Infinity}){
  }
  const band=u=>Math.floor((u.year-3)/2)
  const getWork=(c,u)=>sql('SELECT * FROM challenge_work WHERE challenge=? AND student=?').get(c,u)
- const asWork=w=>w?{revision:w.revision,body:w.body,marks:parse(w.marks),submitted:w.submitted,approved:!!w.approved,feedback:w.feedback}:null
+ const asWork=w=>w?{revision:w.revision,body:w.body,marks:parse(w.marks),submitted:w.submitted,approved:!!w.approved,feedback:w.feedback,returned:w.teacher_returned?{...parse(w.teacher_returned),at:w.returned_at,unread:w.feedback_seen_at===null}:null}:null
  const allChallenges=()=>sql('SELECT c.*,t.start,t.label FROM challenges c JOIN challenge_terms t ON t.id=c.term ORDER BY t.start,c.slot').all().map(r=>({...r,data:parse(r.data),release:r.start+r.slot*WEEK,close:r.start+(r.slot+1)*WEEK}))
  const challenge=c=>allChallenges().find(x=>x.id===c)
  const spec=(c,b)=>{if(!c)return null;const override=c.data.bands?.[b];return override?.enabled===false?null:{...c.data,...override,bands:undefined}}
@@ -135,6 +140,15 @@ export function createCommunity(db,{clock=Date.now,report,cutover=Infinity}){
   else sql('INSERT INTO challenges(id,term,slot,data) VALUES(?,?,?,?)').run(nextId('task'),t.id,b.slot,JSON.stringify(data))
   sql('UPDATE challenge_terms SET revision=revision+1 WHERE id=?').run(t.id)
  }
+ function reviewData(v,w,c,student,feedback){
+  require(v&&str(v.body,30000)&&Array.isArray(v.marks)&&v.marks.length<=100&&Array.isArray(v.bold)&&v.bold.length<=200&&Array.isArray(v.comments)&&v.comments.length<=100,'Invalid teacher annotations.')
+  const validRange=x=>x&&Number.isInteger(x.start)&&Number.isInteger(x.end)&&x.start>=0&&x.end>x.start&&x.end<=v.body.length&&v.body.slice(x.start,x.end).trim()
+  const allowed=new Set([...parse(w.marks).map(x=>x.skill),...(spec(c,Math.floor((student.year-3)/2))?.skills||[])])
+  const marks=v.marks.map(x=>{require(validRange(x)&&allowed.has(x.skill),'Invalid skill annotation.');return {start:x.start,end:x.end,skill:x.skill}})
+  const bold=v.bold.map(x=>{require(validRange(x),'Invalid bold selection.');return {start:x.start,end:x.end}})
+  const comments=v.comments.map(x=>{require(validRange(x),'Invalid comment selection.');return {start:x.start,end:x.end,text:text(x.text,500,true)}})
+  return {body:v.body,marks,bold,comments,feedback:text(feedback||'',6000)}
+ }
  function adminAction(b){
   const at=clock()
   switch(b.action){
@@ -183,9 +197,19 @@ export function createCommunity(db,{clock=Date.now,report,cutover=Infinity}){
     const c=challenge(b.challenge),w=getWork(b.challenge,b.student);require(c&&w?.submitted,'Submission not found.',404)
     const publish=b.showcase===true||b.writer===true
     require(!publish||b.permission===true||w.showcase||w.writer,'Confirm permission to publish this student’s work.')
-    const approved=!!w.approved||b.approved===true
-    db.exec('BEGIN IMMEDIATE');try{sql('UPDATE challenge_work SET feedback=?,approved=?,showcase=?,writer=?,public_note=? WHERE challenge=? AND student=?').run(text(b.feedback||'',6000),Number(approved),Number(b.showcase===true),Number(b.writer===true),text(b.publicNote||'',2000),c.id,w.student);if(approved)award(w.student,c.id,'approved',100,at);db.exec('COMMIT')}catch(e){db.exec('ROLLBACK');throw e}
-    return {ok:true}
+    const approved=!!w.approved||b.approved===true,publicNote=text(b.publicNote||'',2000)
+    require(b.reviewRevision===w.review_revision,'Feedback changed. Refresh submissions before saving.',409)
+    const student=sql('SELECT year FROM students WHERE id=?').get(w.student)
+    require(student,'Student not found.',404)
+    const review=reviewData(b.annotation,w,c,student,b.feedback),encoded=JSON.stringify(review),send=b.returnToStudent===true
+    db.exec('BEGIN IMMEDIATE')
+    try{
+     sql('UPDATE challenge_work SET teacher_draft=?,review_revision=review_revision+1,approved=?,showcase=?,writer=?,public_note=? WHERE challenge=? AND student=?').run(encoded,Number(approved),Number(b.showcase===true),Number(b.writer===true),publicNote,c.id,w.student)
+     if(send)sql('UPDATE challenge_work SET teacher_returned=?,returned_at=?,feedback_seen_at=NULL,feedback=? WHERE challenge=? AND student=?').run(encoded,at,review.feedback,c.id,w.student)
+     if(approved)award(w.student,c.id,'approved',100,at)
+     db.exec('COMMIT')
+    }catch(e){db.exec('ROLLBACK');throw e}
+    return {ok:true,reviewRevision:w.review_revision+1,returnedAt:send?at:w.returned_at}
    }
    default:require(false,'Unknown admin operation.')
   }
@@ -193,9 +217,15 @@ export function createCommunity(db,{clock=Date.now,report,cutover=Infinity}){
  }
  function studentAction(b,u){
   if(b.action==='view')return student(u)
-  require(['draft','submit'].includes(b.action),'Unknown operation.')
+  require(['draft','submit','feedback-seen'].includes(b.action),'Unknown operation.')
   const at=clock(),c=challenge(b.id);require(c&&visible(c,u),'Challenge not found.',404)
   const w=getWork(c.id,u.id)
+  if(b.action==='feedback-seen'){
+   require(w?.submitted&&w.teacher_returned,'Feedback not found.',404)
+   // Only acknowledge the exact returned version the student opened.
+   if(b.returnedAt===w.returned_at)sql('UPDATE challenge_work SET feedback_seen_at=? WHERE challenge=? AND student=?').run(at,c.id,u.id)
+   return {work:asWork(getWork(c.id,u.id))}
+  }
   if(w?.submitted&&b.action==='submit')return {work:asWork(w),progress:participation(u,report(u.id,at),at)}
   require(active(c,u,at)&&!w?.submitted,'This challenge is closed or already submitted.',409)
   if(b.action==='draft'&&w&&w.revision===b.revision+1&&w.body===b.body&&w.marks===JSON.stringify(b.marks))return {work:asWork(w)}
