@@ -232,7 +232,10 @@ export function createCommunity(db,{clock=Date.now,report,cutover=Infinity}){
   require((w?.revision||0)===b.revision,'Draft changed on another device. Reopen the challenge before saving.',409)
   require(str(b.body,15000)&&Array.isArray(b.marks)&&b.marks.length<=100,'Writing is too long or annotations are invalid.')
   const s=spec(c,band(u)),marks=b.marks.map(m=>{require(m&&Number.isInteger(m.skill)&&s.skills.includes(m.skill)&&Number.isInteger(m.start)&&Number.isInteger(m.end)&&m.start>=0&&m.end>m.start&&m.end<=b.body.length&&b.body.slice(m.start,m.end).trim(),'Invalid annotation.');return {skill:m.skill,start:m.start,end:m.end}})
-  if(b.action==='submit'){const n=words(b.body);require(n>=s.min&&n<=s.max,'Write '+s.min+'–'+s.max+' words before submitting.');require(s.skills.every(k=>marks.some(m=>m.skill===k)),'Annotate every required skill before submitting.')}
+  const n=words(b.body)
+  // Allow a previously saved over-limit draft to be shortened, but never expanded.
+  require(n<=s.max||(b.action==='draft'&&w&&words(w.body)>s.max&&n<=words(w.body)),'Maximum '+s.max+' words. Shorten your paragraph.')
+  if(b.action==='submit'){require(n>=s.min&&n<=s.max,'Write '+s.min+'–'+s.max+' words before submitting.');require(s.skills.every(k=>marks.some(m=>m.skill===k)),'Annotate every required skill before submitting.')}
   const rev=(w?.revision||0)+1,submitted=b.action==='submit'?at:null
   db.exec('BEGIN IMMEDIATE');try{
    sql('INSERT INTO challenge_work(challenge,student,revision,body,marks,submitted) VALUES(?,?,?,?,?,?) ON CONFLICT(challenge,student) DO UPDATE SET revision=excluded.revision,body=excluded.body,marks=excluded.marks,submitted=excluded.submitted').run(c.id,u.id,rev,b.body,JSON.stringify(marks),submitted)

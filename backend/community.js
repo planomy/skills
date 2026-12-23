@@ -142,9 +142,36 @@ function cwTask(){return cw.data?.tasks.find(t=>t.id===cw.selected)}
 function cwCurrentDraft(){const t=cwTask();return t?cwGetDraft(t):null}
 function cwChooseTask(id){cw.selected=Number(id);cw.original=null;draw('challenge');cwAcknowledgeFeedback()}
 function cwSelect(){const el=document.getElementById('cw-writing'),d=cwCurrentDraft();if(el&&d)d.selection=[el.selectionStart,el.selectionEnd]}
-function cwInput(el){
- const d=cwCurrentDraft();if(!d||d.submitted)return
+function cwWordMeter(body,spec){
+ const count=cwWords(body),below=count<spec.min,over=count>spec.max
+ return {count,tone:below||over?'red':'green',label:below?(spec.min-count)+' '+(spec.min-count===1?'word':'words')+' to go':over?(count-spec.max)+' '+(count-spec.max===1?'word':'words')+' over maximum':count===spec.max?'Maximum reached ✓':'Minimum reached ✓',detail:count+' / '+spec.max+' words'}
+}
+function cwWordMeterHTML(body,spec){
+ const m=cwWordMeter(body,spec)
+ return '<div class=cw-word-meter><strong id=cw-word-go class="cw-word-go '+m.tone+'" role=status aria-live=polite>'+m.label+'</strong><span id=cw-word-total>'+m.detail+'</span></div>'
+}
+function cwWordMeterRefresh(body,spec){
+ const m=cwWordMeter(body,spec),go=document.getElementById('cw-word-go'),total=document.getElementById('cw-word-total')
+ if(go){go.className='cw-word-go '+m.tone;if(go.textContent!==m.label)go.textContent=m.label}
+ if(total&&total.textContent!==m.detail)total.textContent=m.detail
+}
+function cwInput(el,event){
+ const d=cwCurrentDraft(),t=cwTask();if(!d||!t||d.submitted||d.submitting||!t.current)return
  const old=d.body,next=el.value
+ // Do not accept incomplete IME composition as a saved editing operation.
+ if(event?.isComposing){cwEditorRefresh('cw-writing',next,cwShiftRanges(d.marks,old,next),t.spec.skills);return}
+ const count=cwWords(next),previous=cwWords(old)
+ if(count>t.spec.max&&count>previous){
+  // Reject the attempted insertion/paste without losing the existing text or marks.
+  let start=0,end=0
+  while(start<old.length&&start<next.length&&old[start]===next[start])start++
+  while(end<old.length-start&&end<next.length-start&&old[old.length-1-end]===next[next.length-1-end])end++
+  el.value=old;el.setSelectionRange(start,old.length-end);cwSelect()
+  d.limitMessage='Maximum '+t.spec.max+' words — extra words were not added.'
+  cwRefreshEditor();return
+ }
+ d.limitMessage=''
+ if(next===old){cwSelect();cwRefreshEditor();return}
  d.marks=cwShiftRanges(d.marks,old,next)
  d.body=next;cwSelect();cwSchedule(d);cwRefreshEditor()
 }
@@ -160,8 +187,9 @@ function cwRefreshEditor(){
  const t=cwTask(),d=cwCurrentDraft();if(!t||!d||mode!=='challenge')return
  const set=(id,html)=>{const el=document.getElementById(id);if(el)el.innerHTML=html}
  cwEditorRefresh('cw-writing',d.body,d.marks,t.spec.skills)
+ cwWordMeterRefresh(d.body,t.spec)
  set('cw-count',cwWords(d.body)+' words · target '+t.spec.min+'–'+t.spec.max)
- set('cw-status',cwE(d.status))
+ set('cw-status',cwE(d.limitMessage||d.status))
  set('cw-skill-list',cwSkills(t,d))
  set('cw-mark-list',cwMarkList(t,d))
  const submit=document.getElementById('cw-submit');if(submit)submit.disabled=d.submitting||!t.current||!t.spec.skills.every(k=>d.marks.some(m=>m.skill===k))||cwWords(d.body)<t.spec.min||cwWords(d.body)>t.spec.max
@@ -198,7 +226,7 @@ function cwChallenge(){
  return top+'<div class=cw-challenge-head><label>Challenge <select onchange="cwChooseTask(this.value)">'+data.tasks.map(x=>'<option value="'+x.id+'" '+(x.id===t.id?'selected':'')+'>'+cwE(x.term+' · Week '+(x.slot+1)+' · '+x.title)+(x.work?.returned?' (feedback available)':x.current?' (current)':'')+'</option>').join('')+'</select></label><small>Closes '+cwDate(t.close)+'</small></div>'+
  '<section class=cw-card><small>'+cwE(t.genre)+' · '+t.spec.min+'–'+t.spec.max+' words</small><h2>'+cwE(t.title)+'</h2><p class=cw-pre>'+cwE(t.spec.instructions)+'</p>'+(t.spec.image?'<img class=cw-stimulus src="'+cwE(t.spec.image)+'" alt="Writing stimulus">':'')+'</section>'+
  '<div class=cw-writing-grid><section class=cw-card><h3>Required skills</h3><p class=cw-muted>Highlight text in your paragraph, then click its numbered skill. A passage can carry more than one skill.</p><div id=cw-skill-list>'+cwSkills(t,d)+'</div></section><section class=cw-card><h3>Your paragraph</h3>'+(d.recovery?'<details><summary>Recover local copy</summary><textarea readonly rows=5>'+cwE(d.recovery.body)+'</textarea><small>Copy any missing text into the current version.</small></details>':'')+
-  (locked?'<div class=cw-return-toolbar>'+(returned?'<b>Feedback returned '+cwDate(returned.at)+'</b>'+btn(showReturned?'View original':'View marked work','cw.original='+(showReturned?t.id:'null')+';draw(\'challenge\')'):'')+'</div><div class=cw-paper>'+ (showReturned?cwVisual(returned.body,returned.marks,t.spec.skills,returned.bold,returned.comments):cwMarked(d.body,d.marks,t.spec.skills))+'</div>'+(showReturned?cwNotes(returned.body,returned.comments):''):cwEditor('cw-writing',d.body,d.marks,t.spec.skills,[],[],'oninput="cwInput(this)" onselect="cwSelect()" onkeyup="cwSelect()" onclick="cwSelect()"'))+'<div class=cw-writing-meta><small id=cw-count>'+cwWords(d.body)+' words · target '+t.spec.min+'–'+t.spec.max+'</small>'+(locked?'':'<small id=cw-status role=status>'+cwE(d.status)+'</small>')+'</div>'+
+  (locked?'<div class=cw-return-toolbar>'+(returned?'<b>Feedback returned '+cwDate(returned.at)+'</b>'+btn(showReturned?'View original':'View marked work','cw.original='+(showReturned?t.id:'null')+';draw(\'challenge\')'):'')+'</div><div class=cw-paper>'+ (showReturned?cwVisual(returned.body,returned.marks,t.spec.skills,returned.bold,returned.comments):cwMarked(d.body,d.marks,t.spec.skills))+'</div>'+(showReturned?cwNotes(returned.body,returned.comments):''):cwWordMeterHTML(d.body,t.spec)+cwEditor('cw-writing',d.body,d.marks,t.spec.skills,[],[],'oninput="cwInput(this,event)" oncompositionend="cwInput(this)" onselect="cwSelect()" onkeyup="cwSelect()" onclick="cwSelect()"'))+'<div class=cw-writing-meta>'+(locked?'<small id=cw-count>'+cwWords(d.body)+' words · target '+t.spec.min+'–'+t.spec.max+'</small>':'<small id=cw-status role=status>'+cwE(d.limitMessage||d.status)+'</small>')+'</div>'+
  (locked?'':'<div class=cw-mobile-skills><small>Highlight text, then select a skill number:</small><div>'+t.spec.skills.map((k,i)=>'<button type=button onpointerdown="if(event.pointerType===\'mouse\')event.preventDefault()" onclick="cwAnnotate('+k+')" title="'+cwE(cwSkill(k))+'" '+(locked?'disabled':'')+' style="background:'+cwColours[i]+'">'+(i+1)+'</button>').join('')+'</div></div>')+(locked?cwLegend(t.spec.skills):'<div id=cw-mark-list class=cw-mark-list>'+cwMarkList(t,d)+'</div>')+
  (locked?'<div class=cw-submitted>'+(d.submitted?(returned?'✓ Feedback available · 200 points':'✓ Submitted · 200 points')+(w?.approved?' · 100 approval bonus':''):'Challenge closed')+'</div>'+(w?.feedback?'<p class=cw-pre><b>Mr C’s feedback:</b> '+cwE(w.feedback)+'</p>':''):'<div class=cw-actions>'+btn('Save draft','cwSaveNow()')+'<button id=cw-submit class=blue onclick="cwSubmit()" '+(!t.spec.skills.every(k=>d.marks.some(m=>m.skill===k))||cwWords(d.body)<t.spec.min||cwWords(d.body)>t.spec.max?'disabled':'')+'>Submit writing · +200 points</button></div>')+'</section></div>'
 }
