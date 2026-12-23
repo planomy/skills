@@ -48,6 +48,7 @@ try{
  await poll(student,()=>document.getElementById('status')?.textContent.includes('Account activated'))
  await login(student,username,password)
  await student.locator('.skill-tile').first().click()
+ await student.locator('#skill-new-panel button').first().click()
  await poll(student,()=>d.run?.rows.length===10&&mode==='play')
  for(let j=0;j<10;j++){
   const choice=await evalPage(student,j=>{const r=d.run.rows[j],q=itemFor(r.id);return {answer:q.answer,index:r.opts.indexOf(q.answer)}},j)
@@ -151,6 +152,35 @@ try{
   assert(u.revision>0);assert.equal(state.levels[0].log.length,10);assert.equal(Object.values(state.levels[0].paragraphs).filter(r=>r.locked.every(Boolean)).length,3)
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM achievements').get().n,0)
  }finally{db.close()}
+ // Test Set 2 after the pre-existing reporting assertions, preserving their baselines.
+ await student.reload()
+ await poll(student,()=>mode==='home'&&d.log.length===10)
+ await student.locator('.skill-tile').first().click()
+ await student.locator('#skill-new-panel button').nth(1).click()
+ await poll(student,()=>mode==='play'&&practiceSet(d.run)===2&&d.run.rows.length===10)
+ assert.equal(await evalPage(student,()=>d.run.rows.every(r=>r.opts.length===2&&isSet2Id(r.id))),true)
+ for(let j=0;j<10;j++){
+  const choice=await evalPage(student,j=>{const r=d.run.rows[j],q=itemFor(r.id);return {correct:r.opts.indexOf(q.answer),wrong:r.opts.indexOf(q.wrong[0])}},j)
+  if(j===0){await student.locator('button[onclick="answer('+j+','+choice.wrong+')"]').click();await student.locator('.set2-feedback').first().waitFor();assert.equal(await evalPage(student,()=>!!d.run.rows[0].done),false)}
+  await student.locator('button[onclick="answer('+j+','+choice.correct+')"]').click()
+  await poll(student,j=>d.run.rows[j].done,j)
+ }
+ await student.getByText('Set complete',{exact:true}).waitFor()
+ await delaySaved(student)
+ await student.getByRole('button',{name:'Home',exact:true}).click()
+ await student.reload()
+ await poll(student,()=>d.log.length===20)
+ assert.equal(await evalPage(student,()=>d.log.filter(x=>isSet2Id(x.id)).reduce((n,x)=>n+x.p,0)),95)
+ assert.equal(await evalPage(student,()=>roundHistory(d.rounds[0]).map(roundSet).join(',')),'1,2')
+ await admin.getByRole('button',{name:'Students',exact:true}).click()
+ await poll(admin,()=>roster.find(p=>p.name==='Sample Browser')?.rounds.some(r=>r.set===2&&r.n===10))
+ const report=await evalPage(admin,()=>roster.find(p=>p.name==='Sample Browser').rounds.filter(r=>r.skill===0).map(r=>[r.set,r.n,r.correct]))
+ assert.deepEqual(report.sort((a,b)=>a[0]-b[0]),[[1,10,10],[2,10,9]])
+ await admin.getByRole('button',{name:'Activities',exact:true}).click()
+ await admin.getByLabel('Preview set').selectOption('Set 2')
+ await admin.getByText('Set 2 · 250 questions',{exact:true}).waitFor()
+ assert.equal(await admin.locator('.teacher-content details').count(),25)
+ console.log('Chromium Set 2: separate selection, two clickable choices, wrong feedback, correction, persistence, separate teacher results and activity preview passed')
  assert.deepEqual(errors,[])
  console.log('Chromium: registration/activation/login, 10 skill answers, three paragraphs including retry, reload persistence, level switching, preference controls, all admin tabs, sorting, desktop/tablet/mobile Mailouts, two test PDF attachments passed')
 }finally{await browser?.close();await app.close()}

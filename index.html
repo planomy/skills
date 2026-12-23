@@ -322,7 +322,8 @@ body:has(.dashboard) header{background:#fff}
 .teacher .sort-active .sort-arrow{color:#104ed2}
 .teacher .sort-header:focus-visible{outline:2px solid #104ed2;outline-offset:-3px}
 
-</style><header></header><main><div role="status" style="text-align:center;padding:12vh 16px;color:#245dcc"><p>Loading Skills Lab...</p></div><noscript><style>main [role=status]{display:none}</style><p>Please enable JavaScript in your browser to use Skills Lab.</p></noscript></main><dialog></dialog><script src="backend/sets.js"></script><script>
+.set2-feedback{display:block;line-height:1.45;color:#526274;flex-basis:100%;text-align:left;padding:.3rem .1rem}.choices:has(.set2-feedback){flex-wrap:wrap}
+</style><header></header><main><div role="status" style="text-align:center;padding:12vh 16px;color:#245dcc"><p>Loading Skills Lab...</p></div><noscript><style>main [role=status]{display:none}</style><p>Please enable JavaScript in your browser to use Skills Lab.</p></noscript></main><dialog></dialog><script src="backend/sets.js"></script><script src="backend/set2.js"></script><script>
 // Old activation/reset links use a fragment that is invisible to the server.
 // Route them to the account form even if an admin or another student is signed in.
 if(/^#(?:activate|reset)=[a-f0-9]{64}$/.test(location.hash))location.replace('/?account=1'+location.hash)
@@ -346,9 +347,13 @@ function stopWordSet(level){
 }
 const courses=Array.from({length:5},(_,i)=>{const sets=practiceBank(i);sets[22]=stopWordSet(i);sets[25].tip='Identify the seven author sentence types: action (what happens), thinking (thoughts), feeling (emotions), description (details), atmosphere (mood), story (background information beyond the visible scene) and dialogue (spoken words). Choose the sentence whose main purpose matches the requested type.';return sets})
 const offset=1000000
-const topic=id=>id>=offset?Math.floor(((id-offset)%350)/10):Math.floor(id/5)
-const itemFor=id=>id>=offset?courses[Math.floor((id-offset)/350)][topic(id)].items[id%10]:null
-const courseIds=i=>Array.from({length:10},(_,j)=>offset+bandNumber*350+10*i+j)
+const secondCourses=courses.map((first,band)=>practiceSet2(band,first))
+const topic=id=>id>=offset?Math.floor(((id-(isSet2Id(id)?set2Offset:offset))%350)/10):Math.floor(id/5)
+const itemFor=id=>isSet2Id(id)?secondCourses[Math.floor((id-set2Offset)/350)]?.[topic(id)]?.items[id%10]:id>=offset?courses[Math.floor((id-offset)/350)]?.[topic(id)]?.items[id%10]:null
+const courseIds=(i,set=1)=>Array.from({length:10},(_,j)=>(set===2?set2Offset:offset)+bandNumber*350+10*i+j)
+const hasSet2=i=>set2Skills.includes(i)
+const practiceSet=run=>run?.rows?.length&&run.rows.every(r=>isSet2Id(r.id))?2:1
+const roundSet=round=>round?.ids?.length&&round.ids.every(isSet2Id)?2:1
 function answerPair(id){
  const q=itemFor(id)
  return q?[q.prompt,q.answer,...(q.wrong||[])]:bank[topic(id)].a[id%5]
@@ -380,7 +385,7 @@ function checkWord(j,form){
 // Keep shared teaching directions above the set; retain question-specific cues.
 function practiceInstructions(run){
  const modern=run.rows.some(r=>itemFor(r.id))
- const tip=run.i>=0?(modern?courses[bandNumber][run.i]?.tip:bank[run.i]?.h):'Follow the instruction for each skill. Teach Me covers the first unfinished question.'
+ const tip=run.i>=0?(modern?(practiceSet(run)===2?secondCourses[bandNumber][run.i]?.tip:courses[bandNumber][run.i]?.tip):bank[run.i]?.h):'Follow the instruction for each skill. Teach Me covers the first unfinished question.'
  return tip?'<p class=set-instruction>'+tip+'</p>':''
 }
 const hookDefinitions={"rhetorical question":["a ","A question asked to make the audience think, rather than to obtain an answer.","Should every child have a safe place to play?","How can a society claim to value equality while tolerating exclusion?"],"direct address":["","Speak straight to the audience using words such as you or your.","You deserve a playground where you feel safe.","Your choices influence the kind of community we become."],"personification":["","Give a non-human object or idea a human quality or action.","The overflowing bin groaned beneath the rubbish.","The neglected river cries out for restoration."],"metaphor":["a ","Describe one thing as another to create a vivid comparison, without using like or as.","Kindness is a seed that grows.","A free press is a shield against unchecked authority."],"sound":["","Open with a sound to capture attention and draw the audience into the situation.","Splash! Another bottle lands in the creek.","Clang! The factory gates close for the final time."],"scenario":["a ","Present a brief situation that helps the audience picture the issue and understand its consequences.","A child arrives at school without breakfast and struggles to concentrate.","A qualified graduate submits application after application, receiving no response because of a disability."],"imperative":["an ","Begin with a command or instruction that urges the audience to think or act.","Protect our playground.","Question the evidence before accepting a claim."],"contrast":["","Place two different or opposing ideas side by side to emphasise their difference.","Some children have a full lunchbox; others have none.","We demand transparency from others while defending our own secrecy."],"paradox":["a ","Present an idea that seems contradictory at first but reveals a deeper truth.","Sometimes slowing down helps you get more done.","The pursuit of absolute security can undermine the freedoms it seeks to protect."],"provocative statement":["a ","Make a bold or surprising claim that challenges the audience's thinking and invites a response.","Homework should never be more important than family time.","A society's success should be measured by its treatment of the vulnerable, not its wealth."]}
@@ -501,7 +506,7 @@ function resultLabel(r,answer){
  const points=Math.max(0,(10-5*(r.tried?.length||0)))
  return '<div class=answer-result role=status><span>✓ '+answer+'</span><span class=earned>+'+points+'</span></div>'
 }
-function questionLabel(r,j){const show=showInstruction(r),hook=hookInstruction(r),connective=connectiveInstruction(r),device=deviceInstruction(r),separated=separatedInstruction(r);return '<span class="hint'+(device?' hook-instruction':'')+'">Question '+(j+1)+(d.run.i<0?' · '+bank[topic(r.id)].name:'')+(show?' · '+show[1]:'')+(hook?' · '+escapeStop(hook.topic):'')+(connective?' · '+connective[1]:'')+(device?' · '+deviceTerm(device,j)+' — '+escapeStop(device.action):'')+(separated?' · '+escapeStop(separated.heading):'')+'</span>'}
+function questionLabel(r,j){const show=showInstruction(r),hook=hookInstruction(r),connective=connectiveInstruction(r),device=deviceInstruction(r),separated=separatedInstruction(r);return '<span class="hint'+(device?' hook-instruction':'')+'">Question '+(j+1)+(d.run.i<0?' · '+bank[topic(r.id)].name+(isSet2Id(r.id)?' · Set 2':''):'')+(show?' · '+show[1]:'')+(hook?' · '+escapeStop(hook.topic):'')+(connective?' · '+connective[1]:'')+(device?' · '+deviceTerm(device,j)+' — '+escapeStop(device.action):'')+(separated?' · '+escapeStop(separated.heading):'')+'</span>'}
 function escapeStop(text){return String(text).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
 function stopTargets(q){return stopParts(q.prompt).map((part,index)=>isStopWord(part)?index:-1).filter(index=>index>=0)}
 function stopReady(r,q){return r.done||stopTargets(q).every(index=>r.stopPicked?.includes(index))}
@@ -580,6 +585,8 @@ function practiceRow(r,j,gain){
  if(author)text=renderAuthorPrompt(author,j)
  let body=''
  if(q.allValid&&r.done&&r.selected)text=displayPrompt(r).replace(/\[([^\]]+)\]/g,'<mark>'+r.selected+'</mark>').replace('__','<mark>'+r.selected+'</mark>')
+ if(q.set2&&r.done)text=displayPrompt(r).replace(/\[([^\]]+)\]/g,'<mark>'+escapeStop(q.answer)+'</mark>').replace('__','<mark>'+escapeStop(q.answer)+'</mark>')
+ if(q.set2&&d.run.i<0)text='<span class=hint>'+escapeStop(set2Directions[topic(r.id)])+'</span>'+text
  if(q.typedChoice&&r.done)text=displayPrompt(r).replace('__','<mark>'+q.answer+'</mark>')
  if(r.done)body=resultLabel(r,r.selected||q.answer)
  else if(q.typedChoice)body='<div class=vocab-options aria-label="Suggested phrases">'+r.opts.map((w,k)=>'<div'+(r.tried?.includes(k)?' style="text-decoration:line-through"':'')+'>'+w+'</div>').join('')+'</div><form class=word onsubmit="checkWord('+j+',this);return false"><input maxlength=140 name=response id=answer'+j+' autocomplete=off spellcheck=false required aria-label="Type a suggested phrase" placeholder="Type your answer"><button class=blue>Check</button><small class=vocab-retry role=status></small></form>'
@@ -590,12 +597,19 @@ function practiceRow(r,j,gain){
   if(hint)text+='<span class=hint>'+hint+'</span>'
   body='<form class=word onsubmit="checkWord('+j+',this);return false"><input maxlength=140 name=response id=answer'+j+' autocomplete=off spellcheck=false required aria-label="Answer '+(j+1)+'" placeholder="Type your answer"><button class=blue>Check</button>'+(attempts?'<small class=vocab-retry role=status>Try again.</small>':'')+'</form>'
  }
+ if(q.set2&&attempts)body+='<small class=set2-feedback role=status>'+escapeStop(q.wrongFeedback)+'</small>'
+ if(q.set2&&r.done&&q.correctFeedback)body+='<small class=set2-feedback>'+escapeStop(q.correctFeedback)+'</small>'
  return '<div class="line'+(r.done?' completed':'')+'"><div class=q>'+strip+text+'</div><div class="choices '+(!r.done&&(q.allValid||q.typedChoice||q.wrong?.some(x=>x.length>18)||q.answer.length>18)?'stack':'')+'">'+body+'</div></div>'
 }
-let auditBand=1
+let auditBand=1,auditSet=1
 function libraryView(){
+ if(auditSet===2){
+  const preview=set2Skills.map(i=>{const set=secondCourses[auditBand][i];return '<details><summary>'+bank[i].name+' · 10</summary><p>'+escapeStop(set.tip)+'</p><ol>'+set.items.map(q=>'<li>'+escapeStop(q.prompt)+'<br><b>'+escapeStop(q.answer)+'</b> <small>Incorrect: '+escapeStop(q.wrong[0])+' · '+escapeStop(q.wrongFeedback)+'</small></li>').join('')+'</ol></details>'}).join('')
+  return '<div class=bar><h2>Set 2 · 250 questions</h2>'+selectMenu('Preview year band',bands,bands[auditBand],'auditBand=this.selectedIndex;teacherView()')+selectMenu('Preview set',['Set 1','Set 2'],'Set 2','auditSet=this.selectedIndex+1;teacherView()')+'</div>'+preview
+ }
+
  const preview=courses[auditBand].map((set,i)=>'<details><summary>'+bank[i].name+' · 10</summary><p>'+set.tip+'</p><ol>'+set.items.map(q=>'<li>'+q.prompt+'<br><b>'+[q.answer,...(q.also||[])].join(' / ')+'</b> <small>'+(q.stopActivity?'Identify stop words · Reproduce model':q.allValid?'Type any · All valid · '+q.wrong.join(' / ')+' · '+Object.entries(q.feedback).map(([w,m])=>w+': '+m).join('; '):q.wrong?'Other choices · '+q.wrong.join(' / '):'Typed · '+q.clue)+'</small></li>').join('')+'</ol></details>').join('')
- return '<div class=bar><h2>First sets · 350 questions</h2>'+selectMenu('Preview year band',bands,bands[auditBand],'auditBand=this.selectedIndex;teacherView()')+'</div>'+preview+'<h2>Extra packs · Years 5–6</h2><section id=imports></section>'+packs.map(s=>'<details><summary>'+s.skill+' · '+s.setId+'</summary>'+s.items.map(q=>'<p>'+q.prompt+' → <b>'+q.answer+'</b></p>').join('')+'</details>').join('')
+ return '<div class=bar><h2>Set 1 · 350 questions</h2>'+selectMenu('Preview year band',bands,bands[auditBand],'auditBand=this.selectedIndex;teacherView()')+selectMenu('Preview set',['Set 1','Set 2'],'Set 1','auditSet=this.selectedIndex+1;teacherView()')+'</div>'+preview+'<h2>Extra packs · Years 5–6</h2><section id=imports></section>'+packs.map(s=>'<details><summary>'+s.skill+' · '+s.setId+'</summary>'+s.items.map(q=>'<p>'+q.prompt+' → <b>'+q.answer+'</b></p>').join('')+'</details>').join('')
 }
 
 let saving=null,confirmedState='',latestState='',saveAttempt=null,saveBaseRev=live?.rev,saveError='',retryTimer=0,retryCount=0,backupAvailable=false,loadedDraft=null,recoveryCandidate=null,sourceBackup=null
@@ -884,7 +898,7 @@ function refreshLevel(){
   const extraIds=packs.flatMap((_,i)=>Array.from({length:5},(_,j)=>(i+baseCount)*5+j))
   activeIds=bank.slice(0,baseCount).flatMap((_,i)=>courseIds(i))
   if(bandNumber===1)activeIds.push(...extraIds)
-  ids=[...legacyIds.filter(id=>id<baseCount*5),...(bandNumber===1?extraIds:[]),...activeIds.filter(id=>id>=offset)]
+  ids=[...legacyIds.filter(id=>id<baseCount*5),...(bandNumber===1?extraIds:[]),...activeIds.filter(id=>id>=offset),...set2Skills.flatMap(i=>courseIds(i,2))]
   d.rounds??={}
   if (d.run) {
   const validRows = Array.isArray(d.run.rows) && d.run.rows.length > 0 &&
@@ -954,18 +968,22 @@ function skillOption(title,detail,action,disabled=false,primary=false,panel=''){
 }
 function choose(i){
  const canResume=activePractice()&&d.run.i>=0&&group(d.run.i)===i
- const progress=canResume?d.run.rows.filter(r=>r.done).length+'/'+d.run.rows.length+' completed':'No unfinished set'
+ const progress=canResume?'Set '+practiceSet(d.run)+' · '+d.run.rows.filter(r=>r.done).length+'/'+d.run.rows.length+' completed':'No unfinished set'
  const improve=roundHistory(d.rounds[i]).filter(r=>roundPercent(r)<90).sort((a,b)=>a.number-b.number)
  const matches=bandNumber===1?packs.map((s,j)=>j+baseCount).filter(j=>group(j)===i):[]
- if(!canResume&&!(d.rounds[i]?.count>0)&&!improve.length&&!matches.length)return start(i)
+ const second=hasSet2(i),choice=second||matches.length
+ if(!canResume&&!(d.rounds[i]?.count>0)&&!improve.length&&!choice)return start(i)
+ const setDetail=set=>{const h=roundHistory(d.rounds[i]).filter(r=>roundSet(r)===set),recent=h.slice(-5);return h.length?h.length+' round'+(h.length===1?'':'s')+' · '+Math.round(100*recent.reduce((n,r)=>n+r.correct,0)/recent.reduce((n,r)=>n+r.total,0))+'%':'Not attempted'}
+ const setButton=(set)=>btn('<span>Set '+set+' <small>· 10 questions</small></span><small>'+setDetail(set)+'</small>',"this.closest('dialog').close();start("+i+",null,null,"+set+")")
  const el=document.querySelector('dialog'),close="this.closest('dialog').close();"
- const newAction=matches.length?"toggleSkillPanel(this,'skill-new-panel')":close+'start('+i+')'
+ const newAction=choice?"toggleSkillPanel(this,'skill-new-panel')":close+'start('+i+')'
  el.innerHTML='<div class=skill-menu><div class=skill-menu-header><h2>'+bank[i].name+'</h2><form method=dialog><button aria-label="Close" title="Close">×</button></form></div><div class=skill-menu-actions>'+
   skillOption('Resume',progress,close+'resumePractice()',!canResume)+
-  skillOption('New set',matches.length?'Choose a set':'10 questions',newAction,false,true,matches.length?'skill-new-panel':'')+
+  skillOption('New set',choice?'Choose a set':'10 questions',newAction,false,true,choice?'skill-new-panel':'')+
   skillOption('Improve a round',improve.length?improve.length+' available':'No rounds to improve',"toggleSkillPanel(this,'skill-improve-panel')",!improve.length,false,improve.length?'skill-improve-panel':'')+'</div>'+
-  (matches.length?'<section id=skill-new-panel class=skill-panel hidden><h3>Choose a set</h3><div class=round-picker>'+btn('Ten-question set',close+'start('+i+')')+matches.slice().reverse().map(j=>btn(packs[j-baseCount].setId,close+'start('+j+')')).join('')+'</div></section>':'')+
-  (improve.length?'<section id=skill-improve-panel class=skill-panel hidden><h3>Select a round to improve</h3><div class=round-picker>'+improve.map(r=>btn('<span>Round '+r.number+(hasReplay(i,r)?'':' · Current skill set')+'</span><span class="round-score '+roundColour(r)+'">'+roundPercent(r)+'%</span>',close+'retryRound('+i+','+r.number+')')).join('')+'</div></section>':'')+'</div>'
+  (choice?'<section id=skill-new-panel class=skill-panel'+(second?'':' hidden')+'><h3>Choose a set</h3><div class=round-picker>'+setButton(1)+(second?setButton(2):'')+matches.slice().reverse().map(j=>btn(packs[j-baseCount].setId,close+'start('+j+')')).join('')+'</div></section>':'')+
+  (improve.length?'<section id=skill-improve-panel class=skill-panel hidden><h3>Select a round to improve</h3><div class=round-picker>'+improve.map(r=>btn('<span>Round '+r.number+' · Set '+roundSet(r)+(hasReplay(i,r)?'':' · Current skill set')+'</span><span class="round-score '+roundColour(r)+'">'+roundPercent(r)+'%</span>',close+'retryRound('+i+','+r.number+')')).join('')+'</div></section>':'')+'</div>'
+ if(second)el.querySelector('[aria-controls="skill-new-panel"]')?.setAttribute('aria-expanded','true')
  el.showModal()
 }
 function hasReplay(i,r){
@@ -1018,10 +1036,11 @@ function mixedQuestions() {
     return true
   }).slice(0, 10)
 }
-function start(i, replay = null, retry = null) {
+function start(i, replay = null, retry = null, set = 1) {
+  if(set===2&&!hasSet2(i))return
   if(activePractice()&&d.run.rows.some(r=>r.done||r.tried?.length||r.stopPicked?.length||r.stopDraft)&&!confirm('Start a new practice round? Your unfinished round will be replaced. Your recorded results will remain saved.'))return
   const list = replay ? mix(replay) : i === -1 ? mixedQuestions() :
-    i === -2 ? mix(d.miss).slice(0,10) : i<baseCount?mix(courseIds(i)):mix(ids.slice(i*5,i*5+5))
+    i === -2 ? mix(d.miss).filter(id=>ids.includes(id)).slice(0,10) : i<baseCount?mix(courseIds(i,set)):mix(ids.slice(i*5,i*5+5))
   if (!list.length) return draw('home')
   d.run = {i, ...(retry===null?{}:{retry}), rows:list.map(id => {
     const [prompt, answer, ...distractors] = pair(id)
@@ -1048,13 +1067,15 @@ function unseenSkillSet(run) {
   return bank.findIndex((_, i) => group(i) === group(run.i) && i !== run.i &&
     (i<baseCount?courseIds(i):ids.slice(i*5,i*5+5)).every(id => !current.has(questionKey(id)) && !attempted.has(questionKey(id))))
 }
+function nextSet2(run){return run.i>=0&&hasSet2(run.i)&&practiceSet(run)===1&&!roundHistory(d.rounds[run.i]).some(r=>roundSet(r)===2)}
 function nextPractice() {
+  if(nextSet2(d.run))return start(d.run.i,null,null,2)
   start(unseenSkillSet(d.run))
 }
 function completionBar(run) {
   const first = run.rows.filter(row => !row.tried.length).length
   const points = run.rows.reduce((sum,row) => sum + ([10,5,0][row.tried.length] ?? 0),0)
-  const nextLabel = unseenSkillSet(run) >= 0 ? 'Next set: ' + bank[run.i].name : 'Next set: Mixed practice'
+  const nextLabel = nextSet2(run)?'Next set: '+bank[run.i].name+' · Set 2':unseenSkillSet(run) >= 0 ? 'Next set: ' + bank[unseenSkillSet(run)].name : 'Next set: Mixed practice'
   return '<section class=completion aria-label="Set complete"><p><strong>Set complete</strong><br>'+
     first+' of '+run.rows.length+' right first try · '+points+' points earned'+(run.retryOutcome?'<br>Round '+run.retry+' · '+(run.retryOutcome.after>run.retryOutcome.before?'Improved from '+run.retryOutcome.before+'% to '+run.retryOutcome.after+'%':'Best result remains '+run.retryOutcome.before+'%'):'')+'</p>'+
     '<div class=completion-actions>'+btn('Home','draw(0);focusScreen()')+
@@ -1378,7 +1399,7 @@ function updateProfile(id,key,value){
   try{localStorage.setItem('skillsDemoProfiles',JSON.stringify(profiles))}catch{local=false}
   teacherView()
 }
-let page=0,filterBy='All students',period=7,selected=null,reportBand='All levels',resultsTab='skills',paragraphScope='period',paragraphReportBand='All levels'
+let page=0,filterBy='All students',period=7,selected=null,reportBand='All levels',reportSet='All sets',resultsTab='skills',paragraphScope='period',paragraphReportBand='All levels'
 const reportingPeriods=[7,28,70,365,Infinity]
 const periodLabel=p=>p===Infinity?'All time':'Last '+p+' days'
 const paragraphRange=()=>period===Infinity?null:period
@@ -1545,7 +1566,7 @@ function activityLabel(p){
  if(a.screen==='home')return 'On dashboard'+level
  if(Number.isInteger(a.genre)&&genreNames[a.genre])return 'Paragraph · '+genreNames[a.genre]+' · '+a.done+'/'+a.total+(a.screen==='complete'?' complete':'')+level
  const name=bank[a.skill]?.name||(a.skill===-2?'Review mistakes':'Mixed practice')
- return name+' · '+a.done+'/'+a.total+(a.screen==='complete'?' complete':'')+level
+ return name+(a.set===2?' · Set 2':'')+' · '+a.done+'/'+a.total+(a.screen==='complete'?' complete':'')+level
 }
 function students(people){
   if(selected===-1){
@@ -1553,8 +1574,8 @@ function students(people){
     return link('← Students','navigate(1,filterBy)')+'<h2>Oliver · This browser only</h2><p>All time · '+n+' questions · '+a+' accuracy · '+p+' points · '+d.miss.length+' mistakes for review</p><p>Last answer '+(n?new Date(d.log.at(-1).time).toLocaleString('en-AU'):'—')+'</p>'+table(['Skill','Questions','Accuracy','Points'],bank.slice(0,baseCount).map((s,i)=>[s.name,...stats(d.log.filter(x=>group(topic(x.id))===i))]))
   }
   if(selected!==null){
-    const p=people[selected],levelRows=p.rounds.filter(r=>reportBand==='All levels'||bands[r.band??p.band]===reportBand),current=totals(levelRows.filter(r=>r.day<period)),skills=skillData(levelRows.filter(r=>r.day<period))
-    return link('← Students','navigate(1,filterBy)')+'<h2>'+p.name+' · Years '+bands[p.band]+'</h2>'+(live?selectMenu('Practice level',['All levels',...bands],reportBand,'reportBand=this.value;teacherView()'):'')+'<div class=cards>'+card('Skill questions',current.n,current.accuracy+' accuracy · '+(live?current.completed:current.n/5)+' rounds')+card('Paragraphs completed',paragraphStats((p.paragraphs||[]).filter(r=>reportBand==='All levels'||bands[r.band]===reportBand),paragraphRange()).completed,'Selected period')+card('Skills tried',current.skills+'/35','Distinct skills')+card('Skill minutes',current.minutes,live?'Estimated practice':'Practice time')+'</div><div class=box><h2>Skill questions answered</h2>'+plot(levelRows)+'</div>'+table(['Skill','Rounds','Questions','Accuracy'],skills.sort(lowFirst).map(s=>[s.name,live?s.completed:s.n/5,s.n,sortCell(s.accuracy,s.rate)]),{key:'student-skill-results',default:{col:3,asc:true}})+(live?'<h2>Paragraph results · Selected period</h2>'+paragraphResultTable([p],reportBand,false,paragraphRange())+(period===Infinity?'':'<details><summary>Lifetime paragraph results</summary>'+paragraphResultTable([p],reportBand,false,null)+'</details>'):'')
+    const p=people[selected],levelRows=p.rounds.filter(r=>(reportBand==='All levels'||bands[r.band??p.band]===reportBand)&&matchReportSet(r)),current=totals(levelRows.filter(r=>r.day<period)),skills=skillData(levelRows.filter(r=>r.day<period))
+    return link('← Students','navigate(1,filterBy)')+'<h2>'+p.name+' · Years '+bands[p.band]+'</h2>'+(live?selectMenu('Practice level',['All levels',...bands],reportBand,'reportBand=this.value;teacherView()')+setReportMenu():'')+'<div class=cards>'+card('Skill questions',current.n,current.accuracy+' accuracy · '+(live?current.completed:current.n/5)+' rounds')+card('Paragraphs completed',paragraphStats((p.paragraphs||[]).filter(r=>reportBand==='All levels'||bands[r.band]===reportBand),paragraphRange()).completed,'Selected period')+card('Skills tried',current.skills+'/35','Distinct skills')+card('Skill minutes',current.minutes,live?'Estimated practice':'Practice time')+'</div><div class=box><h2>Skill questions answered</h2>'+plot(levelRows)+'</div>'+table(['Skill','Rounds','Questions','Accuracy'],skills.sort(lowFirst).map(s=>[s.name,live?s.completed:s.n/5,s.n,sortCell(s.accuracy,s.rate)]),{key:'student-skill-results',default:{col:3,asc:true}})+(live?'<h2>Paragraph results · Selected period</h2>'+paragraphResultTable([p],reportBand,false,paragraphRange())+(period===Infinity?'':'<details><summary>Lifetime paragraph results</summary>'+paragraphResultTable([p],reportBand,false,null)+'</details>'):'')
   }
   return '<div class=bar>'+selectMenu('Filter students',reportingFilters(),filterBy,'filterBy=this.value;teacherView();refreshRoster()')+'<input type=search placeholder="Find a student" aria-label="Find a student" oninput="searchRows(this.value)">'+(live?'':link('Oliver · local results','navigate(1,filterBy,-1)'))+'</div><small>Results use the selected period. Older undated paragraphs are included in lifetime totals only. '+(period===Infinity?'Change is not available for All time.':'Change compares skill accuracy with the previous '+period+' days.')+'</small>'+
     table(['Student','Years','Last practice','Current Activity','Skill questions','Skill accuracy','Skill minutes','Skills','Skill change','Paragraphs completed','Paragraph accuracy','Lifetime paragraphs'],people.filter(filters[filterBy]).sort((a,b)=>a.name.localeCompare(b.name)).map(p=>[sortCell(studentLink(p),p.name),sortCell(bands[p.band],p.band),sortCell(p.active?badge('Online','on'):p.last,p.active?-1:(live?p.lastDay:p.rounds[0]?.day)??null),sortCell(activityLabel(p),p.active&&p.activity?activityLabel(p):null),p.n,sortCell(p.accuracy,p.rate),p.minutes,sortCell(p.skills+'/35',p.skills),sortCell(p.change===null?'—':badge((p.change>0?'+':'')+p.change,p.change>0?'on':p.change<0?'warn':''),p.change),p.paragraph.completed,sortCell(p.paragraph.accuracy,p.paragraph.rate),p.lifetime.completed]),{key:'students-list'})
@@ -1562,13 +1583,16 @@ function students(people){
 function searchRows(value){
   m.querySelectorAll('tbody tr').forEach(row=>row.hidden=!row.cells[0].textContent.toLowerCase().includes(value.trim().toLowerCase()))
 }
+const matchReportSet=r=>reportSet==='All sets'||(r.set??1)===Number(reportSet.at(-1))
+const setReportMenu=()=>selectMenu('Practice set',['All sets','Set 1','Set 2'],reportSet,'reportSet=this.value;teacherView()')
 function skillsReport(people,rows){
+  rows=rows.filter(matchReportSet)
   if(selected!==null){
-    const list=people.map(p=>({...p,...totals(p.rounds.filter(r=>r.day<period&&r.skill===selected))}))
-    return link('← Results','navigate(2)')+'<h2>'+bank[selected].name+'</h2>'+table(['Student',live?'Questions':'Rounds','Accuracy'],list.map(p=>[sortCell(studentLink(p),p.name),live?p.n:p.n/5,sortCell(p.accuracy,p.rate)]),{key:'skill-student-results'})
+    const list=people.map(p=>({...p,...totals(p.rounds.filter(r=>r.day<period&&r.skill===selected&&matchReportSet(r)))}))
+    return link('← Results','navigate(2)')+'<h2>'+bank[selected].name+'</h2>'+setReportMenu()+table(['Student',live?'Questions':'Rounds','Accuracy'],list.map(p=>[sortCell(studentLink(p),p.name),live?p.n:p.n/5,sortCell(p.accuracy,p.rate)]),{key:'skill-student-results'})
   }
   const list=skillData(rows)
-  return '<div class=bar><input type=search aria-label="Find a skill" placeholder="Find a skill" oninput="searchRows(this.value)"></div>'+
+  return '<div class=bar><input type=search aria-label="Find a skill" placeholder="Find a skill" oninput="searchRows(this.value)">'+setReportMenu()+'</div>'+
     table(['Skill','Group','Students','Questions','Accuracy'],list.sort(lowFirst).map(s=>[sortCell(link(s.name,'navigate(2,filterBy,'+s.i+')'),s.name),dashboardGroups[Math.floor(s.i/7)][0],sortCell(s.students+'/'+roster.length,s.students),s.n,sortCell(s.n?badge(s.accuracy,s.rate<70?'warn':''):s.accuracy,s.rate)]),{key:'skills-results',default:{col:4,asc:true}})
 }
 function accounts(people){
@@ -1838,7 +1862,7 @@ if(live&&!live.admin)showSaveStatus()
 if(v=='home')m.innerHTML=renderDashboard(run,done,p,a)
 if(v==='achievements')m.innerHTML=renderMyAchievements()
 if(v==='paragraph')m.innerHTML=renderParagraph()
-if(v=='play'){let s=bank[run.i];m.innerHTML='<div class=bar>'+(done?'':btn('← Skills','draw(0)'))+'<h2>'+(s?.name||(run.i==-1?'Mixed practice':'Review mistakes'))+' <small>Years '+bands[bandNumber]+'</small></h2>'+btn('Teach Me','help('+(s?run.i:topic((run.rows.find(r=>!r.done)||run.rows[0]).id))+')','teach')+'<div class=meter>'+run.rows.map(r=>'<span class="'+(r.done?'fill':'')+'"></span>').join('')+'</div>'+run.rows.filter(r=>r.done).length+' of '+run.rows.length+' complete</div>'+run.rows.map((r,j)=>row(r,j,!s,flash?.[0]===j?flash[1]:0)).join('')+(done?completionBar(run):'')}
+if(v=='play'){let s=bank[run.i];m.innerHTML='<div class=bar>'+(done?'':btn('← Skills','draw(0)'))+'<h2>'+(s?.name||(run.i==-1?'Mixed practice':'Review mistakes'))+(s&&hasSet2(group(run.i))?' · Set '+practiceSet(run):'')+' <small>Years '+bands[bandNumber]+'</small></h2>'+btn('Teach Me','help('+(s?run.i:topic((run.rows.find(r=>!r.done)||run.rows[0]).id))+')','teach')+'<div class=meter>'+run.rows.map(r=>'<span class="'+(r.done?'fill':'')+'"></span>').join('')+'</div>'+run.rows.filter(r=>r.done).length+' of '+run.rows.length+' complete</div>'+run.rows.map((r,j)=>row(r,j,!s,flash?.[0]===j?flash[1]:0)).join('')+(done?completionBar(run):'')}
 flash=null;if(v==='admin')teacherView()
 }
 let presenceBusy=false, rosterBusy=false
@@ -1848,7 +1872,7 @@ async function sendPresence(){
  const screen=document.hidden?'away':paragraph?(paragraph.locked.every(Boolean)?'complete':'play'):playing?(run.rows.every(r=>r.done)?'complete':'play'):'home'
  const skill=playing?(run.i>=35?group(run.i):run.i):-1
  presenceBusy=true
- try{await request('presence',{screen,band:bandNumber,skill:skill>=-2&&skill<35?skill:-1,genre:paragraph?paragraphGenre:undefined,done:paragraph?paragraph.locked.filter(Boolean).length:playing?run.rows.filter(r=>r.done).length:0,total:paragraph?paragraph.locked.length:playing?run.rows.length:0})}catch{}finally{presenceBusy=false}
+ try{await request('presence',{screen,band:bandNumber,skill:skill>=-2&&skill<35?skill:-1,set:playing?practiceSet(run):undefined,genre:paragraph?paragraphGenre:undefined,done:paragraph?paragraph.locked.filter(Boolean).length:playing?run.rows.filter(r=>r.done).length:0,total:paragraph?paragraph.locked.length:playing?run.rows.length:0})}catch{}finally{presenceBusy=false}
 }
 async function refreshRoster(){
  if(!live?.admin||mode!=='admin'||page>=3||selected!==null||document.hidden||rosterBusy)return
