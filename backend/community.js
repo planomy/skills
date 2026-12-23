@@ -378,20 +378,79 @@ function cwMatrixPayload(rows){
  rows.forEach((r,i)=>{if(!r.enabled)out.bands[i]={enabled:false};else if(r.min!==base.min||r.max!==base.max||r.skills.length!==base.skills.length||r.skills.some(k=>!base.skills.includes(k)))out.bands[i]={min:r.min,max:r.max,skills:[...r.skills],enabled:true}})
  return out
 }
+const cwImageLimit=350000
+function cwImageRead(file){
+ return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(Error('Could not read the image.'));r.readAsDataURL(file)})
+}
+async function cwImagePrepare(file){
+ if(!/^image\/(png|jpeg|webp)$/.test(file.type))throw Error('Copy or choose a PNG, JPEG or WebP image.')
+ if(file.size>40*1024*1024)throw Error('This image is too large to process. Choose a smaller image.')
+ const original=await cwImageRead(file),img=new Image()
+ await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(Error('Could not open this image.'));img.src=original})
+ if(file.size<=cwImageLimit)return {data:original,size:file.size,compressed:false}
+ const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d')
+ if(!ctx)throw Error('Image compression is unavailable in this browser.')
+ let scale=Math.min(1,2400/Math.max(img.naturalWidth,img.naturalHeight))
+ for(let attempt=0;attempt<12;attempt++){
+  canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale))
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height)
+  for(const quality of [.86,.72,.56]){
+   const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',quality))
+   const result=blob?.type==='image/webp'?blob:await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',quality))
+   if(result&&result.size<=cwImageLimit)return {data:await cwImageRead(result),size:result.size,compressed:true}
+  }
+  scale*=.78
+ }
+ throw Error('Could not reduce this image to 350 KB. Try a smaller image.')
+}
+function cwImageMarkup(){
+ return '<div class=cw-image-field><label for=cw-image-file>Optional image (PNG, JPEG or WebP, under 350 KB)</label><div class=cw-image-paste tabindex=0 role=group aria-label="Paste challenge image"><input id=cw-image-file type=file name=image accept="image/png,image/jpeg,image/webp" onchange="cwImagePick(this.form,this.files[0]);this.value=null"><small>Click here and paste an image (⌘V / Ctrl+V), or choose a file. Large images are automatically compressed.</small></div><div class=cw-image-result><img class=cw-image-preview alt="Challenge image preview" hidden><div><small class=cw-image-status role=status aria-live=polite></small><button class=cw-image-remove type=button onclick="cwImageRemove(this.form)" hidden>Remove image</button></div></div></div>'
+}
+function cwImageRender(form,message=''){
+ const image=form.dataset.image||'',preview=form.querySelector('.cw-image-preview'),remove=form.querySelector('.cw-image-remove')
+ if(image)preview.src=image;else preview.removeAttribute('src')
+ preview.hidden=!image;remove.hidden=!image&&!form._cwImageBusy
+ form.querySelector('.cw-image-status').textContent=message
+ form.querySelector('#cw-task-save').disabled=!!form._cwImageBusy
+}
+function cwImageRemove(form){
+ form._cwImageSeq=(form._cwImageSeq||0)+1;form._cwImageBusy=false;form.dataset.image=''
+ cwImageRender(form,'Image removed.')
+}
+async function cwImagePick(form,file){
+ if(!file)return
+ const seq=form._cwImageSeq=(form._cwImageSeq||0)+1
+ form._cwImageBusy=true;cwImageRender(form,'Preparing image…')
+ try{
+  const result=await cwImagePrepare(file)
+  if(!form.isConnected||seq!==form._cwImageSeq)return
+  form.dataset.image=result.data;form._cwImageBusy=false
+  cwImageRender(form,(result.compressed?'Compressed to ':'Image ready · ')+Math.ceil(result.size/1000)+' KB')
+ }catch(e){
+  if(!form.isConnected||seq!==form._cwImageSeq)return
+  form._cwImageBusy=false;cwImageRender(form,e.message)
+ }
+}
+function cwPasteImage(event){
+ const items=Array.from(event.clipboardData?.items||[])
+ const file=items.find(x=>x.kind==='file'&&x.type.startsWith('image/'))?.getAsFile()||Array.from(event.clipboardData?.files||[]).find(x=>x.type.startsWith('image/'))
+ if(!file)return
+ event.preventDefault();cwImagePick(event.currentTarget,file)
+}
 function cwTaskEdit(slot,copyId=null){
  const term=cw.admin.terms.find(t=>t.id===cw.term),current=term.start+slot*604800000<=cw.admin.at
  const old=cw.admin.tasks.find(t=>t.term===cw.term&&t.slot===slot),copy=cw.admin.tasks.find(t=>t.id===copyId),v=copy?.data||old?.data||{genre:'Narrative',min:80,max:120,skills:[],bands:{}}
- cwModal('Week '+(slot+1)+' · '+(old?'Edit challenge':'Create challenge'),'<form class=cw-form id=cw-task-form onsubmit="cwSaveTask(event,'+slot+','+(old?.revision??'null')+')">'+(!old&&cw.admin.tasks.length?'<label>Duplicate an existing challenge <select onchange="if(this.value)cwTaskEdit('+slot+',Number(this.value))"><option value="">Start from scratch</option>'+cw.admin.tasks.map(t=>'<option value="'+t.id+'" '+(t.id===copyId?'selected':'')+'>'+cwE(t.label+' · '+t.data.title)+'</option>').join('')+'</select></label>':'')+
+ cwModal('Week '+(slot+1)+' · '+(old?'Edit challenge':'Create challenge'),'<form class=cw-form id=cw-task-form onpaste="cwPasteImage(event)" onsubmit="cwSaveTask(event,'+slot+','+(old?.revision??'null')+')">'+(!old&&cw.admin.tasks.length?'<label>Duplicate an existing challenge <select onchange="if(this.value)cwTaskEdit('+slot+',Number(this.value))"><option value="">Start from scratch</option>'+cw.admin.tasks.map(t=>'<option value="'+t.id+'" '+(t.id===copyId?'selected':'')+'>'+cwE(t.label+' · '+t.data.title)+'</option>').join('')+'</select></label>':'')+
  cwField('Title','title',v.title,'text',true)+'<label>Genre <select name=genre>'+['Narrative','Persuasive','Informative','Analytical'].map(x=>'<option '+(x===v.genre?'selected':'')+'>'+x+'</option>').join('')+'</select></label>'+cwArea('Writing instructions / stimulus','instructions',v.instructions,5)+
- '<label>Optional image (PNG, JPEG or WebP, under 350 KB)<input type=file name=image accept="image/png,image/jpeg,image/webp"></label>'+(v.image?'<label class=cw-inline><input type=checkbox name=removeImage> Remove existing image</label><img class=cw-stimulus src="'+cwE(v.image)+'" alt="Current stimulus">':'')+
- '<h3>Requirements by year band</h3>'+cwMatrixMarkup(v)+'<label class=cw-inline><input type=checkbox name=published '+((old?v.published:current||v.published)?'checked':'')+'> '+(current?'Publish immediately':'Schedule this challenge for automatic release')+'</label><div class=cw-actions><button class=blue>Save challenge</button>'+(old&&!old.locked?'<button type=button onclick="cwDeleteTask('+old.id+')">Delete challenge</button>':'')+'</div></form>')
- const form=document.querySelector('#cw-task-form');form.dataset.image=v.image||'';form.closest('dialog').classList.add('cw-task-dialog');form.closest('dialog').scrollTop=0;cwMatrixUpdate(form)
+ cwImageMarkup()+
+ '<h3>Requirements by year band</h3>'+cwMatrixMarkup(v)+'<label class=cw-inline><input type=checkbox name=published '+((old?v.published:current||v.published)?'checked':'')+'> '+(current?'Publish immediately':'Schedule this challenge for automatic release')+'</label><div class=cw-actions><button id=cw-task-save class=blue>Save challenge</button>'+(old&&!old.locked?'<button type=button onclick="cwDeleteTask('+old.id+')">Delete challenge</button>':'')+'</div></form>')
+ const form=document.querySelector('#cw-task-form');form.dataset.image=v.image||'';form.closest('dialog').classList.add('cw-task-dialog');form.closest('dialog').scrollTop=0;cwMatrixUpdate(form);cwImageRender(form,v.image?'Current image':'')
 }
 async function cwSaveTask(event,slot,revision){
- event.preventDefault();const form=event.currentTarget,fd=new FormData(form)
+ event.preventDefault();const form=event.currentTarget;if(form._cwImageBusy)return;const fd=new FormData(form)
  let requirements;try{requirements=cwMatrixPayload(cwMatrixRows(form))}catch(e){alert(e.message);return}
- const data={title:fd.get('title'),genre:fd.get('genre'),instructions:fd.get('instructions'),published:fd.has('published'),...requirements,image:fd.has('removeImage')?'':form.dataset.image}
- const file=fd.get('image');if(file?.size){if(file.size>350000){alert('Choose an image under 350 KB.');return}data.image=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(file)})}
+ const data={title:fd.get('title'),genre:fd.get('genre'),instructions:fd.get('instructions'),published:fd.has('published'),...requirements,image:form.dataset.image||''}
+
  const result=await cwAdminAction('task',{term:cw.term,slot,revision,data});if(result)document.querySelector('dialog').close()
 }
 async function cwDeleteTask(id){const term=cw.admin.terms.find(t=>t.id===cw.term);if(term&&confirm('Delete this unused challenge? If it is the last challenge, its term will also be removed.')){const r=await cwAdminAction('delete-tasks',{term:term.id,revision:term.revision,ids:[id]});if(r)document.querySelector('dialog').close()}}

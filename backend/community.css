@@ -106,3 +106,14 @@ dialog.cw-task-dialog{width:min(96vw,1060px);max-width:none;max-height:94vh;padd
 .cw-task-dialog .cw-matrix input[type=number]{width:100%;max-width:76px;min-width:0;box-sizing:border-box;padding:3px 4px;font-size:12px;line-height:1.1;border-radius:4px;text-align:center;min-height:25px}
 .cw-matrix input:disabled{opacity:.35;cursor:not-allowed}.cw-matrix-count{font-size:11px;white-space:nowrap}.cw-matrix-count.invalid{color:#b42318}
 @media(max-width:650px){dialog.cw-task-dialog{width:96vw;padding:12px;max-height:95vh}.cw-matrix-scroll{max-height:62vh}.cw-task-dialog .cw-matrix input[type=checkbox]{width:18px;height:18px}.cw-matrix th,.cw-matrix td{height:27px}}
+
+.cw-image-field{display:grid;gap:7px}
+.cw-image-paste{display:grid;gap:6px;border:1px dashed #a8bfde;border-radius:9px;padding:9px;background:#f5f8fc;cursor:text}
+.cw-image-paste:focus,.cw-image-paste:focus-within{border-color:#1760d5;outline:2px solid #c9deff;outline-offset:1px}
+.cw-task-dialog .cw-image-paste input[type=file]{padding:5px;background:white;font-size:13px;cursor:pointer}
+.cw-image-paste small,.cw-image-status{color:#526c92;font-size:13px}
+.cw-image-result{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.cw-image-result>div{display:grid;gap:5px;justify-items:start}
+.cw-image-preview{display:block;max-width:min(100%,320px);max-height:115px;object-fit:contain;border-radius:7px;border:1px solid #d6e2f2}
+.cw-image-preview[hidden],.cw-image-remove[hidden]{display:none}
+.cw-image-remove{font-size:12px;padding:4px 8px}

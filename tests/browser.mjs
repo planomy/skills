@@ -155,6 +155,32 @@ try{
  }
  await admin.setViewportSize({width:1440,height:900})
  await evalPage(admin,()=>{page=7;cw.review=null;cw.admin={at:Date.now(),terms:[{id:999,label:'Test term',start:Date.now(),weeks:1}],tasks:[{id:999,term:999,slot:0,revision:0,data:{title:'Matrix fixture',genre:'Narrative',instructions:'Write a paragraph.',min:80,max:120,skills:[0,1],bands:{1:{min:60,max:90,skills:[1,2],enabled:true},3:{enabled:false}}}}],posts:[]};cw.term=999;cwTaskEdit(0)})
+ const pasteZone=admin.getByRole('group',{name:'Paste challenge image'})
+ await pasteZone.focus()
+ // Clipboard data is dispatched as a real paste event; text is not intercepted.
+ assert.equal(await evalPage(admin,()=>{const dt=new DataTransfer();dt.setData('text/plain','ordinary text');return document.activeElement.dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true}))}),true)
+ const pasteImage=(large)=>{
+  const canvas=document.createElement('canvas');canvas.width=large?1600:40;canvas.height=large?480:20
+  const c=canvas.getContext('2d'),pixels=c.createImageData(canvas.width,canvas.height);let v=123456789
+  for(let i=0;i<pixels.data.length;i+=4){v^=v<<13;v^=v>>>17;v^=v<<5;pixels.data[i]=v&255;pixels.data[i+1]=(v>>>8)&255;pixels.data[i+2]=(v>>>16)&255;pixels.data[i+3]=255}
+  c.putImageData(pixels,0,0)
+  const data=atob(canvas.toDataURL('image/png').split(',')[1]),file=new File([Uint8Array.from(data,ch=>ch.charCodeAt(0))],'clipboard.png',{type:'image/png'}),dt=new DataTransfer();dt.items.add(file)
+  document.querySelector('.cw-image-paste').dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true}))
+  return file.size
+ }
+ const smallSize=await evalPage(admin,pasteImage,false);assert(smallSize<350000)
+ await poll(admin,()=>!document.querySelector('#cw-task-form')._cwImageBusy&&document.querySelector('#cw-task-form').dataset.image.startsWith('data:image/png;'))
+ await admin.getByAltText('Challenge image preview').waitFor()
+ await admin.getByRole('button',{name:'Remove image',exact:true}).click()
+ assert.equal(await evalPage(admin,()=>document.querySelector('#cw-task-form').dataset.image),'')
+ assert(await evalPage(admin,pasteImage,true)>350000)
+ await poll(admin,()=>!document.querySelector('#cw-task-form')._cwImageBusy&&document.querySelector('.cw-image-status').textContent.startsWith('Compressed to'),undefined,30000)
+ const compressed=await evalPage(admin,()=>{const data=document.querySelector('#cw-task-form').dataset.image;return {bytes:atob(data.split(',')[1]).length,valid:/^data:image\/(webp|jpeg);base64,/.test(data)}})
+ assert(compressed.valid&&compressed.bytes<=350000)
+ // File selection still works and replaces the pasted image.
+ await evalPage(admin,()=>{const canvas=document.createElement('canvas');canvas.width=30;canvas.height=10;const b=atob(canvas.toDataURL().split(',')[1]),file=new File([Uint8Array.from(b,ch=>ch.charCodeAt(0))],'upload.png',{type:'image/png'}),dt=new DataTransfer();dt.items.add(file);const input=document.querySelector('#cw-image-file');input.files=dt.files;input.dispatchEvent(new Event('change',{bubbles:true}))})
+ await poll(admin,()=>!document.querySelector('#cw-task-form')._cwImageBusy&&document.querySelector('#cw-task-form').dataset.image.startsWith('data:image/png;'))
+ await admin.getByRole('button',{name:'Remove image',exact:true}).click()
  const matrix=admin.locator('.cw-matrix')
  assert.equal(await matrix.locator('tbody tr').count(),35)
  assert.equal(await matrix.locator('[data-skill]').count(),175)
