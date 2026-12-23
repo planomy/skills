@@ -216,6 +216,15 @@ function reportParagraphs(state,registered,at=now(),mail=false){
 }
 function report(summary=false,uid=null,at=now(),mail=false){
  const extra=JSON.parse(setting("packs")||"[]")
+ // Count submitted weekly challenges once per roster request using the same Brisbane calendar days.
+ const challengeDays=new Map()
+ if(!mail){
+  const submitted=uid===null?sql('SELECT student,submitted FROM challenge_work WHERE submitted IS NOT NULL AND submitted<=?').all(at):sql('SELECT student,submitted FROM challenge_work WHERE student=? AND submitted IS NOT NULL AND submitted<=?').all(uid,at)
+  for(const x of submitted){
+   if(!challengeDays.has(x.student))challengeDays.set(x.student,[])
+   challengeDays.get(x.student).push(brisbaneDay(at)-brisbaneDay(x.submitted))
+  }
+ }
  return (uid===null?sql('SELECT id,name,username,year,verified,paused,state,seen FROM students ORDER BY name').all():sql('SELECT id,name,username,year,verified,paused,state,seen FROM students WHERE id=?').all(uid)).map((p,id)=>{
   const state=JSON.parse(p.state),registered=Math.floor((p.year-3)/2),log=reportLog(state,registered), rounds=[],daily=new Map()
   const date=mail?mailDay:brisbaneDay
@@ -238,7 +247,7 @@ function report(summary=false,uid=null,at=now(),mail=false){
   }
   if(summary)for(const item of daily.values())rounds.push(item)
   const paragraphs=reportParagraphs(state,registered,at,mail),days=[...(log.length?[date(at)-date(log.at(-1).time)]:[]),...paragraphs.flatMap(r=>r.events.map(e=>e.day))]
-  return {lastDay:days.length?Math.min(...days):null,id,uid:p.id,name:p.name,username:p.username,band:Math.floor((p.year-3)/2),verified:p.verified,paused:p.paused,online:!!currentPresence(p.id),activity:currentPresence(p.id),rounds,paragraphs}
+  return {lastDay:days.length?Math.min(...days):null,id,uid:p.id,name:p.name,username:p.username,band:Math.floor((p.year-3)/2),verified:p.verified,paused:p.paused,online:!!currentPresence(p.id),activity:currentPresence(p.id),rounds,paragraphs,challengeDays:challengeDays.get(p.id)||[]}
  })
 }
 
