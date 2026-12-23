@@ -469,6 +469,7 @@ function separatedInstruction(r){
   if(m)body='<span class=device-context>'+escapeStop(m[1]+'.')+'</span><span class=device-context>'+escapeStop(m[3])+'</span>'
   else body=escapeStop(body)
  }else body=escapeStop(body)
+ if(itemFor(r.id)?.set2)heading=heading.replace(/^Type\b/,'Choose')
  return {heading,body}
 }
 const authorDefinitions={"action":["Shows what a character physically does or what happens in the scene.","Lachlan slammed the gate and sprinted down the path.","She gathered the documents, turned towards the exit and disappeared into the crowd."],"thinking":["Reveals a character's thoughts, questions, decisions or internal reasoning.","Could the missing key be beneath the cushion?","Perhaps his resentment had prevented him from recognising her kindness."],"feeling":["Communicates a character's emotion or internal emotional response.","A wave of relief washed over Mia.","An unfamiliar tenderness surfaced beneath her lingering resentment."],"description":["Describes the appearance or sensory qualities of a person, place or object.","Tiny silver scales covered the fish's slippery body.","Cracked marble tiles bordered the intricately carved wooden doors."],"atmosphere":["Creates the mood of a scene through its surroundings, rather than simply listing what is there.","An eerie silence hung over the empty playground.","A suffocating unease permeated the otherwise orderly courtroom."],"story":["Adds background, history or meaningful information beyond what is happening in the immediate scene.","Three years earlier, his family had moved from Darwin.","For decades, the family had concealed the circumstances surrounding their departure."],"dialogue":["Shows what a character says aloud, revealing information, personality or relationships.","“Wait for me!” Ella called.","“You have mistaken my silence for agreement,” she replied."]}
@@ -604,8 +605,8 @@ function practiceRow(r,j,gain){
 let auditBand=1,auditSet=1
 function libraryView(){
  if(auditSet===2){
-  const preview=set2Skills.map(i=>{const set=secondCourses[auditBand][i];return '<details><summary>'+bank[i].name+' · 10</summary><p>'+escapeStop(set.tip)+'</p><ol>'+set.items.map(q=>'<li>'+escapeStop(q.prompt)+'<br><b>'+escapeStop(q.answer)+'</b> <small>Incorrect: '+escapeStop(q.wrong[0])+' · '+escapeStop(q.wrongFeedback)+'</small></li>').join('')+'</ol></details>'}).join('')
-  return '<div class=bar><h2>Set 2 · 250 questions</h2>'+selectMenu('Preview year band',bands,bands[auditBand],'auditBand=this.selectedIndex;teacherView()')+selectMenu('Preview set',['Set 1','Set 2'],'Set 2','auditSet=this.selectedIndex+1;teacherView()')+'</div>'+preview
+  const preview=set2Skills.map(i=>{const set=secondCourses[auditBand][i];return '<details><summary>'+bank[i].name+' · 10</summary><p>'+escapeStop(set.tip)+'</p><ol>'+set.items.map(q=>'<li>'+escapeStop(q.prompt)+'<br><b>'+escapeStop(q.answer)+'</b> <small>'+(q.stopActivity?'Identify stop words · Reproduce model':('Incorrect: '+escapeStop(q.wrong[0])+' · '+escapeStop(q.wrongFeedback)))+'</small></li>').join('')+'</ol></details>'}).join('')
+  return '<div class=bar><h2>Set 2 · 350 questions</h2>'+selectMenu('Preview year band',bands,bands[auditBand],'auditBand=this.selectedIndex;teacherView()')+selectMenu('Preview set',['Set 1','Set 2'],'Set 2','auditSet=this.selectedIndex+1;teacherView()')+'</div>'+preview
  }
 
  const preview=courses[auditBand].map((set,i)=>'<details><summary>'+bank[i].name+' · 10</summary><p>'+set.tip+'</p><ol>'+set.items.map(q=>'<li>'+q.prompt+'<br><b>'+[q.answer,...(q.also||[])].join(' / ')+'</b> <small>'+(q.stopActivity?'Identify stop words · Reproduce model':q.allValid?'Type any · All valid · '+q.wrong.join(' / ')+' · '+Object.entries(q.feedback).map(([w,m])=>w+': '+m).join('; '):q.wrong?'Other choices · '+q.wrong.join(' / '):'Typed · '+q.clue)+'</small></li>').join('')+'</ol></details>').join('')
@@ -997,7 +998,7 @@ function retryRound(i,number){
 }
 function help(i){
 let el=document.querySelector('dialog')
-el.innerHTML='<form method=dialog><button style="float:right">Close</button></form><h2>'+bank[i].name+'</h2>'+(group(i)===25?authorGuide():group(i)===28?hookGuide():group(i)===30?deviceGuide():'<p>'+(courses[bandNumber][i]?.tip||tips[i])+'</p>')
+el.innerHTML='<form method=dialog><button style="float:right">Close</button></form><h2>'+bank[i].name+'</h2>'+(group(i)===25?authorGuide():group(i)===28?hookGuide():group(i)===30?deviceGuide():'<p>'+((practiceSet(d.run)===2?secondCourses[bandNumber][i]?.tip:null)||courses[bandNumber][i]?.tip||tips[i])+'</p>')
 el.showModal()
 }
 function clue(r){
