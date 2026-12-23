@@ -44,8 +44,8 @@ function studentShell(v){
   side.dataset.page=key;
   side.innerHTML='<div class=ss-nav-inner><div class=ss-brand><span>Mr C’s</span><span>Skills Lab</span><i></i></div><nav aria-label="Student menu">'+ssItems.map(([k,label,action])=>'<button type=button class="ss-nav-button'+(k===key?' active':'')+'" '+(k===key?'aria-current="page"':'')+' onclick="'+action+'">'+ssIcon(k)+'<span>'+label+'</span></button>').join('')+'</nav></div>';
  }
- const title=item[1],subtitle={hub:'Your writing community',skills:'Build your writing skills',challenge:'Put your skills into practice',achievements:'Celebrate your progress'}[key]||'';
- document.querySelector('header').innerHTML='<div class=ss-header-title><span class=ss-mobile-brand>Mr C’s Skills Lab</span><span class=ss-page-name>'+cwE(title)+'</span><span class=ss-page-sub>'+cwE(subtitle)+'</span></div><div class=ss-user><span class=ss-avatar aria-hidden=true>'+cwE(ssInitials(live.name))+'</span><span class=ss-user-name>'+cwE(live.name)+'</span><span id=save-status class=save-status role=status aria-live=polite></span>'+btn('Log out','logout()')+'</div>';
+ const title=item[1],subtitle={hub:'Your writing community',skills:'Build your writing skills'}[key]||'';
+ document.querySelector('header').innerHTML='<div class=ss-header-title><span class=ss-mobile-brand>Mr C’s Skills Lab</span><span class=ss-page-name>'+cwE(title)+'</span>'+(subtitle?'<span class=ss-page-sub>'+cwE(subtitle)+'</span>':'')+'</div><div class=ss-user><span class=ss-avatar aria-hidden=true>'+cwE(ssInitials(live.name))+'</span><span class=ss-user-name>'+cwE(live.name)+'</span><span id=save-status class=save-status role=status aria-live=polite></span>'+btn('Log out','logout()')+'</div>';
 }
 function hubIcon(k){return '<span class=hub-icon>'+ssIcon(k)+'</span>'}
 function cwTrifecta(p){
@@ -151,7 +151,7 @@ async function cwSubmit(){
 function cwSkills(t,d){return t.spec.skills.map((k,i)=>'<button type=button class=cw-skill onpointerdown="if(event.pointerType===\'mouse\')event.preventDefault()" onclick="cwAnnotate('+k+')" '+(d.submitted||!t.current?'disabled':'')+'><i style="background:'+cwColours[i]+'">'+(i+1)+'</i><span>'+cwE(cwSkill(k))+'</span><span class=cw-tick>'+(d.marks.some(x=>x.skill===k)?'✓':'○')+'</span></button>').join('')}
 function cwMarkList(t,d){return d.marks.map((x,i)=>'<span class=cw-chip><i style="background:'+cwColours[t.spec.skills.indexOf(x.skill)]+'">'+(t.spec.skills.indexOf(x.skill)+1)+'</i>'+cwE(d.body.slice(x.start,x.end).slice(0,80))+(d.submitted||!t.current?'':' <button type=button onclick="cwRemoveMark('+i+')" aria-label="Remove annotation">×</button>')+'</span>').join('')}
 function cwChallenge(){
- const data=cw.data,t=cwTask(),top=studentTabs('challenge')+'<div class=bar><h2>Weekly Challenge</h2>'+btn('Refresh','openWeeklyChallenge()')+'</div>'+cwStatus()
+ const data=cw.data,t=cwTask(),top=studentTabs('challenge')+'<div class=bar style="justify-content:flex-end">'+btn('Refresh','openWeeklyChallenge()')+'</div>'+cwStatus()
  if(!t)return top+'<section class=cw-card><h3>No challenge available</h3><p>Mr C will publish the next challenge when it is ready.</p></section>'
  const d=cwGetDraft(t),w=t.work,locked=!!d.submitted||!!w?.submitted||!t.current
  return top+'<div class=cw-challenge-head><label>Challenge <select onchange="cwChooseTask(this.value)">'+data.tasks.map(x=>'<option value="'+x.id+'" '+(x.id===t.id?'selected':'')+'>'+cwE(x.term+' · Week '+(x.slot+1)+' · '+x.title)+(x.current?' (current)':'')+'</option>').join('')+'</select></label><small>Closes '+cwDate(t.close)+'</small></div>'+
