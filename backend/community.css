@@ -65,8 +65,8 @@ button.hub-check{border:1px solid transparent;border-radius:6px;background:trans
 .cw-mark-filters{display:flex;gap:5px;margin-bottom:8px}.cw-mark-filters select{min-width:0;flex:1;padding:7px 5px;font-size:12px;border-radius:7px}
 .cw-mark-head,.cw-mark-row{display:grid;grid-template-columns:minmax(0,1fr) 26px 26px 26px;align-items:center;gap:2px}
 .cw-mark-head{font-size:12px;font-weight:700;background:#edf4fc;padding:7px 4px;border-radius:7px}.cw-mark-head span:not(:first-child){text-align:center;font-size:14px}
-.cw-mark-list{overflow-y:auto;max-height:calc(100vh - 170px);min-height:60px;scrollbar-width:thin}
-.cw-mark-row{padding:4px;border-bottom:1px solid #e5ecf5;min-height:49px}.cw-mark-row.selected{background:#e1edff;border-left:3px solid #185ad2;padding-left:1px}
+.cw-mark-list{display:block;width:100%;min-width:0;overflow-y:auto;max-height:calc(100vh - 170px);min-height:60px;scrollbar-width:thin}
+.cw-mark-row{padding:4px;border-bottom:1px solid #e5ecf5;min-height:49px}.cw-mark-row.selected{background:#e1edff;box-shadow:inset 3px 0 #185ad2}
 .cw-mark-name{min-width:0;text-align:left;border:0;background:transparent;border-radius:5px;padding:4px 2px;font-size:13px;font-weight:650;line-height:1.2;color:#17335c;overflow:hidden}
 .cw-mark-name b,.cw-mark-name small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cw-mark-name b{color:inherit}.cw-mark-name small{font-size:11px;color:#59718d;margin-top:3px}
 .cw-mark-flag{display:grid;place-items:center;min-width:0;cursor:pointer}.cw-mark-flag input{width:16px;height:16px;margin:0;padding:0;accent-color:#1455cb;cursor:pointer}
@@ -75,3 +75,12 @@ button.hub-check{border:1px solid transparent;border-radius:6px;background:trans
 .cw-mark-main .cw-review{min-width:0}.cw-mark-main .cw-review-status{min-height:1em}
 @media(max-width:1050px){.cw-mark-workspace{grid-template-columns:minmax(205px,240px) minmax(0,1fr);gap:8px}.cw-mark-head,.cw-mark-row{grid-template-columns:minmax(0,1fr) 23px 23px 23px}}
 @media(max-width:800px){.cw-mark-workspace{grid-template-columns:minmax(0,1fr)}.cw-mark-sidebar{position:static}.cw-mark-list{max-height:220px}.cw-mark-head,.cw-mark-row{grid-template-columns:minmax(0,1fr) 36px 36px 36px}.cw-mark-flag input{width:20px;height:20px}}
+
+/* Fixed full-width columns align checkboxes and icon headings even with a scrollbar. */
+.teacher .cw-mark-list>.cw-mark-head,.teacher .cw-mark-list>.cw-mark-row{width:100%;min-width:0;max-width:100%;box-sizing:border-box;justify-self:stretch;grid-template-columns:minmax(0,1fr) repeat(3,26px);padding-left:4px;padding-right:4px}
+.teacher .cw-mark-list>.cw-mark-head{position:sticky;top:0;z-index:1}
+.teacher .cw-mark-row>.cw-mark-name{width:100%;min-width:0;padding:4px 2px;overflow:hidden}
+.teacher .cw-mark-row>.cw-mark-flag{width:100%;margin:0;justify-self:stretch;display:grid;place-items:center}
+.teacher .cw-mark-row>.cw-mark-flag input{width:16px;height:16px;padding:0;margin:0}
+@media(max-width:1050px){.teacher .cw-mark-list>.cw-mark-head,.teacher .cw-mark-list>.cw-mark-row{grid-template-columns:minmax(0,1fr) repeat(3,23px)}}
+@media(max-width:800px){.teacher .cw-mark-list>.cw-mark-head,.teacher .cw-mark-list>.cw-mark-row{grid-template-columns:minmax(0,1fr) repeat(3,36px)}.teacher .cw-mark-row>.cw-mark-flag input{width:20px;height:20px}}

@@ -129,6 +129,17 @@ try{
  const admin=await browser.newPage({viewport:{width:1440,height:900}})
  monitor(admin,'admin')
  await login(admin,'admin','local-test-admin')
+ // Marking layout fixture: short/long names, selected row and internal scrollbar.
+ await evalPage(admin,()=>{page=7;cwPrepareReview({challenge:{id:999,data:{title:'Layout fixture'}},rows:Array.from({length:26},(_,i)=>({student:i+1,name:i===0?'A':i===1?'A very long student name':'Student '+i,year:7,body:'Original student writing.',marks:[],submitted:Date.now(),returned_at:i===0?Date.now():null,review_revision:0}))});teacherView()})
+ for(const width of [1440,1024,390]){
+  await admin.setViewportSize({width,height:850})
+  const layout=await evalPage(admin,()=>{const head=[...document.querySelectorAll('.cw-mark-head span:not(:first-child)')],center=e=>{const r=e.getBoundingClientRect();return r.x+r.width/2};return {head:head.map(center),rows:[...document.querySelectorAll('.cw-mark-row')].map(row=>[...row.querySelectorAll('input')].map(center)),listWidth:document.querySelector('.cw-mark-list').clientWidth,rowWidths:[...document.querySelectorAll('.cw-mark-row')].map(row=>row.getBoundingClientRect().width)}})
+  assert.equal(layout.head.length,3);assert.equal(layout.rows.length,26)
+  for(const row of layout.rows)row.forEach((x,i)=>assert(Math.abs(x-layout.head[i])<1.5,'Checkbox alignment at '+width+': '+x+' vs '+layout.head[i]))
+  for(const w of layout.rowWidths)assert(Math.abs(w-layout.listWidth)<1.5,'Row should fill list at '+width)
+ }
+ await admin.setViewportSize({width:1440,height:900})
+ await evalPage(admin,()=>{cw.review=null;page=0;teacherView()})
  await admin.getByRole('button',{name:'Students',exact:true}).click()
  await admin.getByText('Sample Browser',{exact:true}).waitFor()
  const sort=admin.locator('button.sort-header').filter({hasText:'Skill questions'})
