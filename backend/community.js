@@ -336,7 +336,7 @@ function cwMatrixMarkup(v){
  const rows=cwMatrixDefaults(v),names=bands.map(b=>'Years '+b)
  const check=(attrs,label,checked)=>'<input type=checkbox '+attrs+' aria-label="'+cwE(label)+'" '+(checked?'checked':'')+'>'
  const num=(attrs,label,value)=>'<input type=number min=10 max=1500 step=1 '+attrs+' aria-label="'+cwE(label)+'" value="'+value+'">'
- const row=(label,all,cells)=>'<tr><th scope=row>'+label+'</th><td>'+all+'</td>'+cells.join('')+'</tr>'
+ const row=(label,all,cells)=>'<tr><th scope=row>'+label+'</th><td>'+all+'</td>'+cells.map(cell=>'<td>'+cell+'</td>').join('')+'</tr>'
  const word=(label,key)=>row(label,num('data-all-word="'+key+'" onchange="cwMatrixAllWords(this)" placeholder="Mixed"',label+' for all years',rows.every(r=>r[key]===rows[0][key])?rows[0][key]:''),rows.map((r,i)=>num('data-word="'+key+'" data-band="'+i+'" onchange="cwMatrixUpdate(this.form)" required',label+' · '+names[i],r[key])))
  return '<div class=cw-matrix-scroll role=region aria-label="Skill and word requirements" tabindex=0><table class=cw-matrix><colgroup><col class=cw-matrix-skill><col class=cw-matrix-all>'+rows.map(()=>'<col class=cw-matrix-band>').join('')+'</colgroup><thead><tr><th scope=col>Skill / requirement</th><th scope=col>ALL</th>'+bands.map(b=>'<th scope=col>'+cwE(b.replace('–','/'))+'</th>').join('')+'</tr>'+
  row('Include year band',check('data-all-include onchange="cwMatrixAllInclude(this)"','Include all year bands',rows.every(r=>r.enabled)),rows.map((r,i)=>check('data-include="'+i+'" onchange="cwMatrixUpdate(this.form)"','Include '+names[i],r.enabled)))+
