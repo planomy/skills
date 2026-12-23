@@ -129,6 +129,12 @@ const questionOffset=id=>id>=2000000?2000000:1000000
 const questionSet=id=>id>=2000000?2:1
 const app=readFileSync('index.html','utf8')
 const certificateArtwork=readFileSync('backend/certificate-navy-gold-v1.png')
+const brandingAssets=new Map([
+ ['/assets/scribblab-brand-v1.png',{type:'image/png',bytes:readFileSync('backend/scribblab-brand-v1.png')}],
+ ['/assets/scribblab-icon-v1.png',{type:'image/png',bytes:readFileSync('backend/scribblab-icon-v1.png')}],
+ ['/favicon.ico',{type:'image/x-icon',bytes:readFileSync('backend/scribblab-favicon-v1.ico')}]
+])
+
 const safe=o=>JSON.stringify(o).replaceAll('<','\\u003c')
 const getUser=id=>sql('SELECT * FROM students WHERE id=?').get(id)
 const isName=s=>typeof s==='string'&&/^[\p{L}\p{M} ’'.-]{1,45}$/u.test(s)&&/\p{L}/u.test(s)
@@ -324,6 +330,9 @@ const server=http.createServer(async(req,res)=>{
  }
  try{
   const path=req.url.split('?')[0]
+  const brand=brandingAssets.get(path)
+  if(brand&&(req.method==='GET'||req.method==='HEAD')){res.writeHead(200,{'Content-Type':brand.type,'Content-Length':brand.bytes.length,'Cache-Control':'public, max-age=86400'});return res.end(req.method==='HEAD'?undefined:brand.bytes)}
+
   if(req.method==='GET'&&path==='/backend/community.js'){res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8'});return res.end(communityScript)}
   if(req.method==='GET'&&path==='/backend/community.css'){res.writeHead(200,{'Content-Type':'text/css; charset=utf-8'});return res.end(communityStyle)}
   if(path==='/backend/sets.js'||path==='/backend/set2.js'){res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8'});return res.end(path.endsWith('/set2.js')?secondSets:sets)}

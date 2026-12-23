@@ -93,9 +93,9 @@ function studentShell(v){
  const key=['home','play'].includes(v)?'skills':v==='paragraph'?'paragraphs':v;
  if(side.dataset.page!==key){
   side.dataset.page=key;
-  side.innerHTML='<div class=ss-nav-inner><div class=ss-brand><span>scribblab</span><i></i></div><nav aria-label="Student menu">'+ssItems.map(([k,label,action])=>'<button type=button class="ss-nav-button'+(k===key?' active':'')+'" '+(k===key?'aria-current="page"':'')+' onclick="'+action+'">'+ssIcon(k)+'<span>'+label+'</span></button>').join('')+'</nav></div>';
+  side.innerHTML='<div class=ss-nav-inner><div class=ss-brand><img class="brand-wordmark" src="/assets/scribblab-brand-v1.png" alt="scribblab" width="768" height="256"></div><nav aria-label="Student menu">'+ssItems.map(([k,label,action])=>'<button type=button class="ss-nav-button'+(k===key?' active':'')+'" '+(k===key?'aria-current="page"':'')+' onclick="'+action+'">'+ssIcon(k)+'<span>'+label+'</span></button>').join('')+'</nav></div>';
  }
- document.querySelector('header').innerHTML='<div class=ss-header-title><span class=ss-mobile-brand>scribblab</span></div><div class=ss-user><span class=ss-avatar aria-hidden=true>'+cwE(ssInitials(live.name))+'</span><span class=ss-user-name>'+cwE(live.name)+'</span><span id=save-status class=save-status role=status aria-live=polite></span>'+btn('Log out','logout()')+'</div>';
+ document.querySelector('header').innerHTML='<div class=ss-header-title><span class=ss-mobile-brand><img class="brand-wordmark" src="/assets/scribblab-brand-v1.png" alt="scribblab" width="768" height="256"></span></div><div class=ss-user><span class=ss-avatar aria-hidden=true>'+cwE(ssInitials(live.name))+'</span><span class=ss-user-name>'+cwE(live.name)+'</span><span id=save-status class=save-status role=status aria-live=polite></span>'+btn('Log out','logout()')+'</div>';
 }
 function hubIcon(k){return '<span class=hub-icon>'+ssIcon(k)+'</span>'}
 function cwTrifecta(p){

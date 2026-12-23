@@ -117,3 +117,15 @@ dialog.cw-task-dialog{width:min(96vw,1060px);max-width:none;max-height:94vh;padd
 .cw-image-preview{display:block;max-width:min(100%,320px);max-height:115px;object-fit:contain;border-radius:7px;border:1px solid #d6e2f2}
 .cw-image-preview[hidden],.cw-image-remove[hidden]{display:none}
 .cw-image-remove{font-size:12px;padding:4px 8px}
+
+/* Supplied Scribblab wordmark on dark blue; keep the existing student account bar. */
+.brand-wordmark{display:block;width:100%;height:auto;object-fit:contain}
+body:not(.student-shell)>header:has(.app-brand){background:#082b64;color:#fff;padding:8px 2%;min-height:64px}
+.app-brand{display:block;width:clamp(150px,17vw,230px);max-width:65%;flex:none;margin-right:auto}
+body:not(.student-shell)>header:has(.app-brand) button{color:#12346e;background:#fff;border-color:#cbe0ff}
+body:not(.student-shell)>header:has(.app-brand) button:hover{background:#eff6ff}
+body:not(.student-shell)>header:has(.app-brand) b,body:not(.student-shell)>header:has(.app-brand) small{color:#b7dcff}
+.ss-brand{margin:0 8px 27px;align-items:center}
+.ss-brand .brand-wordmark{max-width:100%}
+@media(max-width:900px){.ss-mobile-brand{background:#082b64;border-radius:8px;padding:3px 5px;width:clamp(105px,25vw,155px);max-width:100%}}
+@media(max-width:540px){body:not(.student-shell)>header:has(.app-brand){padding:8px 12px;gap:9px}.app-brand{width:150px}}
