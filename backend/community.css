@@ -52,3 +52,5 @@ body.student-shell .dashboard{min-width:0}
 @media(max-width:650px){.cw-emoji-toolbar{gap:3px}.cw-emoji-toolbar button{width:32px;height:34px;font-size:19px}.cw-editor-mirror,.cw-editor textarea,.cw-writing-grid .cw-editor textarea,.cw-form .cw-editor textarea{padding:12px;font-size:16px}.cw-return-notice{padding:12px}.cw-review-note{gap:5px}}
 
 .cw-word-meter{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 10px;color:#516789;font-size:14px;font-weight:600}.cw-word-go{font-size:14px;padding:6px 11px;border-radius:7px;line-height:1.3}.cw-word-go.red{background:#fff0ef;color:#a41d22;border:1px solid #f3cbc9}.cw-word-go.green{background:#e6f7ed;color:#146139;border:1px solid #b8e1c8}.cw-writing-meta:has(#cw-status){justify-content:flex-end;min-height:18px}
+
+.cw-admin-hub-grid{margin-bottom:12px}.cw-hub-planner{margin-top:22px}.cw-hub-planner>h2{margin:0 0 8px;color:#18396d;font-size:21px}
