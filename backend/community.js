@@ -23,7 +23,7 @@ function cwLegend(skills){return '<div class=cw-legend>'+skills.map((k,i)=>'<spa
 async function cwLoad(view){
  if(!live||live.admin)return
  const seq=++cw.seq;cw.loading=true;cw.error='';draw(view)
- try{const data=await cwApi('view');if(seq!==cw.seq)return;cw.data=data;cw.total=data.progress.total||0;if(!data.tasks.some(t=>t.id===cw.selected))cw.selected=(data.tasks.find(t=>t.current)||data.tasks.at(-1))?.id??null}
+ try{const data=await cwApi('view');if(seq!==cw.seq)return;cw.data=data;cw.total=data.progress.total||0;for(const t of data.tasks){const d=cw.drafts.get(t.id);if(t.work?.submitted||d&&!d.dirty&&!d.busy&&t.work?.revision!==d.revision)cw.drafts.delete(t.id)}if(!data.tasks.some(t=>t.id===cw.selected))cw.selected=(data.tasks.find(t=>t.current)||data.tasks.at(-1))?.id??null}
  catch(e){if(seq===cw.seq)cw.error=e.message}
  finally{if(seq===cw.seq){cw.loading=false;if(mode===view)draw(view)}}
 }
@@ -113,7 +113,7 @@ function cwMarkList(t,d){return d.marks.map((x,i)=>'<span class=cw-chip><i style
 function cwChallenge(){
  const data=cw.data,t=cwTask(),top=studentTabs('challenge')+'<div class=bar><h2>Weekly Challenge</h2>'+btn('Refresh','openWeeklyChallenge()')+'</div>'+cwStatus()
  if(!t)return top+'<section class=cw-card><h3>No challenge available</h3><p>Mr C will publish the next challenge when it is ready.</p></section>'
- const d=cwGetDraft(t),w=t.work,locked=!!d.submitted||!t.current
+ const d=cwGetDraft(t),w=t.work,locked=!!d.submitted||!!w?.submitted||!t.current
  return top+'<div class=cw-challenge-head><label>Challenge <select onchange="cwChooseTask(this.value)">'+data.tasks.map(x=>'<option value="'+x.id+'" '+(x.id===t.id?'selected':'')+'>'+cwE(x.term+' · Week '+(x.slot+1)+' · '+x.title)+(x.current?' (current)':'')+'</option>').join('')+'</select></label><small>Closes '+cwDate(t.close)+'</small></div>'+
  '<section class=cw-card><small>'+cwE(t.genre)+' · '+t.spec.min+'–'+t.spec.max+' words</small><h2>'+cwE(t.title)+'</h2><p class=cw-pre>'+cwE(t.spec.instructions)+'</p>'+(t.spec.image?'<img class=cw-stimulus src="'+cwE(t.spec.image)+'" alt="Writing stimulus">':'')+'</section>'+
  '<div class=cw-writing-grid><section class=cw-card><h3>Required skills</h3><p class=cw-muted>Highlight text in your paragraph, then click its numbered skill. A passage can carry more than one skill.</p><div id=cw-skill-list>'+cwSkills(t,d)+'</div></section><section class=cw-card><h3>Your paragraph</h3>'+(d.recovery?'<details><summary>Recover local copy</summary><textarea readonly rows=5>'+cwE(d.recovery.body)+'</textarea><small>Copy any missing text into the current version.</small></details>':'')+

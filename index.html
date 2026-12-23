@@ -323,7 +323,7 @@ body:has(.dashboard) header{background:#fff}
 .teacher .sort-header:focus-visible{outline:2px solid #104ed2;outline-offset:-3px}
 
 .set2-feedback{display:block;line-height:1.45;color:#526274;flex-basis:100%;text-align:left;padding:.3rem .1rem}.choices:has(.set2-feedback){flex-wrap:wrap}
-</style><header></header><main><div role="status" style="text-align:center;padding:12vh 16px;color:#245dcc"><p>Loading Skills Lab...</p></div><noscript><style>main [role=status]{display:none}</style><p>Please enable JavaScript in your browser to use Skills Lab.</p></noscript></main><dialog></dialog><script src="backend/sets.js"></script><script src="backend/set2.js"></script><script>
+</style><header></header><main><div role="status" style="text-align:center;padding:12vh 16px;color:#245dcc"><p>Loading Skills Lab...</p></div><noscript><style>main [role=status]{display:none}</style><p>Please enable JavaScript in your browser to use Skills Lab.</p></noscript></main><dialog></dialog><script src="backend/sets.js"></script><script src="backend/set2.js"></script><link rel="stylesheet" href="/backend/community.css"><script src="/backend/community.js"></script><script>
 // Old activation/reset links use a fragment that is invisible to the server.
 // Route them to the account form even if an admin or another student is signed in.
 if(/^#(?:activate|reset)=[a-f0-9]{64}$/.test(location.hash))location.replace('/?account=1'+location.hash)
@@ -1301,14 +1301,14 @@ function renderParagraph(){
 }
 
 
-const studentAwardTypes=[{name:'Practice Champion',symbol:'★',color:'#b78930'},{name:'Precision Writer',symbol:'◎',color:'#b78930'},{name:'Most Improved',symbol:'↗',color:'#2455c5'},{name:'Paragraph Master',symbol:'✎',color:'#2455c5'}];
+const studentAwardTypes=[{name:'Practice Champion',symbol:'★',color:'#b78930'},{name:'Precision Writer',symbol:'◎',color:'#b78930'},{name:'Most Improved',symbol:'↗',color:'#2455c5'},{name:'Paragraph Master',symbol:'✎',color:'#2455c5'},{name:'Weekly Trifecta',symbol:'★',color:'#2455c5'}];
 let myAwards=null,myAwardsError='',myAwardsBusy=false,myAwardsSequence=0,myWeeklyEmails=true,myWeeklyPreferenceBusy=false,myWeeklyPreferenceMessage='';
 function viewAchievementPDF(id){
  if(Number.isSafeInteger(id)&&id>0)window.open('/api/certificate/'+id+'.pdf','_blank','noopener');
 }
 function studentTabs(selected){
  if(!live||live.admin)return '';
- return '<nav class="student-sections" aria-label="Student menu"><button type="button" class="'+(selected==='skills'?'active':'')+'" '+(selected==='skills'?'aria-current="page"':'')+' onclick="draw(0)">Skills</button><button type="button" class="'+(selected==='achievements'?'active':'')+'" '+(selected==='achievements'?'aria-current="page"':'')+' onclick="openMyAchievements()">🏆 My Achievements</button></nav>';
+ return '<nav class="student-sections" aria-label="Student menu">'+[['hub','The Hub','openHub()'],['skills','Skills','draw(0)'],['challenge','Weekly Challenge','openWeeklyChallenge()'],['achievements','My Achievements','openMyAchievements()']].map(([key,label,action])=>'<button type="button" class="'+(selected===key?'active':'')+'" '+(selected===key?'aria-current="page"':'')+' onclick="'+action+'">'+label+'</button>').join('')+'</nav>';
 }
 async function openMyAchievements(){
  if(!live||live.admin)return;
@@ -1365,8 +1365,8 @@ function renderDashboard(run, done, points, accuracy) {
 }
 
 // Fictional class. Never write sample answers to the student's practice log.
-const sections=['Overview','Students','Results','Activities','Accounts','Paragraphs','Mailouts']
-const icons=['M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z','M3 20v-2a6 6 0 0 1 12 0v2 M9 4a3 3 0 1 0 .01 6A3 3 0 0 0 9 4 M16 5a3 3 0 0 1 0 6 M17 13q5 1 4 7','M3 20h18 M6 16v-5 M12 16V4 M18 16V8','M4 4h16v16H4z M8 9h8 M8 14h5','M3 12l4 4L20 3 M4 21h16','M5 3h14v18H5z M8 7h8 M8 11h8 M8 15h5','M3 5h18v14H3z M3 6l9 7 9-7']
+const sections=['Overview','Students','Results','Activities','Accounts','Paragraphs','Mailouts','Hub','Challenges']
+const icons=['M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z','M3 20v-2a6 6 0 0 1 12 0v2 M9 4a3 3 0 1 0 .01 6A3 3 0 0 0 9 4 M16 5a3 3 0 0 1 0 6 M17 13q5 1 4 7','M3 20h18 M6 16v-5 M12 16V4 M18 16V8','M4 4h16v16H4z M8 9h8 M8 14h5','M3 12l4 4L20 3 M4 21h16','M5 3h14v18H5z M8 7h8 M8 11h8 M8 15h5','M3 5h18v14H3z M3 6l9 7 9-7','M3 10l9-7 9 7v10H3z M9 20v-7h6v7','M4 5h16v16H4z M8 3v4 M16 3v4 M8 12h8 M8 16h5']
 const bands=['3–4','5–6','7–8','9–10','11–12']
 const names='Amelia Kai Mia Noah Isla Leo Ava Jack Chloe Lucas Sienna Ruby Ethan Maya Zara Thomas Sophie Henry Ella Oscar Grace Aria Theo Max Lily Evie Hugo Finn Alice Mason'.split(' ')
 let seed=872
@@ -1500,6 +1500,7 @@ const selectMenu=(label,options,value,action)=>'<select aria-label="'+label+'" o
 function navigate(index,filter='All students',id=null){
   page=index;filterBy=filter;selected=id;reportBand='All levels';if(page===2&&id!==null)resultsTab='skills';teacherView();window.scrollTo(0,0)
    if(page<3)refreshRoster()
+   if([7,8].includes(page)&&live?.admin){cw.review=null;cwAdminLoad()}
    if(page===6&&live?.admin&&!weeklyLive.sending)loadWeeklyPreview((weeklyLive.view==='history'?weeklyLive.data?.history?.selectedUid:weeklyLive.data?.selectedUid)??undefined)
 }
 function studentLink(p){return link(p.name,'navigate(1,filterBy,'+p.id+')')}
@@ -1566,6 +1567,7 @@ function activityLabel(p){
  const level=validBand(a.band)?' · Years '+bands[a.band]:''
  if(a.screen==='home')return 'On dashboard'+level
  if(Number.isInteger(a.genre)&&genreNames[a.genre])return 'Paragraph · '+genreNames[a.genre]+' · '+a.done+'/'+a.total+(a.screen==='complete'?' complete':'')+level
+ if(a.screen==='challenge')return 'Weekly Challenge'+level
  const name=bank[a.skill]?.name||(a.skill===-2?'Review mistakes':'Mixed practice')
  return name+(a.set===2?' · Set 2':'')+' · '+a.done+'/'+a.total+(a.screen==='complete'?' complete':'')+level
 }
@@ -1764,7 +1766,7 @@ async function setWeeklyAutomation(enabled){
  finally{w.changing=false;if(page===6)teacherView()}
 }
 function openWeeklyPreviewCertificate(uid,i){
- if(Number.isSafeInteger(uid)&&uid>0&&Number.isInteger(i)&&i>=0&&i<=3)window.open('/api/weekly-certificate/'+uid+'/'+i+'.pdf','_blank','noopener')
+ if(Number.isSafeInteger(uid)&&uid>0&&Number.isInteger(i)&&i>=0&&i<=20)window.open('/api/weekly-certificate/'+uid+'/'+i+'.pdf','_blank','noopener')
 }
 function weeklyAutomationPanel(d,w){
  const e=escapeStop,a=d?.automation;if(!a)return '';
@@ -1840,8 +1842,8 @@ function teacherView(){
   const scrollPositions=new Map(Array.from(m.querySelectorAll('[data-sort-scroll]'),el=>[el.dataset.sortScroll,{left:el.scrollLeft,top:el.scrollTop}]))
   const sortFocus=document.activeElement?.closest?.('button[data-sort-col]'),focusKey=sortFocus?.closest('table')?.dataset.sortKey,focusCol=sortFocus?.dataset.sortCol
   const rows=allRounds.filter(r=>r.day<period),people=roster.map(studentData)
-  const view=[overview,students,resultsView,activities,accounts,paragraphsView,engagementView][page]
-  const nav=[0,1,2,3,5,6,4].map(i=>btn('<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons[i]+'"/></svg>'+sections[i],'navigate('+i+')',i===page?'selected':'')).join('')
+  const view=[overview,students,resultsView,activities,accounts,paragraphsView,engagementView,cwAdminHub,cwAdminChallenge][page]
+  const nav=[0,1,2,3,5,7,8,6,4].map(i=>btn('<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons[i]+'"/></svg>'+sections[i],'navigate('+i+')',i===page?'selected':'')).join('')
   m.innerHTML=`<div class="teacher${page===0?' teacher-overview':''}"><nav aria-label="Teacher menu">${nav}</nav><div style="min-width:0">
   <div class=bar>${page===0?'<span style="margin-right:auto" aria-hidden="true"></span>':'<h1>'+sections[page]+'</h1>'}${page===3||page===5||selected===-1?(live?badge('Shared question bank'):badge('Local data')):live?badge(roster.length+' accounts · Live updates'):badge('Demo · 30 fictional students')}${page<3&&selected!==-1?selectMenu('Reporting period',reportingPeriods.map(periodLabel),periodLabel(period),'setReportingPeriod(this.selectedIndex)'):''}</div>
   <div class=teacher-content>${view(people,rows)}</div></div></div>`
@@ -1851,7 +1853,7 @@ function teacherView(){
 }
 
 function draw(v){mode=v;if(live){if(!live.admin){if(v==='admin')return;syncProgress();sendPresence()}}else try{saveLocal();local=true}catch{local=false}
-let [n,a]=stats(d.log),p=stats(allLog())[2]+lifetimeParagraphPoints(),run=d.run,done=run?.rows.every(r=>r.done),per=i=>stats(d.log.filter(x=>group(topic(x.id))==i))
+let [n,a]=stats(d.log),p=stats(allLog())[2]+lifetimeParagraphPoints()+(live&&!live.admin?cw.total:0),run=d.run,done=run?.rows.every(r=>r.done),per=i=>stats(d.log.filter(x=>group(topic(x.id))==i))
 const checkedParagraphs=Object.values(d.paragraphs||{}).filter(r=>r.tries.some(t=>t>0))
 const paragraphGaps=checkedParagraphs.reduce((sum,r)=>sum+r.tries.length,0)
 const firstCorrect=checkedParagraphs.reduce((sum,r)=>sum+r.locked.filter((locked,i)=>locked&&r.tries[i]===1).length,0)
@@ -1861,6 +1863,8 @@ if(v==='admin')document.querySelector('header').innerHTML='<strong><em>✒</em> 
 if(live)document.querySelector('header').innerHTML='<strong>Mr C’s　| <em>Skills Lab</em></strong>'+(live.admin?'Teacher':live.name)+(live.admin?'':' <span id=save-status class=save-status role=status aria-live=polite></span>')+btn('Log out','logout()')
 if(live&&!live.admin)showSaveStatus()
 if(v=='home')m.innerHTML=renderDashboard(run,done,p,a)
+if(v==='hub')m.innerHTML=cwHub()
+if(v==='challenge')m.innerHTML=cwChallenge()
 if(v==='achievements')m.innerHTML=renderMyAchievements()
 if(v==='paragraph')m.innerHTML=renderParagraph()
 if(v=='play'){let s=bank[run.i];m.innerHTML='<div class=bar>'+(done?'':btn('← Skills','draw(0)'))+'<h2>'+(s?.name||(run.i==-1?'Mixed practice':'Review mistakes'))+(s&&hasSet2(group(run.i))?' · Set '+practiceSet(run):'')+' <small>Years '+bands[bandNumber]+'</small></h2>'+btn('Teach Me','help('+(s?run.i:topic((run.rows.find(r=>!r.done)||run.rows[0]).id))+')','teach')+'<div class=meter>'+run.rows.map(r=>'<span class="'+(r.done?'fill':'')+'"></span>').join('')+'</div>'+run.rows.filter(r=>r.done).length+' of '+run.rows.length+' complete</div>'+(practiceSet(run)===2?practiceInstructions(run):'')+run.rows.map((r,j)=>row(r,j,!s,flash?.[0]===j?flash[1]:0)).join('')+(done?completionBar(run):'')}
@@ -1870,7 +1874,7 @@ let presenceBusy=false, rosterBusy=false
 async function sendPresence(){
  if(!live||live.admin||presenceBusy)return
  const run=d.run,playing=mode==='play'&&run,paragraph=mode==='paragraph'?paragraphRecord():null
- const screen=document.hidden?'away':paragraph?(paragraph.locked.every(Boolean)?'complete':'play'):playing?(run.rows.every(r=>r.done)?'complete':'play'):'home'
+ const screen=document.hidden?'away':mode==='challenge'?'challenge':paragraph?(paragraph.locked.every(Boolean)?'complete':'play'):playing?(run.rows.every(r=>r.done)?'complete':'play'):'home'
  const skill=playing?(run.i>=35?group(run.i):run.i):-1
  presenceBusy=true
  try{await request('presence',{screen,band:bandNumber,skill:skill>=-2&&skill<35?skill:-1,set:playing?practiceSet(run):undefined,genre:paragraph?paragraphGenre:undefined,done:paragraph?paragraph.locked.filter(Boolean).length:playing?run.rows.filter(r=>r.done).length:0,total:paragraph?paragraph.locked.length:playing?run.rows.length:0})}catch{}finally{presenceBusy=false}
@@ -1895,6 +1899,6 @@ if(live){
  if(live.admin)setInterval(refreshRoster,10000)
  else{setInterval(sendPresence,10000);document.addEventListener('visibilitychange',sendPresence)}
 }
-const render=draw;draw=v=>render(['home','play','admin'][v]||v);if(live?.admin&&location.search==='?accounts')page=4;draw(live?.admin?2:0)
+const render=draw;draw=v=>render(['home','play','admin'][v]||v);if(live?.admin&&location.search==='?accounts')page=4;if(live&&!live.admin)openHub();else draw(live?.admin?2:0)
 </script>
 

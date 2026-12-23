@@ -47,6 +47,7 @@ try{
  await student.locator('form button').click()
  await poll(student,()=>document.getElementById('status')?.textContent.includes('Account activated'))
  await login(student,username,password)
+ await student.getByRole('button',{name:'Skills',exact:true}).click()
  await student.locator('.skill-tile').first().click()
  await student.locator('#skill-new-panel button').first().click()
  await poll(student,()=>d.run?.rows.length===10&&mode==='play')
@@ -65,6 +66,7 @@ try{
  await delaySaved(student)
  await student.getByRole('button',{name:'Home',exact:true}).click()
  await student.reload()
+ await student.getByRole('button',{name:'Skills',exact:true}).click()
  await poll(student,()=>d.log.length===10)
  assert.equal(await evalPage(student,()=>d.log.every(x=>x.ok&&x.p===10)),true)
  // Fill three paragraphs through their controls, with a deliberately incorrect
@@ -90,6 +92,7 @@ try{
   await student.getByRole('button',{name:'Back to skills',exact:true}).click()
  }
  await student.reload()
+ await student.getByRole('button',{name:'Skills',exact:true}).click()
  await poll(student,()=>Object.values(d.paragraphs||{}).filter(r=>r.locked.every(Boolean)).length===3)
  assert.equal(await evalPage(student,()=>lifetimeParagraphPoints()),340)
  await student.setViewportSize({width:390,height:844})
@@ -154,6 +157,7 @@ try{
  }finally{db.close()}
  // Test Set 2 after the pre-existing reporting assertions, preserving their baselines.
  await student.reload()
+ await student.getByRole('button',{name:'Skills',exact:true}).click()
  await poll(student,()=>mode==='home'&&d.log.length===10)
  await student.locator('.skill-tile').first().click()
  await student.locator('#skill-new-panel button').nth(1).click()
@@ -170,6 +174,7 @@ try{
  await delaySaved(student)
  await student.getByRole('button',{name:'Home',exact:true}).click()
  await student.reload()
+ await student.getByRole('button',{name:'Skills',exact:true}).click()
  await poll(student,()=>d.log.length===20)
  assert.equal(await evalPage(student,()=>d.log.filter(x=>isSet2Id(x.id)).reduce((n,x)=>n+x.p,0)),95)
  assert.equal(await evalPage(student,()=>roundHistory(d.rounds[0]).map(roundSet).join(',')),'1,2')
