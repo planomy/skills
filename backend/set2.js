@@ -1,14 +1,14 @@
 // Set 2 distractors, indexed by unchanged Set 1 skill, band and row.
 const set2Distractors = {
   "0": [
-    "ambled|spat out|wandered|released|glared|announced|anchored|emerged|hummed|rose",
-    "polished|gathered|swam|remove|froze into|ignored|startled|dismantled|nourished|purchase",
-    "opposed|collected|exposed|conceals|expands|settled|stretched|separates|alleviated|abandoned",
+    "ambled|spat out|wandered|released|closed its eyes|announced|sank|emerged|hummed|rose",
+    "built up|pinned|swam|remove|froze into|ignored|startled|dismantled|nourished|purchase",
+    "opposed|discarded|exposed|conceals|expands|settled|stretched|separates|alleviated|abandoned",
     "obscures|deters|endorses|overlooks|dilutes|discloses|distinguishes|substantiates|bridges|anticipates",
     "corroborates|preserves|embraces|reconciles|suppresses|removes|dispels|qualifies|reiterates|obscures"
   ],
   "1": [
-    "welcoming|polished|massive|dusty|bustling|coarse|dim|smooth|rested|balmy",
+    "welcoming|brand-new|massive|dusty|bustling|coarse|dim|smooth|rested|balmy",
     "thick|recent|ordinary|opaque|sluggish|loose|sunlit|impulsive|familiar|damp",
     "comfortable|sturdy|legible|barren|haphazard|impartial|lush|consistent|decorative|timid",
     "realistic|unambiguous|jubilant|conciliatory|ornate|cheerful|solemn|resolute|tentative|cursory",
@@ -22,30 +22,30 @@ const set2Distractors = {
     "cerulean|viridian|cerulean|ultramarine|terracotta|pewter|deep indigo|mustard-yellow|slate|vermilion"
   ],
   "3": [
-    "restless|minute|chilly|peckish|dusty|audible|sprawling|content|damp|gentle",
+    "energetic|minute|chilly|peckish|dusty|audible|sprawling|content|damp|gentle",
     "balmy|faint|scuffed|recent|uneasy|amusing|gradual|irritated|fragrant|predictable",
     "optional|minor|modest|beneficial|economical|subtle|plentiful|effortless|robust|isolated",
     "reassuring|joyous|gentle|lengthy|unconvincing|familiar|concealed|detached|coherent|timid",
     "cursory|subtle|inconsequential|lengthy|straightforward|conciliatory|isolated|speculative|superficial|comforting"
   ],
   "4": [
-    "nest|sprint|remained|threadbare|tentative|itinerary|spacious|fragrant|mediocre|hostile",
-    "careless|ideas|casually|irrelevant|narrow|minor|distributed|ordinary|rainfall|sprinted",
+    "nest|sprint|remained|scratchy|tentative|itinerary|spacious|fragrant|mediocre|hostile",
+    "careless|ideas|casually|irrelevant|narrow|minor|distributed|ordinary|forecast information|sprinted",
     "manageable|impractical|negligible|obsolete|confidence|populated|incoherent|preliminary|withdrew|subsided",
     "tranquil|certainties|unsubstantiated|omits|prudent|trivial|slight|calmly|fewer|dismisses",
     "oversimplifies|fleeting|obscures|fallacious|considerate|diminished|ignores|peripheral|loses|rejection"
   ],
   "5": [
     "burst of colour|weight of the bread|brightness of the water|the rustle of distant leaves|shape of the lemonade glass|a patch of sunlight|number of socks|scratchy surface|the rumble of thunder|price of a ripe peach",
-    "the number of nearby shelters|number of seedlings|speckled appearance|the photographer's personal opinion|outline of a ceramic bowl|the flicker of a torch|dark colour of decomposing leaves|colour of the handle|the whistle of distant birds|spiky skin",
+    "the number of nearby shelters|number of seedlings|number of samples|the photographer's personal opinion|outline of a ceramic bowl|the flicker of a torch|dark colour of decomposing leaves|colour of the handle|the whistle of distant birds|spiky skin",
     "the total number of stalls|rough texture of fresh timber|faint odour|the photographer's judgement of the experiment|triangular shape|the gleam of lightning|texture of dried herbs|estimated manufacturing date|the whine of machinery|deep amber colour",
     "an abstract sense of foreboding|pale colour of lavender|rusty appearance|the director's personal opinion|brittle texture of a paper wrapper|the number of rooms in the house|sterile white colour|dark colour of the stone|an explanation of the building's history|deep crimson colour",
     "an abstract sense of uncertainty|estimated age of the building|faded colour|the date of the original encounter|warm colour of the coffee|the station's opening date|rough texture of eucalyptus bark|faded handwriting on the paper|a statement of the filmmaker's intention|glossy surface"
   ],
   "6": [
-    "jogged|clattered|nibbled|cantered|bellowed|nudged|loosened her grip|waded|stared|murmured",
+    "jogged|clattered|nibbled|cantered|bellowed|nudged|loosened her grip|waded|stared|whispered",
     "drizzled|lingered|glanced|skipped|touched|purred|tapped|stretched|ambled|vanished",
-    "trickled|pranced|skimmed|proclaimed|brushed|evaporated|endorsed it|hovered|strolled|dripped",
+    "trickled|pranced|skimmed|proclaimed|brushed|evaporated|endorsed it|remained stationary|strolled|dripped",
     "enunciated|clomped|praised the policy|strode|displayed the letter|dispersed|declared|hummed|sampled|chuckled",
     "specified|commends the proposal|declaims|strides|reassures him|subsides|acquiesces|erupts|concedes it|intensifies"
   ],
@@ -66,8 +66,8 @@ const set2Distractors = {
   "9": [
     "which had never learnt to swim|who housed the old lawnmower|who had a torn seam|who butterflies danced above the grass|which had encouraged her throughout the season|who carried passengers across the bay|who sparkled in the sunlight|who koalas rested in the branches|which loved performing|where sniffed around the garden",
     "who fertile soil supported farming|which had promised to restore the park|who restricted access to nesting sites|who had been carefully prepared|who a restored steam engine awaited them|which were drifting towards the rocks|who absorbed different amounts of water|who had deteriorated over time|who farms stretched towards the mountains|where had organised the fundraiser",
-    "having insulated the Arctic coastline|having interviewed its farming communities|having interviewed the researchers|who were responsible for maintaining local facilities|having interviewed the historians|providing shade for the mature trees above them|which were convinced of its long-term benefits|who had been scarred by years of erosion|who had been hidden beneath a loose floorboard|which were displaced by the rising waters",
-    "which surrounded by barren fields|who driven by conflicting ambitions|having scarred by industrial expansion|who haunted by childhood memories|which been gathered from independent investigations|which a recurring symbol of separation|having unsupported by reliable evidence|that governed by rigid social expectations|which had concealed throughout the earlier chapters|who challenges established conventions",
+    "having been adapted to life in tropical waters|having interviewed the valley's residents|having interviewed the researchers|who were responsible for maintaining local facilities|having interviewed the historians|providing shade for the mature trees above them|which were convinced of its long-term benefits|who had been scarred by years of erosion|who had been hidden beneath a loose floorboard|which were displaced by the rising waters",
+    "which surrounded by barren fields|who driven by conflicting ambitions|having scarred by industrial expansion|who haunted by childhood memories|which been gathered from independent investigations|which a recurring symbol of separation|having unsupported by reliable evidence|that governed by rigid social expectations|which had concealed the protagonist's vulnerability throughout the earlier chapters|who challenges established conventions",
     "both a witness to and participated in the tragedy|which sustained by institutional privilege|that resistant to simplistic moral judgements|which undermined by subtle visual contradictions|having embedded within public discourse|which an emblem of unresolved grief|which shaped by personal grievances|that continually renegotiated through memory|which governed by surveillance and conformity|who challenges prevailing definitions of justice"
   ],
   "10": [
@@ -141,9 +141,9 @@ const set2Distractors = {
     "Within the institutional headquarters|During the family gathering|At the public ceremony|Inside the confined apartment|At the assembled forum|After the public inquiry|Before the awards ceremony|In the final encounter|Inside the ancestral home|During the closing exchange"
   ],
   "20": [
-    "Probable|A floating leaf|Caution|A speeding rocket|Coldness and tiredness|Her heart pounded|Tiny feathers|Careful|Coldness and wetness|Her hands were clasped together",
+    "Probable|A floating leaf|Caution|A speeding rocket|Coldness and tiredness|Her heart pounded|Tiny feathers|Carefulness|Coldness and wetness|Her hands were clasped together",
     "Possibility|Her heart pounded|A silver ribbon|Caution|Coldness and hunger|A thin veil|Its wings were folded|Silence|Dust and exhaustion|Their captain was injured",
-    "Possibility|A polished mirror|Careful|Coldness and hunger|His brow was furrowed|Bruises and exhaustion|Its sails were torn|Probable|Sufficient water is available|The initial response was favourable",
+    "Possibility|A polished mirror|Carefulness|Coldness and hunger|His brow was furrowed|Bruises and exhaustion|Its sails were torn|Probable|Sufficient water is available|The initial response was favourable",
     "Irony|An argument|Significance|Bitterness and distrust|Her hands were clasped tightly|Its windows were shattered|The ending appears optimistic|The narrator's account is unreliable|Of particular significance are|Carefully chosen visual contrasts",
     "Clarity|Irony|Possibility|Disillusionment and distrust|Her composure was visibly deteriorating|Its grandeur had diminished|The central conflict appears resolved|The narrator's testimony is regarded as unreliable|Of particular significance are|More troubling were"
   ],
@@ -162,3 +162,82 @@ const set2Distractors = {
     "is reconstructed through several accounts|preserves its original hierarchy|appears in multiple scenes|becomes more restricted|is evident in the institution's public statements|appears in the closing shot|present events from his perspective|serves a political purpose|mentions several kinds of trees|introduces additional restrictions on public speech"
   ]
 };
+const set2Directions=[
+  "Choose the precise replacement that preserves the meaning and tense of the highlighted verb.",
+  "Choose the precise adjective that preserves the meaning of the highlighted description.",
+  "Choose the sophisticated shade that belongs to the highlighted colour family.",
+  "Choose the single adjective that preserves the intensity of the highlighted expression.",
+  "Choose the more sophisticated replacement that preserves the intended meaning in context.",
+  "Choose the sensory detail that fits the sentence and its intended sense.",
+  "Choose the precise verb that preserves the action and manner of the highlighted phrase.",
+  "Choose the final action that maintains the tense and parallel structure of the coordinated verbs.",
+  "Choose a third adjective–noun group that adds a distinct, relevant detail rather than repeating one already supplied.",
+  "Choose the information-adding phrase that correctly describes the noun immediately before the gap.",
+  "Choose an ending that adds meaningful information rather than repeating the existing main clause.",
+  "Choose a second object or figurative burden that forms a meaningful pairing with the first.",
+  "Choose a second adjective–noun group that describes the same person and adds a distinct characteristic.",
+  "Choose the details that unpack the noun or idea preceding the paired em dashes.",
+  "Choose an opening that establishes context, not simply a time or location.",
+  "Choose an opening that establishes where the action occurs or the spatial perspective.",
+  "Choose an opening that establishes when the action occurs.",
+  "Choose an opening that explains why the action occurs: its purpose, cause or motivation.",
+  "Choose an opening beginning with an ING action performed by the subject of the main clause.",
+  "Choose an opening that reveals the emotional state of the person in the main clause.",
+  "Choose the advanced opening that creates a grammatically complete, correctly connected sentence.",
+  "Choose the precise replacement that preserves the meaning and tense of the highlighted weak-verb construction.",
+  null,
+  null,
+  "Choose the figurative expression or interpretation rather than the literal description.",
+  null,
+  "Choose the phrase that most clearly shows the requested quality through observable details.",
+  "Choose the phrase that builds tension using the specified technique."
+];
+const set2Explanations=[
+  "The rejected verb changes the intended action or meaning. Preserve the original meaning and tense.",
+  "The rejected adjective describes a different quality from the highlighted word.",
+  "The rejected shade belongs to a different colour family.",
+  "The rejected adjective does not preserve the meaning and strength of the VERY construction.",
+  "The rejected alternative changes the intended meaning or does not fit the context.",
+  "The rejected detail does not convey the intended sensory experience in this context.",
+  "The rejected alternative changes the action or its manner rather than replacing the weak verb–adverb combination.",
+  "The rejected verb breaks the tense pattern of the preceding coordinated actions.",
+  "The rejected phrase repeats a detail already supplied rather than adding a distinct third group.",
+  "The rejected phrase does not attach grammatically or logically to the noun it is meant to describe.",
+  "The rejected ending restates information already supplied. Add purpose, consequence, motivation or another new detail.",
+  "The rejected pairing does not have a meaningful connection with the first object and the main action.",
+  "The rejected group repeats the first description rather than revealing another aspect of the person.",
+  "The rejected details do not unpack the particular noun or concept before the em dashes.",
+  "The rejected opening specifies a time or location rather than establishing the requested contextual relationship.",
+  "The rejected opening tells us when, not where.",
+  "The rejected opening tells us where, not when.",
+  "The rejected opening provides time or location, not the purpose, cause or motivation.",
+  "The rejected opening does not begin with an ING action performed by the main-clause subject.",
+  "The rejected opening supplies setting, timing or an object rather than an emotional state.",
+  "The rejected opening does not form a grammatically complete, correctly connected sentence with the supplied punctuation.",
+  "The rejected alternative changes the intended meaning rather than replacing the weak construction.",
+  null,
+  null,
+  "The rejected ending is literal or merely descriptive; it does not provide the intended figurative expression or interpretation.",
+  null,
+  "The rejected phrase does not clearly demonstrate the requested quality through observable details.",
+  "The rejected phrase does not build uncertainty or anticipation through the specified technique."
+];
+
+const set2Skills = Object.freeze([...Array(22).keys(),24,26,27]);
+const set2Offset = 2000000;
+const isSet2Id = id => Number.isInteger(id)&&id>=set2Offset&&id<set2Offset+1750&&set2Skills.includes(Math.floor((id-set2Offset)%350/10));
+function practiceSet2(band,first=practiceBank(band)){
+ const out={};
+ for(const skill of set2Skills){
+  const source=first[skill];
+  const distractors=set2Distractors[skill]?.[band]?.split('|');
+  if(distractors&&distractors.length!==10)throw Error('Set 2 distractor count '+band+'/'+skill);
+  out[skill]={tip:set2Directions[skill],items:source.items.map((q,row)=>{
+   const wrong=distractors?distractors[row]:q.wrong[0];
+   const accepted=[q.answer,...(q.allValid?q.wrong||[]:[]),...(q.also||[])];
+   if(!wrong||accepted.some(a=>a.trim().toLowerCase()===wrong.trim().toLowerCase()))throw Error('Set 2 conflicting alternative '+band+'/'+skill+'/'+row);
+   return {prompt:q.prompt,answer:q.answer,wrong:[wrong],set2:true,wrongFeedback:(!distractors&&q.feedback?.[wrong])||set2Explanations[skill],correctFeedback:q.feedback?.[q.answer]||''};
+  })};
+ }
+ return out;
+}

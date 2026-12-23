@@ -123,6 +123,9 @@ async function send(u,kind,origin){
 }
 const authPage=readFileSync('backend/login.html','utf8').replace('Years 5–6','Years 3–12').replace('MAIL_READY',String(mailReady))
 const sets=readFileSync('backend/sets.js','utf8')
+const secondSets=readFileSync('backend/set2.js','utf8')
+const questionOffset=id=>id>=2000000?2000000:1000000
+const questionSet=id=>id>=2000000?2:1
 const app=readFileSync('index.html','utf8')
 const certificateArtwork=readFileSync('backend/certificate-navy-gold-v1.png')
 const safe=o=>JSON.stringify(o).replaceAll('<','\\u003c')
@@ -185,7 +188,7 @@ function validateState(s,previous,registeredBand=1){
 }
 function reportLog(state,registered){
  if(!state)return []
- if(!state.levels)return (state.log||[]).map(x=>({...x,band:x.id>=1000000?Math.floor((x.id-1000000)/350):registered}))
+ if(!state.levels)return (state.log||[]).map(x=>({...x,band:x.id>=1000000?Math.floor((x.id-questionOffset(x.id))/350):registered}))
  return Object.entries(state.levels).flatMap(([band,level])=>(level.log||[]).map(x=>({...x,band:Number(band)}))).sort((a,b)=>a.time-b.time)
 }
 const bankNames=app.split("const bank=`")[1].split("`.split")[0].split("\n").map(line=>line.split("|")[0])
@@ -218,17 +221,18 @@ function report(summary=false,uid=null,at=now(),mail=false){
   for(const x of log){
    const elapsed=date(at)-date(x.time)
    if(elapsed<0||(!summary&&elapsed>=56))continue
-   let skill=x.id>=1000000?Math.floor((x.id-1000000)%350/10):Math.floor(x.id/5)
+   const set=questionSet(x.id)
+   let skill=x.id>=1000000?Math.floor((x.id-questionOffset(x.id))%350/10):Math.floor(x.id/5)
    if(skill>=35){const name=extra[skill-35]?.skill;skill=name==='Building Tension'?27:bankNames.indexOf(name)}
    const delta=x.time-previous
    previous=x.time
    const minutes=delta>0&&delta<=120000?delta/60000:0
    if(summary){
-    const key=elapsed+':'+skill+':'+x.band
+    const key=elapsed+':'+skill+':'+x.band+':'+set
     let item=daily.get(key)
-    if(!item){item={day:elapsed,skill,band:x.band,n:0,correct:0,minutes:0,points:0,completedCount:0};daily.set(key,item)}
+    if(!item){item={day:elapsed,skill,band:x.band,set,n:0,correct:0,minutes:0,points:0,completedCount:0};daily.set(key,item)}
     item.n++;item.correct+=Number(x.ok);item.minutes+=minutes;item.points+=x.p||0;item.completedCount+=Number(x.completed===true)
-   }else rounds.push({day:elapsed,skill,band:x.band,correct:Number(x.ok),minutes,completed:x.completed===true})
+   }else rounds.push({day:elapsed,skill,band:x.band,set,correct:Number(x.ok),minutes,completed:x.completed===true})
   }
   if(summary)for(const item of daily.values())rounds.push(item)
   const paragraphs=reportParagraphs(state,registered,at,mail),days=[...(log.length?[date(at)-date(log.at(-1).time)]:[]),...paragraphs.flatMap(r=>r.events.map(e=>e.day))]
@@ -306,7 +310,7 @@ const server=http.createServer(async(req,res)=>{
  }
  try{
   const path=req.url.split('?')[0]
-  if(path==='/backend/sets.js'){res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8'});return res.end(sets)}
+  if(path==='/backend/sets.js'||path==='/backend/set2.js'){res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8'});return res.end(path.endsWith('/set2.js')?secondSets:sets)}
   if(req.method==='GET'&&path==='/assets/certificate-navy-gold-v1.png'){res.writeHead(200,{'Content-Type':'image/png','Content-Length':certificateArtwork.length,'Cache-Control':'public, max-age=31536000, immutable'});return res.end(certificateArtwork)}
   if(path==='/health')return reply({ok:sql('SELECT 1 AS n').get().n===1})
   const sid=hash((req.headers.cookie||'').split('; ').find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1)||'')
@@ -373,7 +377,7 @@ const server=http.createServer(async(req,res)=>{
    const genre=Number.isInteger(b.genre)&&b.genre>=0&&b.genre<4?b.genre:undefined
    check(validNumber(b.done)&&validNumber(b.total)&&b.done<=b.total&&b.total<=(genre===undefined?10:15))
    if(b.screen==='away')presence.delete(user.id)
-   else presence.set(user.id,{screen:b.screen,skill:b.skill,genre,band:validBand(b.band)?b.band:Math.floor((user.year-3)/2),done:b.done,total:b.total,at:now()})
+   else presence.set(user.id,{screen:b.screen,skill:b.skill,set:b.set===2?2:1,genre,band:validBand(b.band)?b.band:Math.floor((user.year-3)/2),done:b.done,total:b.total,at:now()})
    return reply({})
   }
   if(path==='/api/backup-status'){
