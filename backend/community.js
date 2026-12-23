@@ -239,7 +239,7 @@ function cwChallenge(){
 // Admin Hub and planner.
 async function cwAdminLoad(){if(!live?.admin)return;cw.hubReviewEmpty=false;cw.adminBusy=true;try{cw.admin=await cwApi('admin');if(!cw.admin.terms.some(t=>t.id===cw.term))cw.term=cw.admin.terms[0]?.id??null}catch(e){cw.error=e.message}finally{cw.adminBusy=false;if(page===7)teacherView()}}
 async function cwAdminAction(action,b={}){try{cw.adminBusy=true;const data=await cwApi(action,b);if(data.terms){cw.admin=data;if(!cw.admin.terms.some(t=>t.id===cw.term))cw.term=data.terms[0]?.id??null}if(page===7)teacherView();return data}catch(e){alert(e.message);return null}finally{cw.adminBusy=false}}
-function cwModal(title,html){const d=document.querySelector('dialog');d.innerHTML='<form method=dialog class=cw-close><button type=submit>Close</button></form><h2>'+cwE(title)+'</h2>'+html;if(!d.open)d.showModal();return d}
+function cwModal(title,html){const d=document.querySelector('dialog');d.classList.remove('cw-task-dialog');d.innerHTML='<form method=dialog class=cw-close><button type=submit>Close</button></form><h2>'+cwE(title)+'</h2>'+html;if(!d.open)d.showModal();return d}
 function cwField(label,name,value='',type='text',required=false){return '<label>'+cwE(label)+'<input type="'+type+'" name="'+name+'" value="'+cwE(value)+'" '+(required?'required':'')+'></label>'}
 function cwArea(label,name,value='',rows=4){return '<label>'+cwE(label)+'<textarea name="'+name+'" rows="'+rows+'">'+cwE(value)+'</textarea></label>'}
 function cwHubReviewTarget(data){
@@ -328,22 +328,63 @@ async function cwReorder(from,to){
 }
 function cwDrop(event,to){event.preventDefault();const from=cw.drag;cw.drag=null;if(Number.isInteger(from))cwReorder(from,to)}
 function cwMove(from,delta){cwReorder(from,from+delta)}
-function cwPicker(name,selected=[]){return '<div class=cw-picker>'+bank.slice(0,35).map((s,i)=>'<label><input type=checkbox name="'+name+'" value="'+i+'" '+(selected.includes(i)?'checked':'')+'>'+cwE(s.name)+'</label>').join('')+'</div>'}
-function cwSpecInputs(prefix,v){return '<div class=cw-range>'+cwField('Minimum words',prefix+'min',v.min??80,'number',true)+cwField('Maximum words',prefix+'max',v.max??120,'number',true)+'</div>'+cwPicker(prefix+'skills',v.skills||[])}
+// One matrix edits the effective requirements for every year band, including inherited values.
+function cwMatrixDefaults(v){
+ return bands.map((_,i)=>{const o=v.bands?.[i],enabled=o?.enabled!==false,s=enabled&&o?o:v;return {enabled,min:s.min??80,max:s.max??120,skills:[...(s.skills||[])]}})
+}
+function cwMatrixMarkup(v){
+ const rows=cwMatrixDefaults(v),names=bands.map(b=>'Years '+b)
+ const check=(attrs,label,checked)=>'<input type=checkbox '+attrs+' aria-label="'+cwE(label)+'" '+(checked?'checked':'')+'>'
+ const num=(attrs,label,value)=>'<input type=number min=10 max=1500 step=1 '+attrs+' aria-label="'+cwE(label)+'" value="'+value+'">'
+ const row=(label,all,cells)=>'<tr><th scope=row>'+label+'</th><td>'+all+'</td>'+cells.join('')+'</tr>'
+ const word=(label,key)=>row(label,num('data-all-word="'+key+'" onchange="cwMatrixAllWords(this)" placeholder="Mixed"',label+' for all years',rows.every(r=>r[key]===rows[0][key])?rows[0][key]:''),rows.map((r,i)=>num('data-word="'+key+'" data-band="'+i+'" onchange="cwMatrixUpdate(this.form)" required',label+' · '+names[i],r[key])))
+ return '<div class=cw-matrix-scroll role=region aria-label="Skill and word requirements" tabindex=0><table class=cw-matrix><colgroup><col class=cw-matrix-skill><col class=cw-matrix-all>'+rows.map(()=>'<col class=cw-matrix-band>').join('')+'</colgroup><thead><tr><th scope=col>Skill / requirement</th><th scope=col>ALL</th>'+bands.map(b=>'<th scope=col>'+cwE(b.replace('–','/'))+'</th>').join('')+'</tr>'+
+ row('Include year band',check('data-all-include onchange="cwMatrixAllInclude(this)"','Include all year bands',rows.every(r=>r.enabled)),rows.map((r,i)=>check('data-include="'+i+'" onchange="cwMatrixUpdate(this.form)"','Include '+names[i],r.enabled)))+
+ word('Minimum words','min')+word('Maximum words','max')+row('Skills selected','<span class=cw-matrix-total title="Skills common to all included years">—</span>',rows.map((_,i)=>'<span class=cw-matrix-count data-count="'+i+'">0</span>'))+'</thead><tbody>'+
+ bank.slice(0,35).map((s,k)=>row(cwE(s.name),check('data-all-skill="'+k+'" onchange="cwMatrixAllSkill(this)"',s.name+' · All years',rows.every(r=>r.skills.includes(k))),rows.map((r,i)=>check('data-skill="'+k+'" data-band="'+i+'" onchange="cwMatrixUpdate(this.form)"',s.name+' · '+names[i],r.skills.includes(k))))).join('')+'</tbody></table></div>'
+}
+function cwMatrixRows(form){
+ return bands.map((_,i)=>({enabled:form.querySelector('[data-include="'+i+'"]').checked,min:Number(form.querySelector('[data-word=min][data-band="'+i+'"]').value),max:Number(form.querySelector('[data-word=max][data-band="'+i+'"]').value),skills:[...form.querySelectorAll('[data-skill][data-band="'+i+'"]:checked')].map(x=>Number(x.dataset.skill))}))
+}
+function cwMatrixUpdate(form){
+ const rows=cwMatrixRows(form),included=rows.filter(r=>r.enabled)
+ const allInclude=form.querySelector('[data-all-include]');allInclude.checked=included.length===rows.length;allInclude.indeterminate=included.length>0&&included.length<rows.length
+ for(const el of form.querySelectorAll('[data-all-skill]')){const k=Number(el.dataset.allSkill),n=rows.filter(r=>r.skills.includes(k)).length;el.checked=n===rows.length;el.indeterminate=n>0&&n<rows.length}
+ rows.forEach((r,i)=>{
+  for(const el of form.querySelectorAll('[data-band="'+i+'"]'))el.disabled=!r.enabled
+  const count=form.querySelector('[data-count="'+i+'"]');count.textContent=r.enabled?r.skills.length+' / 12':'—';count.classList.toggle('invalid',r.enabled&&(r.skills.length<1||r.skills.length>12))
+ })
+ for(const el of form.querySelectorAll('[data-all-word]')){const key=el.dataset.allWord;el.value=rows.every(r=>r[key]===rows[0][key])&&rows[0][key]>0?rows[0][key]:''}
+ form.querySelector('.cw-matrix-total').textContent=included.length?included[0].skills.filter(k=>included.every(r=>r.skills.includes(k))).length:'—'
+}
+function cwMatrixAllSkill(el){for(const box of el.form.querySelectorAll('[data-skill="'+el.dataset.allSkill+'"]'))box.checked=el.checked;cwMatrixUpdate(el.form)}
+function cwMatrixAllInclude(el){for(const box of el.form.querySelectorAll('[data-include]'))box.checked=el.checked;cwMatrixUpdate(el.form)}
+function cwMatrixAllWords(el){if(!el.value)return;for(const box of el.form.querySelectorAll('[data-word="'+el.dataset.allWord+'"]'))box.value=el.value;cwMatrixUpdate(el.form)}
+function cwMatrixPayload(rows){
+ const included=rows.filter(r=>r.enabled)
+ if(!included.length)throw Error('Include at least one year band.')
+ for(let i=0;i<rows.length;i++){
+  const r=rows[i];if(!r.enabled)continue
+  if(!Number.isInteger(r.min)||!Number.isInteger(r.max)||r.min<10||r.max>1500||r.max<r.min)throw Error('Years '+bands[i]+': set a valid word range (10–1,500).')
+  if(r.skills.length<1||r.skills.length>12)throw Error('Years '+bands[i]+': choose 1–12 distinct skills.')
+ }
+ const base=included[0],out={min:base.min,max:base.max,skills:[...base.skills],bands:{}}
+ rows.forEach((r,i)=>{if(!r.enabled)out.bands[i]={enabled:false};else if(r.min!==base.min||r.max!==base.max||r.skills.length!==base.skills.length||r.skills.some(k=>!base.skills.includes(k)))out.bands[i]={min:r.min,max:r.max,skills:[...r.skills],enabled:true}})
+ return out
+}
 function cwTaskEdit(slot,copyId=null){
  const term=cw.admin.terms.find(t=>t.id===cw.term),current=term.start+slot*604800000<=cw.admin.at
  const old=cw.admin.tasks.find(t=>t.term===cw.term&&t.slot===slot),copy=cw.admin.tasks.find(t=>t.id===copyId),v=copy?.data||old?.data||{genre:'Narrative',min:80,max:120,skills:[],bands:{}}
  cwModal('Week '+(slot+1)+' · '+(old?'Edit challenge':'Create challenge'),'<form class=cw-form id=cw-task-form onsubmit="cwSaveTask(event,'+slot+','+(old?.revision??'null')+')">'+(!old&&cw.admin.tasks.length?'<label>Duplicate an existing challenge <select onchange="if(this.value)cwTaskEdit('+slot+',Number(this.value))"><option value="">Start from scratch</option>'+cw.admin.tasks.map(t=>'<option value="'+t.id+'" '+(t.id===copyId?'selected':'')+'>'+cwE(t.label+' · '+t.data.title)+'</option>').join('')+'</select></label>':'')+
  cwField('Title','title',v.title,'text',true)+'<label>Genre <select name=genre>'+['Narrative','Persuasive','Informative','Analytical'].map(x=>'<option '+(x===v.genre?'selected':'')+'>'+x+'</option>').join('')+'</select></label>'+cwArea('Writing instructions / stimulus','instructions',v.instructions,5)+
  '<label>Optional image (PNG, JPEG or WebP, under 350 KB)<input type=file name=image accept="image/png,image/jpeg,image/webp"></label>'+(v.image?'<label class=cw-inline><input type=checkbox name=removeImage> Remove existing image</label><img class=cw-stimulus src="'+cwE(v.image)+'" alt="Current stimulus">':'')+
- '<h3>Default requirements</h3>'+cwSpecInputs('',v)+'<details><summary>Different requirements by year band (optional)</summary>'+bands.map((b,i)=>{const o=v.bands?.[i],state=o?.enabled===false?'off':o?'custom':'inherit';return '<div class=cw-band-spec><label>Years '+b+' <select name="band'+i+'" onchange="this.closest(\'.cw-band-spec\').querySelector(\'.cw-override\').hidden=this.value!==\'custom\'"><option value=inherit '+(state==='inherit'?'selected':'')+'>Use default</option><option value=custom '+(state==='custom'?'selected':'')+'>Custom requirements</option><option value=off '+(state==='off'?'selected':'')+'>Not applicable</option></select></label><div class=cw-override '+(state==='custom'?'':'hidden')+'>'+cwSpecInputs('b'+i,o?.enabled===false?v:o||v)+'</div></div>'}).join('')+'</details><label class=cw-inline><input type=checkbox name=published '+((old?v.published:current||v.published)?'checked':'')+'> '+(current?'Publish immediately':'Schedule this challenge for automatic release')+'</label><div class=cw-actions><button class=blue>Save challenge</button>'+(old&&!old.locked?'<button type=button onclick="cwDeleteTask('+old.id+')">Delete challenge</button>':'')+'</div></form>')
- document.querySelector('#cw-task-form').dataset.image=v.image||''
+ '<h3>Requirements by year band</h3>'+cwMatrixMarkup(v)+'<label class=cw-inline><input type=checkbox name=published '+((old?v.published:current||v.published)?'checked':'')+'> '+(current?'Publish immediately':'Schedule this challenge for automatic release')+'</label><div class=cw-actions><button class=blue>Save challenge</button>'+(old&&!old.locked?'<button type=button onclick="cwDeleteTask('+old.id+')">Delete challenge</button>':'')+'</div></form>')
+ const form=document.querySelector('#cw-task-form');form.dataset.image=v.image||'';form.closest('dialog').classList.add('cw-task-dialog');form.closest('dialog').scrollTop=0;cwMatrixUpdate(form)
 }
 async function cwSaveTask(event,slot,revision){
  event.preventDefault();const form=event.currentTarget,fd=new FormData(form)
- const spec=p=>({min:Number(fd.get(p+'min')),max:Number(fd.get(p+'max')),skills:fd.getAll(p+'skills').map(Number)})
- const data={title:fd.get('title'),genre:fd.get('genre'),instructions:fd.get('instructions'),published:fd.has('published'),...spec(''),bands:{},image:fd.has('removeImage')?'':form.dataset.image}
- for(let i=0;i<5;i++){const state=fd.get('band'+i);if(state==='off')data.bands[i]={enabled:false};if(state==='custom')data.bands[i]=spec('b'+i)}
+ let requirements;try{requirements=cwMatrixPayload(cwMatrixRows(form))}catch(e){alert(e.message);return}
+ const data={title:fd.get('title'),genre:fd.get('genre'),instructions:fd.get('instructions'),published:fd.has('published'),...requirements,image:fd.has('removeImage')?'':form.dataset.image}
  const file=fd.get('image');if(file?.size){if(file.size>350000){alert('Choose an image under 350 KB.');return}data.image=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(file)})}
  const result=await cwAdminAction('task',{term:cw.term,slot,revision,data});if(result)document.querySelector('dialog').close()
 }

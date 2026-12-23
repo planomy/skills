@@ -37,3 +37,18 @@ ctx.request=async(path,b)=>{assert.equal(b.action,'review');assert.equal(b.stude
 run('cwReviewChoose(2)');await run('cwReviewApply(form,2,true,true)');assert.equal(run('cwReviewRow(2).returned_at'),100);assert.equal(run('cw.reviewSelected'),1);assert.equal(run('cwReviewRow(2).dirty'),false)
 console.log('One-at-a-time workspace, status filters, archive restore, quick award replacement, unsaved form state and Return & open next passed.')
 console.log('Merged Hub planner and direct review: current priority, past fallback, no challenge state, direct request and back navigation passed.')
+
+ctx.bands=['3–4','5–6','7–8','9–10','11–12'];ctx.bank=Array.from({length:35},(_,i)=>({name:'Skill '+i}))
+const existing={min:80,max:120,skills:[0,1],bands:{1:{min:60,max:90,skills:[1,2],enabled:true},3:{enabled:false}}}
+ctx.existing=existing
+const output=JSON.parse(JSON.stringify(run('cwMatrixPayload(cwMatrixDefaults(existing))')))
+assert.deepEqual(output,existing)
+const matrix=run('cwMatrixMarkup(existing)')
+assert.equal((matrix.match(/data-all-skill=/g)||[]).length,35)
+assert.equal((matrix.match(/data-skill=/g)||[]).length,175)
+assert.equal((matrix.match(/data-include=/g)||[]).length,5)
+assert.throws(()=>run('cwMatrixPayload(cwMatrixDefaults({min:80,max:120,skills:[],bands:{}}))'),/choose 1–12/)
+assert.throws(()=>run('cwMatrixPayload(cwMatrixDefaults({min:120,max:80,skills:[1],bands:{}}))'),/valid word range/)
+assert.throws(()=>run('cwMatrixPayload(cwMatrixDefaults({min:80,max:120,skills:[1],bands:{0:{enabled:false},1:{enabled:false},2:{enabled:false},3:{enabled:false},4:{enabled:false}}}))'),/at least one year/)
+assert.throws(()=>run('cwMatrixPayload(cwMatrixDefaults({min:80,max:120,skills:Array.from({length:13},(_,i)=>i),bands:{}}))'),/choose 1–12/)
+console.log('Challenge requirements matrix: 35 rows, 175 individual cells, legacy effective requirements preserved, year exclusion, invalid ranges and skill limits checked.')

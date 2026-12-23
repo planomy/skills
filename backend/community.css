@@ -84,3 +84,25 @@ button.hub-check{border:1px solid transparent;border-radius:6px;background:trans
 .teacher .cw-mark-row>.cw-mark-flag input{width:16px;height:16px;padding:0;margin:0}
 @media(max-width:1050px){.teacher .cw-mark-list>.cw-mark-head,.teacher .cw-mark-list>.cw-mark-row{grid-template-columns:minmax(0,1fr) repeat(3,23px)}}
 @media(max-width:800px){.teacher .cw-mark-list>.cw-mark-head,.teacher .cw-mark-list>.cw-mark-row{grid-template-columns:minmax(0,1fr) repeat(3,36px)}.teacher .cw-mark-row>.cw-mark-flag input{width:20px;height:20px}}
+
+/* Compact challenge requirement matrix: one set of 35 rows for all year bands. */
+dialog.cw-task-dialog{width:min(96vw,1060px);max-width:none;max-height:94vh;padding:20px 24px;overflow:auto}
+.cw-task-dialog .cw-form{gap:10px;margin:10px 0 0}
+.cw-task-dialog .cw-form h3{margin:4px 0 0;color:#18396d}
+.cw-task-dialog .cw-stimulus{max-height:110px;object-fit:cover}
+.cw-matrix-scroll{max-height:min(66vh,720px);overflow:auto;min-width:0;border:1px solid #d5e2f1;border-radius:9px;background:white;scrollbar-width:thin}
+.cw-matrix{width:100%;min-width:620px;table-layout:fixed;border-collapse:separate;border-spacing:0;font-size:12px;line-height:1.15;background:white;box-shadow:none}
+.cw-matrix col.cw-matrix-skill{width:34%}.cw-matrix col.cw-matrix-all,.cw-matrix col.cw-matrix-band{width:11%}
+.cw-matrix thead{position:sticky;top:0;z-index:2;background:#eaf2fd}
+.cw-matrix th,.cw-matrix td{height:24px;padding:2px 5px;border-bottom:1px solid #e2e9f3;text-align:center;vertical-align:middle;white-space:normal}
+.cw-matrix th:first-child{text-align:left;padding-left:9px}
+.cw-matrix thead th,.cw-matrix thead td{background:#edf4fd;color:#173963;font-weight:700}
+.cw-matrix thead tr:first-child th{height:30px;font-size:13px;background:#dceaff}
+.cw-matrix tbody th{font-weight:550;color:#18365d}
+.cw-matrix tbody tr:nth-child(even)>*{background:#f7f9fc}
+.cw-matrix td:nth-child(2),.cw-matrix th:nth-child(2){border-left:1px solid #c4d7ef;border-right:1px solid #c4d7ef}
+.cw-matrix tbody td:nth-child(2){background:#edf4ff}
+.cw-task-dialog .cw-matrix input[type=checkbox]{display:inline-block;width:16px;height:16px;margin:0;padding:0;vertical-align:middle;accent-color:#1757ca}
+.cw-task-dialog .cw-matrix input[type=number]{width:100%;max-width:76px;min-width:0;box-sizing:border-box;padding:3px 4px;font-size:12px;line-height:1.1;border-radius:4px;text-align:center;min-height:25px}
+.cw-matrix input:disabled{opacity:.35;cursor:not-allowed}.cw-matrix-count{font-size:11px;white-space:nowrap}.cw-matrix-count.invalid{color:#b42318}
+@media(max-width:650px){dialog.cw-task-dialog{width:96vw;padding:12px;max-height:95vh}.cw-matrix-scroll{max-height:62vh}.cw-task-dialog .cw-matrix input[type=checkbox]{width:18px;height:18px}.cw-matrix th,.cw-matrix td{height:27px}}
