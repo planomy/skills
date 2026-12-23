@@ -5,6 +5,7 @@ import { promisify } from 'node:util'
 import { readFileSync, createReadStream } from 'node:fs'
 import { pipeline } from 'node:stream/promises'
 import { createBackupManager } from './backups.mjs'
+import { createCommunity } from './community.mjs'
 import { weeklyReport, weeklyEmail, completedAwardWeeks, reportingDay, nextSundayCutoff, weeklyWindow } from './weekly.mjs'
 import { createMailoutEngine } from './mailouts.mjs'
 import { certificatePDF, certificateFilename, certificateAttachments } from './certificates.mjs'
@@ -124,6 +125,7 @@ async function send(u,kind,origin){
 const authPage=readFileSync('backend/login.html','utf8').replace('Years 5–6','Years 3–12').replace('MAIL_READY',String(mailReady))
 const sets=readFileSync('backend/sets.js','utf8')
 const secondSets=readFileSync('backend/set2.js','utf8')
+const communityScript=readFileSync('backend/community.js','utf8'),communityStyle=readFileSync('backend/community.css','utf8')
 const questionOffset=id=>id>=2000000?2000000:1000000
 const questionSet=id=>id>=2000000?2:1
 const app=readFileSync('index.html','utf8')
@@ -240,6 +242,8 @@ function report(summary=false,uid=null,at=now(),mail=false){
  })
 }
 
+const community=createCommunity(db,{clock:now,report:(uid,at)=>report(true,uid,at,true)[0],cutover:weeklyCutover})
+const enrichedWeeklyReport=(p,at,offset)=>community.enrich(p,weeklyReport(p,bankNames,at,offset,weeklyCutover),at)
 function achievementRows(uid,week=null){
  const rows=week===null?sql('SELECT * FROM achievements WHERE student=? ORDER BY week_start DESC,id').all(uid):sql('SELECT * FROM achievements WHERE student=? AND week_start=? ORDER BY id').all(uid,week);
  return rows.map(a=>({id:a.id,name:a.name,detail:a.detail,student:a.student_name,dates:a.dates,start:a.week_start,end:a.week_end,symbol:a.symbol,color:a.color}));
@@ -247,14 +251,15 @@ function achievementRows(uid,week=null){
 function recordAchievements(p,at){
  if(!p?.verified||p.paused)return;
  const insert=sql('INSERT OR IGNORE INTO achievements(student,week_start,week_end,name,detail,student_name,dates,symbol,color,issued) VALUES(?,?,?,?,?,?,?,?,?,?)');
- for(const offset of completedAwardWeeks(p,at,weeklyCutover)){
-  const r=weeklyReport(p,bankNames,at,offset,weeklyCutover);
+ community.participation(getUser(p.uid),p,at)
+ for(const offset of [...new Set([...completedAwardWeeks(p,at,weeklyCutover),...community.offsets(p.uid,at)])]){
+  const r=enrichedWeeklyReport(p,at,offset);
   for(const a of r.awards)insert.run(p.uid,r.start,r.end,a.name,a.detail,r.student,r.dates,a.symbol,a.color,at);
  }
 }
 function weeklyWithAchievements(p,at){
  recordAchievements(p,at);
- const r=weeklyReport(p,bankNames,at,0,weeklyCutover);
+ const r=enrichedWeeklyReport(p,at,0);
  r.awards=achievementRows(p.uid,r.start);
  r.awardProgress=r.awardProgress.filter(a=>!r.awards.some(earned=>earned.name===a.name));
  return r;
@@ -266,7 +271,7 @@ function sweepAchievements(){
 }
 // Award issuance only, never sends email. Database uniqueness makes repeats safe.
 sweepAchievements();setInterval(sweepAchievements,15*60000).unref();
-const liveWeeklyReport=(p,at)=>weeklyReport(p,bankNames,at,-1,weeklyCutover)
+const liveWeeklyReport=(p,at)=>enrichedWeeklyReport(p,at,-1)
 async function mailPayload(r,recipient,test=false){
  const attachments=await certificateAttachments(r)
  const email=weeklyEmail(r,{test,attached:attachments.length>0})
@@ -302,7 +307,7 @@ setTimeout(runBackup,1000).unref();setInterval(runBackup,3600000).unref();
 const server=http.createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store')
  res.setHeader('X-Content-Type-Options','nosniff')
- res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+ res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
  res.setHeader('Referrer-Policy','no-referrer')
  function reply(data,status=200,html=false){
   res.writeHead(status,{'Content-Type':html?'text/html; charset=utf-8':'application/json'})
@@ -310,6 +315,8 @@ const server=http.createServer(async(req,res)=>{
  }
  try{
   const path=req.url.split('?')[0]
+  if(req.method==='GET'&&path==='/backend/community.js'){res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8'});return res.end(communityScript)}
+  if(req.method==='GET'&&path==='/backend/community.css'){res.writeHead(200,{'Content-Type':'text/css; charset=utf-8'});return res.end(communityStyle)}
   if(path==='/backend/sets.js'||path==='/backend/set2.js'){res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8'});return res.end(path.endsWith('/set2.js')?secondSets:sets)}
   if(req.method==='GET'&&path==='/assets/certificate-navy-gold-v1.png'){res.writeHead(200,{'Content-Type':'image/png','Content-Length':certificateArtwork.length,'Cache-Control':'public, max-age=31536000, immutable'});return res.end(certificateArtwork)}
   if(path==='/health')return reply({ok:sql('SELECT 1 AS n').get().n===1})
@@ -318,7 +325,7 @@ const server=http.createServer(async(req,res)=>{
   const admin=session?.user===0
   const user=session&&!admin?getUser(session.user):null
   const active=user?.verified&&!user.paused
-  if(req.method==='GET'&&/^\/api\/weekly-certificate\/[1-9]\d*\/[0-3]\.pdf$/.test(path)){
+  if(req.method==='GET'&&/^\/api\/weekly-certificate\/[1-9]\d*\/[0-9]+\.pdf$/.test(path)){
    check(admin,'Teacher access required',403)
    const [, , ,uid,index]=path.split('/')
    const at=now(),p=report(true,Number(uid),at,true)[0]
@@ -370,9 +377,13 @@ const server=http.createServer(async(req,res)=>{
    sql('DELETE FROM tokens WHERE hash=?').run(sid)
    res.setHeader('Set-Cookie',cookieValue('',0));return reply({})
   }
+  if(path==='/api/community'){
+   check(admin||active,'Sign in to Skills Lab.',403)
+   return reply(admin?community.adminAction(b):community.studentAction(b,user))
+  }
   if(path==='/api/presence'){
    check(active,'Student access required',403)
-   check(['home','play','complete','away'].includes(b.screen))
+   check(['home','play','complete','away','challenge'].includes(b.screen))
    check(Number.isInteger(b.skill)&&b.skill>=-2&&b.skill<35)
    const genre=Number.isInteger(b.genre)&&b.genre>=0&&b.genre<4?b.genre:undefined
    check(validNumber(b.done)&&validNumber(b.total)&&b.done<=b.total&&b.total<=(genre===undefined?10:15))

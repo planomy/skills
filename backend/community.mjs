@@ -1,4 +1,4 @@
-import {weeklyWindow} from './weekly.mjs'
+import {weeklyWindow,reportingDay} from './weekly.mjs'
 const DAY=86400000,WEEK=7*DAY
 const words=s=>(s.match(/[\p{L}\p{N}]+(?:[’'-][\p{L}\p{N}]+)*/gu)||[]).length
 const parse=s=>JSON.parse(s)
@@ -25,18 +25,18 @@ export function createCommunity(db,{clock=Date.now,report,cutover=Infinity}){
  const asWork=w=>w?{revision:w.revision,body:w.body,marks:parse(w.marks),submitted:w.submitted,approved:!!w.approved,feedback:w.feedback}:null
  const allChallenges=()=>sql('SELECT c.*,t.start,t.label FROM challenges c JOIN challenge_terms t ON t.id=c.term ORDER BY t.start,c.slot').all().map(r=>({...r,data:parse(r.data),release:r.start+r.slot*WEEK,close:r.start+(r.slot+1)*WEEK}))
  const challenge=c=>allChallenges().find(x=>x.id===c)
- const spec=(c,b)=>{const override=c.data.bands?.[b];return override?.enabled===false?null:{...c.data,...override,bands:undefined}}
- const visible=(c,u)=>c.data.published&&spec(c,band(u))&&c.release>=u.created-WEEK
+ const spec=(c,b)=>{if(!c)return null;const override=c.data.bands?.[b];return override?.enabled===false?null:{...c.data,...override,bands:undefined}}
+ const visible=(c,u)=>c.data.published&&spec(c,band(u))&&c.close>u.created
  const active=(c,u,at)=>visible(c,u)&&c.release<=at&&at<c.close
  const award=(u,c,kind,points,earned)=>sql('INSERT OR IGNORE INTO challenge_rewards VALUES(?,?,?,?,?)').run(u,c,kind,points,earned)
  function participation(u,p,at){
   const tasks=allChallenges().filter(c=>visible(c,u)&&c.release<=at)
   let streak=0,best=0,current=null
-  const today=weeklyWindow(at,-1,cutover).start
+  const today=reportingDay(at,cutover)
   for(const c of tasks){
    const start=weeklyWindow(c.release+1000,-1,cutover).start
    const first=today-start
-   const within=r=>r.day>=first&&r.day<first+7
+   const within=r=>r.day>=Math.max(0,first)&&r.day<first+7
    const rounds=(p?.rounds||[]).filter(within).reduce((n,r)=>n+(r.completedCount??Number(r.completed===true)),0)
    const paragraphs=(p?.paragraphs||[]).flatMap(r=>r.events||[]).filter(within).reduce((n,r)=>n+(r.completed||0),0)
    const w=getWork(c.id,u.id),submitted=!!(w?.submitted&&w.submitted<=at&&w.submitted<c.close)
@@ -104,6 +104,7 @@ export function createCommunity(db,{clock=Date.now,report,cutover=Infinity}){
   const data=taskData(b.data)
   if(old)sql('UPDATE challenges SET data=?,revision=revision+1 WHERE id=?').run(JSON.stringify(data),old.id)
   else sql('INSERT INTO challenges(term,slot,data) VALUES(?,?,?)').run(t.id,b.slot,JSON.stringify(data))
+  sql('UPDATE challenge_terms SET revision=revision+1 WHERE id=?').run(t.id)
  }
  function adminAction(b){
   const at=clock()
@@ -119,7 +120,7 @@ export function createCommunity(db,{clock=Date.now,report,cutover=Infinity}){
    case 'task':saveTask(b);break
    case 'delete-task':{
     const c=challenge(b.id);require(c&&c.release>at&&!sql('SELECT 1 FROM challenge_work WHERE challenge=?').get(c.id),'Only unused future challenges can be removed.')
-    sql('DELETE FROM challenges WHERE id=?').run(c.id);break
+    sql('DELETE FROM challenges WHERE id=?').run(c.id);sql('UPDATE challenge_terms SET revision=revision+1 WHERE id=?').run(c.term);break
    }
    case 'reorder':{
     const t=sql('SELECT * FROM challenge_terms WHERE id=?').get(b.term)
@@ -161,6 +162,7 @@ export function createCommunity(db,{clock=Date.now,report,cutover=Infinity}){
   const w=getWork(c.id,u.id)
   if(w?.submitted&&b.action==='submit')return {work:asWork(w),progress:participation(u,report(u.id,at),at)}
   require(active(c,u,at)&&!w?.submitted,'This challenge is closed or already submitted.',409)
+  if(b.action==='draft'&&w&&w.revision===b.revision+1&&w.body===b.body&&w.marks===JSON.stringify(b.marks))return {work:asWork(w)}
   require((w?.revision||0)===b.revision,'Draft changed on another device. Reopen the challenge before saving.',409)
   require(str(b.body,15000)&&Array.isArray(b.marks)&&b.marks.length<=100,'Writing is too long or annotations are invalid.')
   const s=spec(c,band(u)),marks=b.marks.map(m=>{require(m&&Number.isInteger(m.skill)&&s.skills.includes(m.skill)&&Number.isInteger(m.start)&&Number.isInteger(m.end)&&m.start>=0&&m.end>m.start&&m.end<=b.body.length&&b.body.slice(m.start,m.end).trim(),'Invalid annotation.');return {skill:m.skill,start:m.start,end:m.end}})
