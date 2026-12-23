@@ -23,7 +23,7 @@ function cwLegend(skills){return '<div class=cw-legend>'+skills.map((k,i)=>'<spa
 async function cwLoad(view){
  if(!live||live.admin)return
  const seq=++cw.seq;cw.loading=true;cw.error='';draw(view)
- try{const data=await cwApi('view');if(seq!==cw.seq)return;cw.data=data;cw.total=data.progress.total||0;for(const t of data.tasks){const d=cw.drafts.get(t.id);if(t.work?.submitted||d&&!d.dirty&&!d.busy&&t.work?.revision!==d.revision)cw.drafts.delete(t.id)}if(!data.tasks.some(t=>t.id===cw.selected))cw.selected=(data.tasks.find(t=>t.current)||data.tasks.at(-1))?.id??null}
+ try{if(saving)await saving;const data=await cwApi('view');if(seq!==cw.seq)return;cw.data=data;cw.total=data.progress.total||0;for(const t of data.tasks){const d=cw.drafts.get(t.id);if(t.work?.submitted||d&&!d.dirty&&!d.busy&&t.work?.revision!==d.revision)cw.drafts.delete(t.id)}if(!data.tasks.some(t=>t.id===cw.selected))cw.selected=(data.tasks.find(t=>t.current)||data.tasks.at(-1))?.id??null}
  catch(e){if(seq===cw.seq)cw.error=e.message}
  finally{if(seq===cw.seq){cw.loading=false;if(mode===view)draw(view)}}
 }
@@ -108,7 +108,7 @@ async function cwSubmit(){
  }catch(e){d.status=e.message;cwPersist(d);if(el)el.readOnly=false}
  finally{d.submitting=false;cwRefreshEditor()}
 }
-function cwSkills(t,d){return t.spec.skills.map((k,i)=>'<button type=button class=cw-skill onpointerdown="event.preventDefault()" onclick="cwAnnotate('+k+')" '+(d.submitted||!t.current?'disabled':'')+'><i style="background:'+cwColours[i]+'">'+(i+1)+'</i><span>'+cwE(cwSkill(k))+'</span><span class=cw-tick>'+(d.marks.some(x=>x.skill===k)?'✓':'○')+'</span></button>').join('')}
+function cwSkills(t,d){return t.spec.skills.map((k,i)=>'<button type=button class=cw-skill onpointerdown="if(event.pointerType===\'mouse\')event.preventDefault()" onclick="cwAnnotate('+k+')" '+(d.submitted||!t.current?'disabled':'')+'><i style="background:'+cwColours[i]+'">'+(i+1)+'</i><span>'+cwE(cwSkill(k))+'</span><span class=cw-tick>'+(d.marks.some(x=>x.skill===k)?'✓':'○')+'</span></button>').join('')}
 function cwMarkList(t,d){return d.marks.map((x,i)=>'<span class=cw-chip><i style="background:'+cwColours[t.spec.skills.indexOf(x.skill)]+'">'+(t.spec.skills.indexOf(x.skill)+1)+'</i>'+cwE(d.body.slice(x.start,x.end).slice(0,80))+(d.submitted||!t.current?'':' <button type=button onclick="cwRemoveMark('+i+')" aria-label="Remove annotation">×</button>')+'</span>').join('')}
 function cwChallenge(){
  const data=cw.data,t=cwTask(),top=studentTabs('challenge')+'<div class=bar><h2>Weekly Challenge</h2>'+btn('Refresh','openWeeklyChallenge()')+'</div>'+cwStatus()
@@ -118,7 +118,7 @@ function cwChallenge(){
  '<section class=cw-card><small>'+cwE(t.genre)+' · '+t.spec.min+'–'+t.spec.max+' words</small><h2>'+cwE(t.title)+'</h2><p class=cw-pre>'+cwE(t.spec.instructions)+'</p>'+(t.spec.image?'<img class=cw-stimulus src="'+cwE(t.spec.image)+'" alt="Writing stimulus">':'')+'</section>'+
  '<div class=cw-writing-grid><section class=cw-card><h3>Required skills</h3><p class=cw-muted>Highlight text in your paragraph, then click its numbered skill. A passage can carry more than one skill.</p><div id=cw-skill-list>'+cwSkills(t,d)+'</div></section><section class=cw-card><h3>Your paragraph</h3>'+(d.recovery?'<details><summary>Recover local copy</summary><textarea readonly rows=5>'+cwE(d.recovery.body)+'</textarea><small>Copy any missing text into the current version.</small></details>':'')+
  '<textarea id=cw-writing rows=12 maxlength=15000 aria-label="Your challenge paragraph" '+(locked?'readonly':'oninput="cwInput(this)" onselect="cwSelect()" onkeyup="cwSelect()" onclick="cwSelect()"')+' placeholder="Write your paragraph here…">'+cwE(d.body)+'</textarea><div class=cw-writing-meta><small id=cw-count>'+cwWords(d.body)+' words · target '+t.spec.min+'–'+t.spec.max+'</small><small id=cw-status role=status>'+cwE(d.status)+'</small></div>'+
- '<h4>Annotated preview</h4><div class=cw-paper id=cw-annotated>'+cwMarked(d.body,d.marks,t.spec.skills)+'</div><div id=cw-mark-list class=cw-mark-list>'+cwMarkList(t,d)+'</div>'+
+ '<div class=cw-mobile-skills><small>Highlight text, then select a skill number:</small><div>'+t.spec.skills.map((k,i)=>'<button type=button onpointerdown="if(event.pointerType===\'mouse\')event.preventDefault()" onclick="cwAnnotate('+k+')" title="'+cwE(cwSkill(k))+'" '+(locked?'disabled':'')+' style="background:'+cwColours[i]+'">'+(i+1)+'</button>').join('')+'</div></div><h4>Annotated preview</h4><div class=cw-paper id=cw-annotated>'+cwMarked(d.body,d.marks,t.spec.skills)+'</div><div id=cw-mark-list class=cw-mark-list>'+cwMarkList(t,d)+'</div>'+
  (locked?'<div class=cw-submitted>'+(d.submitted?'✓ Submitted · 200 points'+(w?.approved?' · 100 approval bonus':''):'Challenge closed')+'</div>'+(w?.feedback?'<p class=cw-pre><b>Mr C’s feedback:</b> '+cwE(w.feedback)+'</p>':''):'<div class=cw-actions>'+btn('Save draft','cwSaveNow()')+'<button id=cw-submit class=blue onclick="cwSubmit()" '+(!t.spec.skills.every(k=>d.marks.some(m=>m.skill===k))||cwWords(d.body)<t.spec.min||cwWords(d.body)>t.spec.max?'disabled':'')+'>Submit writing · +200 points</button></div>')+'</section></div>'
 }
 // Admin Hub and planner.
