@@ -48,3 +48,33 @@ assert.throws(()=>remove(one.id,[rw.id]),/rewards/)
 assert.equal(db.prepare('SELECT points FROM challenge_rewards WHERE challenge=?').get(rw.id).points,200)
 clock=end;assert.equal(action('current-term').currentTerm,one.id)
 console.log('Challenge planner passed: migration, current-week release/close, visibility, bulk deletion, empty term removal, protected drafts/rewards, stable IDs and Sunday rollover.')
+// Archive a real returned submission: student history, points and awards survive;
+// the former week can receive a replacement challenge without reusing IDs.
+clock=now
+const body='The bright moon shone through the window above the trees.'
+app.studentAction({action:'submit',id:b.id,revision:1,body,marks:[{skill:0,start:0,end:3}]},u)
+action('review',{challenge:b.id,student:1,reviewRevision:0,annotation:{body,marks:[{skill:0,start:0,end:3}],bold:[],comments:[]},feedback:'Great work!',publicNote:'Great!',approved:true,showcase:true,writer:true,permission:true,returnToStudent:true})
+assert.equal(app.studentAction({action:'view'},u).progress.total,500) // 300 from b, 200 existing reward.
+const archived=action('delete-tasks',{term:second,ids:[b.id],revision:view().terms.find(t=>t.id===second).revision,mode:'archive'})
+assert(!archived.terms.some(t=>t.id===second));assert(!archived.tasks.some(t=>t.id===b.id));assert(archived.archivedTasks.some(t=>t.id===b.id))
+const history=app.studentAction({action:'view'},u)
+assert.equal(history.tasks.find(t=>t.id===b.id).work.returned.feedback,'Great work!')
+assert.equal(history.tasks.find(t=>t.id===b.id).current,false);assert(history.tasks.find(t=>t.id===b.id).archived)
+assert.equal(history.showcased.length,0);assert.equal(history.progress.total,500)
+assert.equal(action('submissions',{id:b.id}).rows[0].writer,1)
+assert.throws(()=>app.studentAction({action:'draft',id:b.id,revision:2,body,marks:[]},u),/closed/)
+const replacementTerm=action('current-term').currentTerm
+const replacement=save(replacementTerm,0).tasks.find(t=>t.term===replacementTerm)
+assert(replacement.id>b.id);assert(app.studentAction({action:'view'},u).tasks.find(t=>t.id===replacement.id).current)
+assert.throws(()=>action('purge-archived',{id:b.id,revision:b.revision,confirmation:''}),/Type DELETE/)
+action('purge-archived',{id:b.id,revision:b.revision,confirmation:'DELETE'})
+assert(!view().archivedTasks.some(t=>t.id===b.id))
+assert.equal(db.prepare('SELECT COUNT(*) n FROM challenge_work WHERE challenge=?').get(b.id).n,0)
+assert.equal(db.prepare('SELECT COUNT(*) n FROM challenge_rewards WHERE challenge=?').get(b.id).n,0)
+app.studentAction({action:'draft',id:replacement.id,revision:0,body,marks:[]},u)
+const rev=view().terms.find(t=>t.id===replacementTerm).revision
+assert.throws(()=>action('delete-tasks',{term:replacementTerm,ids:[replacement.id],revision:rev,mode:'purge'}),/Type DELETE/)
+action('delete-tasks',{term:replacementTerm,ids:[replacement.id],revision:rev,mode:'purge',confirmation:'DELETE'})
+assert(!view().tasks.some(t=>t.id===replacement.id))
+assert.equal(db.prepare('SELECT COUNT(*) n FROM challenge_work WHERE challenge=?').get(replacement.id).n,0)
+console.log('Archive/purge: student returned work, rewards, writer count, public visibility, replacement week, explicit confirmation and transactional removal passed.')

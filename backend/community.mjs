@@ -62,6 +62,7 @@ export function createCommunity(db,{clock=Date.now,report,cutover=Infinity}){
  CREATE TABLE IF NOT EXISTS hub_posts(id INTEGER PRIMARY KEY,kind TEXT NOT NULL,data TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS challenge_terms(id INTEGER PRIMARY KEY,label TEXT NOT NULL,start INTEGER NOT NULL UNIQUE,revision INTEGER NOT NULL DEFAULT 0);
  CREATE TABLE IF NOT EXISTS challenges(id INTEGER PRIMARY KEY,term INTEGER NOT NULL,slot INTEGER NOT NULL,data TEXT NOT NULL,revision INTEGER NOT NULL DEFAULT 0,UNIQUE(term,slot));
+ CREATE TABLE IF NOT EXISTS archived_challenges(id INTEGER PRIMARY KEY,term INTEGER NOT NULL,slot INTEGER NOT NULL,data TEXT NOT NULL,revision INTEGER NOT NULL,start INTEGER NOT NULL,label TEXT NOT NULL,archived_at INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS challenge_work(challenge INTEGER NOT NULL,student INTEGER NOT NULL,revision INTEGER NOT NULL DEFAULT 0,body TEXT NOT NULL,marks TEXT NOT NULL,submitted INTEGER,feedback TEXT NOT NULL DEFAULT '',approved INTEGER NOT NULL DEFAULT 0,showcase INTEGER NOT NULL DEFAULT 0,writer INTEGER NOT NULL DEFAULT 0,public_note TEXT NOT NULL DEFAULT '',PRIMARY KEY(challenge,student));
  CREATE TABLE IF NOT EXISTS challenge_rewards(student INTEGER NOT NULL,challenge INTEGER NOT NULL,kind TEXT NOT NULL,points INTEGER NOT NULL,earned INTEGER NOT NULL,PRIMARY KEY(student,challenge,kind));
  CREATE TABLE IF NOT EXISTS challenge_id_sequences(name TEXT PRIMARY KEY,last INTEGER NOT NULL);
@@ -90,7 +91,7 @@ export function createCommunity(db,{clock=Date.now,report,cutover=Infinity}){
   return id
  }
  const isProtected=c=>!!(sql('SELECT 1 FROM challenge_work WHERE challenge=? LIMIT 1').get(c)||sql('SELECT 1 FROM challenge_rewards WHERE challenge=? LIMIT 1').get(c))
- const removeTasks=(term,ids,revision)=>{
+ const removeTasks=(term,ids,revision,mode='unused',confirmation='')=>{
   db.exec('BEGIN IMMEDIATE')
   try{
    const t=sql('SELECT * FROM challenge_terms WHERE id=?').get(term)
@@ -99,8 +100,18 @@ export function createCommunity(db,{clock=Date.now,report,cutover=Infinity}){
    const rows=sql('SELECT id FROM challenges WHERE term=?').all(term)
    require(ids.length>0||rows.length===0,'Select challenges to remove.')
    require(ids.every(x=>rows.some(r=>r.id===x)),'Planner changed; refresh first.',409)
-   require(ids.every(x=>!isProtected(x)),'Student drafts, submissions or rewards exist. Those challenges cannot be removed.',409)
-   for(const x of ids)sql('DELETE FROM challenges WHERE id=? AND term=?').run(x,term)
+   require(['unused','archive','purge'].includes(mode),'Invalid removal option.')
+   if(mode==='purge')require(confirmation==='DELETE','Type DELETE to permanently remove work and rewards.')
+   if(mode==='unused')require(ids.every(x=>!isProtected(x)),'Student drafts, submissions or rewards exist. Refresh and choose archive or permanent deletion.',409)
+   for(const x of ids){
+    if(mode==='archive'&&isProtected(x)){
+     sql('INSERT INTO archived_challenges(id,term,slot,data,revision,start,label,archived_at) SELECT c.id,c.term,c.slot,c.data,c.revision,t.start,t.label,? FROM challenges c JOIN challenge_terms t ON t.id=c.term WHERE c.id=?').run(clock(),x)
+    }else if(mode==='purge'){
+     sql('DELETE FROM challenge_work WHERE challenge=?').run(x)
+     sql('DELETE FROM challenge_rewards WHERE challenge=?').run(x)
+    }
+    sql('DELETE FROM challenges WHERE id=? AND term=?').run(x,term)
+   }
    if(rows.length===ids.length)sql('DELETE FROM challenge_terms WHERE id=?').run(term)
    else sql('UPDATE challenge_terms SET revision=revision+1 WHERE id=?').run(term)
    db.exec('COMMIT')
@@ -109,15 +120,15 @@ export function createCommunity(db,{clock=Date.now,report,cutover=Infinity}){
  const band=u=>Math.floor((u.year-3)/2)
  const getWork=(c,u)=>sql('SELECT * FROM challenge_work WHERE challenge=? AND student=?').get(c,u)
  const asWork=w=>w?{revision:w.revision,body:w.body,marks:parse(w.marks),submitted:w.submitted,approved:!!w.approved,feedback:w.feedback,returned:w.teacher_returned?{...parse(w.teacher_returned),at:w.returned_at,unread:w.feedback_seen_at===null}:null}:null
- const allChallenges=()=>sql('SELECT c.*,t.start,t.label FROM challenges c JOIN challenge_terms t ON t.id=c.term ORDER BY t.start,c.slot').all().map(r=>({...r,data:parse(r.data),release:r.start+r.slot*WEEK,close:r.start+(r.slot+1)*WEEK}))
+ const allChallenges=()=>sql('SELECT c.*,t.start,t.label,NULL AS archived_at FROM challenges c JOIN challenge_terms t ON t.id=c.term UNION ALL SELECT id,term,slot,data,revision,start,label,archived_at FROM archived_challenges ORDER BY start,slot,id').all().map(r=>({...r,data:parse(r.data),release:r.start+r.slot*WEEK,close:r.start+(r.slot+1)*WEEK}))
  const challenge=c=>allChallenges().find(x=>x.id===c)
  const spec=(c,b)=>{if(!c)return null;const override=c.data.bands?.[b];return override?.enabled===false?null:{...c.data,...override,bands:undefined}}
  const visible=(c,u)=>c.data.published&&spec(c,band(u))&&c.close>u.created
- const active=(c,u,at)=>visible(c,u)&&c.release<=at&&at<c.close
+ const active=(c,u,at)=>!c.archived_at&&visible(c,u)&&c.release<=at&&at<c.close
  const award=(u,c,kind,points,earned)=>sql('INSERT OR IGNORE INTO challenge_rewards VALUES(?,?,?,?,?)').run(u,c,kind,points,earned)
  function participation(u,p,at){
   const tasks=allChallenges().filter(c=>visible(c,u)&&c.release<=at)
-  let streak=0,best=0,current=null
+  let streak=0,best=0,current=null;const qualifyingWeeks=new Set()
   const today=reportingDay(at,cutover)
   for(const c of tasks){
    const start=weeklyWindow(c.release+1000,-1,cutover).start
@@ -126,15 +137,18 @@ export function createCommunity(db,{clock=Date.now,report,cutover=Infinity}){
    const rounds=(p?.rounds||[]).filter(within).reduce((n,r)=>n+(r.completedCount??Number(r.completed===true)),0)
    const paragraphs=(p?.paragraphs||[]).flatMap(r=>r.events||[]).filter(within).reduce((n,r)=>n+(r.completed||0),0)
    const w=getWork(c.id,u.id),submitted=!!(w?.submitted&&w.submitted<=at&&w.submitted<c.close)
-   if(submitted)award(u.id,c.id,'submission',200,w.submitted)
-   const trifecta=rounds>=3&&paragraphs>=1&&submitted
-   if(trifecta){
-    streak++;best=Math.max(best,streak)
-    const earned=Math.min(at,c.close-1)
-    award(u.id,c.id,'trifecta',150,earned)
-    if(milestones[streak])award(u.id,c.id,'streak-'+streak,milestones[streak],earned)
-   }else if(at>=c.close)streak=0
-   if(at<c.close)current={rounds,paragraphs,submitted,trifecta,close:c.close}
+   if(submitted&&!c.archived_at)award(u.id,c.id,'submission',200,w.submitted)
+   // Archived weeks are frozen at their earned rewards, never award new points retroactively.
+   const trifecta=c.archived_at?!!sql("SELECT 1 FROM challenge_rewards WHERE student=? AND challenge=? AND kind='trifecta' AND earned<=?").get(u.id,c.id,at):rounds>=3&&paragraphs>=1&&submitted
+   if(trifecta&&!qualifyingWeeks.has(c.release)){
+    streak++;best=Math.max(best,streak);qualifyingWeeks.add(c.release)
+    if(!c.archived_at){
+     const earned=Math.min(at,c.close-1)
+     award(u.id,c.id,'trifecta',150,earned)
+     if(milestones[streak])award(u.id,c.id,'streak-'+streak,milestones[streak],earned)
+    }
+   }else if(!c.archived_at&&at>=c.close&&!qualifyingWeeks.has(c.release))streak=0
+   if(!c.archived_at&&at<c.close)current={rounds,paragraphs,submitted,trifecta,close:c.close}
   }
   const total=sql('SELECT COALESCE(SUM(points),0) AS n FROM challenge_rewards WHERE student=? AND earned<=?').get(u.id,at).n
   return {current,streak,best,total}
@@ -156,15 +170,15 @@ export function createCommunity(db,{clock=Date.now,report,cutover=Infinity}){
  function student(u){
   const at=clock(),p=report(u.id,at),progress=participation(u,p,at)
   const tasks=allChallenges().filter(c=>visible(c,u)&&c.release<=at)
-  const own=tasks.filter(c=>c.close>at||getWork(c.id,u.id)?.submitted).map(c=>({id:c.id,title:c.data.title,genre:c.data.genre,release:c.release,close:c.close,slot:c.slot,term:c.label,spec:spec(c,band(u)),work:asWork(getWork(c.id,u.id)),current:at<c.close}))
+  const own=tasks.filter(c=>c.archived_at?!!getWork(c.id,u.id):c.close>at||getWork(c.id,u.id)?.submitted).map(c=>({id:c.id,title:c.data.title,genre:c.data.genre,release:c.release,close:c.close,slot:c.slot,term:c.label,spec:spec(c,band(u)),work:asWork(getWork(c.id,u.id)),current:!c.archived_at&&at<c.close,archived:!!c.archived_at}))
   const posts=sql('SELECT * FROM hub_posts ORDER BY id DESC').all().map(r=>({id:r.id,kind:r.kind,...parse(r.data)})).filter(r=>r.kind!=='event'||r.date>=date(at)).sort((a,b)=>Number(!!b.pinned)-Number(!!a.pinned)||(a.kind==='event'&&b.kind==='event'?a.date.localeCompare(b.date):b.id-a.id))
-  const showcased=sql('SELECT w.*,s.name,s.year FROM challenge_work w JOIN students s ON s.id=w.student WHERE w.submitted IS NOT NULL AND (w.showcase=1 OR w.writer=1) AND s.verified=1 AND s.paused=0 ORDER BY w.submitted DESC').all().map(w=>({first:w.name.split(' ')[0],year:w.year,body:w.body,marks:parse(w.marks),reactions:w.showcase_reactions?parse(w.showcase_reactions):[],note:w.public_note,writer:!!w.writer,showcase:!!w.showcase,title:challenge(w.challenge)?.data.title||'',skills:spec(challenge(w.challenge),Math.floor((w.year-3)/2))?.skills||[]}))
+  const showcased=sql('SELECT w.*,s.name,s.year FROM challenge_work w JOIN students s ON s.id=w.student JOIN challenges c ON c.id=w.challenge WHERE w.submitted IS NOT NULL AND (w.showcase=1 OR w.writer=1) AND s.verified=1 AND s.paused=0 ORDER BY w.submitted DESC').all().map(w=>({first:w.name.split(' ')[0],year:w.year,body:w.body,marks:parse(w.marks),reactions:w.showcase_reactions?parse(w.showcase_reactions):[],note:w.public_note,writer:!!w.writer,showcase:!!w.showcase,title:challenge(w.challenge)?.data.title||'',skills:spec(challenge(w.challenge),Math.floor((w.year-3)/2))?.skills||[]}))
   return {tasks:own,progress,posts,showcased,at}
  }
  function adminView(){
   const terms=sql('SELECT * FROM challenge_terms ORDER BY start DESC').all()
   const tasks=allChallenges().map(c=>({...c,locked:isProtected(c.id),submissions:sql('SELECT COUNT(*) n FROM challenge_work WHERE challenge=? AND submitted IS NOT NULL').get(c.id).n}))
-  return {terms,tasks,posts:sql('SELECT * FROM hub_posts ORDER BY id DESC').all().map(r=>({id:r.id,kind:r.kind,...parse(r.data)})),at:clock()}
+  return {terms,tasks:tasks.filter(t=>!t.archived_at),archivedTasks:tasks.filter(t=>t.archived_at),posts:sql('SELECT * FROM hub_posts ORDER BY id DESC').all().map(r=>({id:r.id,kind:r.kind,...parse(r.data)})),at:clock()}
  }
  function validateSpec(v,base=false){
   require(v&&typeof v==='object')
@@ -218,17 +232,28 @@ export function createCommunity(db,{clock=Date.now,report,cutover=Infinity}){
     return {...adminView(),currentTerm}
    }
    case 'task':saveTask(b);break
-   case 'delete-tasks':removeTasks(b.term,b.ids,b.revision);break
+   case 'delete-tasks':removeTasks(b.term,b.ids,b.revision,b.mode,b.confirmation);break
+   case 'purge-archived':{
+    require(b.confirmation==='DELETE','Type DELETE to permanently remove work and rewards.')
+    db.exec('BEGIN IMMEDIATE');try{
+     const c=sql('SELECT * FROM archived_challenges WHERE id=?').get(b.id);require(c&&c.revision===b.revision,'Archived challenge changed; refresh first.',409)
+     sql('DELETE FROM challenge_work WHERE challenge=?').run(c.id)
+     sql('DELETE FROM challenge_rewards WHERE challenge=?').run(c.id)
+     sql('DELETE FROM archived_challenges WHERE id=?').run(c.id)
+     db.exec('COMMIT')
+    }catch(e){db.exec('ROLLBACK');throw e}
+    break
+   }
    case 'delete-task':{
     const c=challenge(b.id);require(c,'Challenge not found.',404)
-    const t=sql('SELECT * FROM challenge_terms WHERE id=?').get(c.term)
+    const t=sql('SELECT * FROM challenge_terms WHERE id=?').get(c.term);require(t&&!c.archived_at,'Challenge is archived.',409)
     removeTasks(t.id,[c.id],t.revision);break
    }
    case 'reorder':{
     const t=sql('SELECT * FROM challenge_terms WHERE id=?').get(b.term)
     require(t&&t.revision===b.revision,'Planner changed; refresh.',409)
     require(Array.isArray(b.order)&&b.order.length===t.weeks&&b.order.every(x=>x===null||id(x)),'Invalid order.')
-    const rows=allChallenges().filter(c=>c.term===t.id),requested=b.order.filter(Boolean)
+    const rows=allChallenges().filter(c=>c.term===t.id&&!c.archived_at),requested=b.order.filter(Boolean)
     require(requested.length===rows.length&&new Set(requested).size===rows.length&&rows.every(c=>requested.includes(c.id)),'Invalid challenge order.')
     for(const c of rows){const next=b.order.indexOf(c.id);require(next===c.slot||(c.release>at&&t.start+next*WEEK>at&&!isProtected(c.id)),'Released challenges cannot be moved.')}
     db.exec('BEGIN IMMEDIATE');try{sql('UPDATE challenges SET slot=slot+20 WHERE term=?').run(t.id);b.order.forEach((v,i)=>{if(v)sql('UPDATE challenges SET slot=?,revision=revision+1 WHERE id=?').run(i,v)});sql('UPDATE challenge_terms SET revision=revision+1 WHERE id=?').run(t.id);db.exec('COMMIT')}catch(e){db.exec('ROLLBACK');throw e}break
@@ -297,7 +322,7 @@ export function createCommunity(db,{clock=Date.now,report,cutover=Infinity}){
    if(b.returnedAt===w.returned_at)sql('UPDATE challenge_work SET feedback_seen_at=? WHERE challenge=? AND student=?').run(at,c.id,u.id)
    return {work:asWork(getWork(c.id,u.id))}
   }
-  if(w?.submitted&&b.action==='submit')return {work:asWork(w),progress:participation(u,report(u.id,at),at)}
+  if(w?.submitted&&b.action==='submit'&&!c.archived_at)return {work:asWork(w),progress:participation(u,report(u.id,at),at)}
   require(active(c,u,at)&&!w?.submitted,'This challenge is closed or already submitted.',409)
   if(b.action==='draft'&&w&&w.revision===b.revision+1&&w.body===b.body&&w.marks===JSON.stringify(b.marks))return {work:asWork(w)}
   require((w?.revision||0)===b.revision,'Draft changed on another device. Reopen the challenge before saving.',409)
