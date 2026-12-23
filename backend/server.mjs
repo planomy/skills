@@ -15,9 +15,8 @@ if(!APP_URL || !DB_PATH || !ADMIN_PASSWORD || !JOIN_CODE) throw Error('Missing s
 const local=APP_URL==='http://127.0.0.1:'+PORT
 if(!local && !APP_URL.startsWith('https://'))throw Error('HTTPS required')
 const permittedOrigins=new Set([APP_URL])
-if(APP_URL==='https://skills-lab-production.up.railway.app'){
- permittedOrigins.add('https://skills.scribblers.au')
-}
+const productionOrigins=['https://skills-lab-production.up.railway.app','https://skills.scribblers.au','https://scribblab.scribblers.au']
+if(productionOrigins.includes(APP_URL))for(const origin of productionOrigins)permittedOrigins.add(origin)
 const mailReady=!!(RESEND_API_KEY && MAIL_FROM)
 const db=new DatabaseSync(DB_PATH)
 db.exec(`
