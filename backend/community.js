@@ -237,14 +237,35 @@ function cwChallenge(){
  (locked?'<div class=cw-submitted>'+(d.submitted?(returned?'✓ Feedback available · 200 points':'✓ Submitted · 200 points')+(w?.approved?' · 100 approval bonus':''):'Challenge closed')+'</div>'+(w?.feedback?'<p class=cw-pre><b>Mr C’s feedback:</b> '+cwE(w.feedback)+'</p>':''):'<div class=cw-actions>'+btn('Save draft','cwSaveNow()')+'<button id=cw-submit class=blue onclick="cwSubmit()" '+(!t.spec.skills.every(k=>d.marks.some(m=>m.skill===k))||cwWords(d.body)<t.spec.min||cwWords(d.body)>t.spec.max?'disabled':'')+'>Submit writing · +200 points</button></div>')+'</section></div>'
 }
 // Admin Hub and planner.
-async function cwAdminLoad(){if(!live?.admin)return;cw.adminBusy=true;try{cw.admin=await cwApi('admin');if(!cw.admin.terms.some(t=>t.id===cw.term))cw.term=cw.admin.terms[0]?.id??null}catch(e){cw.error=e.message}finally{cw.adminBusy=false;if([7,8].includes(page))teacherView()}}
+async function cwAdminLoad(){if(!live?.admin)return;cw.hubReviewEmpty=false;cw.adminBusy=true;try{cw.admin=await cwApi('admin');if(!cw.admin.terms.some(t=>t.id===cw.term))cw.term=cw.admin.terms[0]?.id??null}catch(e){cw.error=e.message}finally{cw.adminBusy=false;if([7,8].includes(page))teacherView()}}
 async function cwAdminAction(action,b={}){try{cw.adminBusy=true;const data=await cwApi(action,b);if(data.terms){cw.admin=data;if(!cw.admin.terms.some(t=>t.id===cw.term))cw.term=data.terms[0]?.id??null}if([7,8].includes(page))teacherView();return data}catch(e){alert(e.message);return null}finally{cw.adminBusy=false}}
 function cwModal(title,html){const d=document.querySelector('dialog');d.innerHTML='<form method=dialog class=cw-close><button type=submit>Close</button></form><h2>'+cwE(title)+'</h2>'+html;if(!d.open)d.showModal();return d}
 function cwField(label,name,value='',type='text',required=false){return '<label>'+cwE(label)+'<input type="'+type+'" name="'+name+'" value="'+cwE(value)+'" '+(required?'required':'')+'></label>'}
 function cwArea(label,name,value='',rows=4){return '<label>'+cwE(label)+'<textarea name="'+name+'" rows="'+rows+'">'+cwE(value)+'</textarea></label>'}
+function cwHubReviewTarget(data){
+ const released=(data?.tasks||[]).filter(t=>t.data.published&&t.release<=data.at).sort((a,b)=>b.release-a.release)
+ return released.find(t=>data.at<t.close)||released.find(t=>t.submissions>0)||released[0]||null
+}
+async function cwHubReview(){
+ if(cw.hubReviewLoading)return
+ cw.hubReviewLoading=true;cw.hubReviewEmpty=false;teacherView()
+ try{
+  const data=await cwApi('admin');if(page!==7)return
+  cw.admin=data
+  const target=cwHubReviewTarget(data)
+  if(!target){cw.hubReviewEmpty=true;return}
+  const review=await cwApi('submissions',{id:target.id})
+  if(page===7)cw.review=review
+ }catch(e){if(page===7)alert(e.message)}
+ finally{cw.hubReviewLoading=false;if(page===7)teacherView()}
+}
+function cwBackToHub(){cw.hubReviewEmpty=false;cwCloseReview()}
 function cwAdminHub(){
+ if(cw.review)return cwReviewView()
+ if(cw.hubReviewLoading)return '<section class=cw-card><p role=status>Loading submissions…</p></section>'
+ if(cw.hubReviewEmpty)return '<div class=cw-actions>'+btn('← Hub','cwBackToHub()')+btn('Refresh','cwHubReview()')+'</div><section class=cw-card><h3>No submissions yet</h3><p>Published challenges will be available here when they open.</p></section>'
  const posts=cw.admin?.posts||[]
- return '<div class=cw-actions>'+btn('Add announcement',"cwPostEdit('announcement')",'blue')+btn('Add event',"cwPostEdit('event')",'blue')+btn('Refresh','cwAdminLoad()')+'</div>'+(cw.adminBusy&&!cw.admin?'<p>Loading…</p>':'')+'<div class=cw-grid>'+['announcement','event'].map(kind=>'<section class=cw-card><h3>'+(kind==='event'?'Upcoming events':'Announcements')+'</h3>'+posts.filter(p=>p.kind===kind).map(p=>'<article class=cw-admin-post><h4>'+cwE(p.title)+(p.pinned?' · Pinned':'')+'</h4>'+(p.date?'<small>'+cwE(p.date+' · '+p.time)+'</small>':'')+'<p class=cw-pre>'+cwE(p.body)+'</p>'+(p.link?'<small>'+cwE(p.link)+'</small>':'')+'<div class=cw-actions>'+btn('Edit',"cwPostEdit('"+kind+"',"+p.id+")")+btn('Delete','cwDeletePost('+p.id+')')+'</div></article>').join('')+(!posts.some(p=>p.kind===kind)?'<p class=cw-muted>No posts yet.</p>':'')+'</section>').join('')+'</div><section class=cw-card><h3>Writing Showcase and Writer of the Week</h3><p>Open a submitted Weekly Challenge and tick the showcase or writer checkbox. Multiple pieces can appear together. Private feedback is never published automatically.</p>'+btn('Review submissions','navigate(8)','blue')+'</section>'
+ return '<div class=cw-actions>'+btn('Add announcement',"cwPostEdit('announcement')",'blue')+btn('Add event',"cwPostEdit('event')",'blue')+btn('Refresh','cwAdminLoad()')+'</div>'+(cw.adminBusy&&!cw.admin?'<p>Loading…</p>':'')+'<div class=cw-grid>'+['announcement','event'].map(kind=>'<section class=cw-card><h3>'+(kind==='event'?'Upcoming events':'Announcements')+'</h3>'+posts.filter(p=>p.kind===kind).map(p=>'<article class=cw-admin-post><h4>'+cwE(p.title)+(p.pinned?' · Pinned':'')+'</h4>'+(p.date?'<small>'+cwE(p.date+' · '+p.time)+'</small>':'')+'<p class=cw-pre>'+cwE(p.body)+'</p>'+(p.link?'<small>'+cwE(p.link)+'</small>':'')+'<div class=cw-actions>'+btn('Edit',"cwPostEdit('"+kind+"',"+p.id+")")+btn('Delete','cwDeletePost('+p.id+')')+'</div></article>').join('')+(!posts.some(p=>p.kind===kind)?'<p class=cw-muted>No posts yet.</p>':'')+'</section>').join('')+'</div><section class=cw-card><h3>Writing Showcase and Writer of the Week</h3><p>Open a submitted Weekly Challenge and tick the showcase or writer checkbox. Multiple pieces can appear together. Private feedback is never published automatically.</p>'+btn('Review submissions','cwHubReview()','blue')+'</section>'
 }
 function cwPostEdit(kind,id=null){
  const p=cw.admin?.posts.find(x=>x.id===id)||{}
@@ -385,7 +406,7 @@ function cwReviewToolbar(student){
 }
 function cwReviewView(){
  const r=cw.review
- return '<div class=cw-actions>'+btn('← Term planner','cwCloseReview()')+btn('Refresh','cwOpenReview('+r.challenge.id+')')+'</div><h3>'+cwE(r.challenge.data.title)+' · '+r.rows.length+' submissions</h3>'+(!r.rows.length?'<p>No submissions yet.</p>':'')+r.rows.map(w=>{
+ return '<div class=cw-actions>'+btn(page===7?'← Hub':'← Term planner','cwCloseReview()')+btn('Refresh','cwOpenReview('+r.challenge.id+')')+'</div><h3>'+cwE(r.challenge.data.title)+' · '+r.rows.length+' submissions</h3>'+(!r.rows.length?'<p>No submissions yet.</p>':'')+r.rows.map(w=>{
   const key=w.student,skills=cwReviewSkills(w),e=cwReviewEdit(w)
   return '<article class=cw-card cw-review" id="cw-review-'+key+'"><div class=cw-review-head><h3>'+cwE(w.name)+' · Year '+w.year+'</h3><small>'+cwDate(w.submitted)+' · '+cwWords(w.body)+' words</small></div><div class=cw-review-returned id="cw-returned-'+key+'">'+(w.returned_at?'Returned '+cwDate(w.returned_at):'Awaiting feedback')+'</div>'+
   '<form class=cw-form oninput="cwReviewDirty('+key+')" onsubmit="cwReviewSave(event,'+key+')">'+cwReviewToolbar(key)+cwEditor('cw-review-text-'+key,e.body,e.marks,skills,e.bold,e.comments,'oninput="cwReviewInput(this,'+key+')"',30000,'Marked copy of student writing')+'<div id="cw-review-notes-'+key+'">'+cwNotes(e.body,e.comments,key)+'</div>'+cwLegend(skills)+
