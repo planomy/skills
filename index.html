@@ -1846,7 +1846,7 @@ function teacherView(){
   <div class=teacher-content>${view(people,rows)}</div></div></div>`
   for(const el of m.querySelectorAll('[data-sort-scroll]')){const pos=scrollPositions.get(el.dataset.sortScroll);if(pos){el.scrollLeft=pos.left;el.scrollTop=pos.top}}
   if(focusKey!==undefined&&focusCol!==undefined){const target=Array.from(m.querySelectorAll('button[data-sort-col]')).find(b=>b.dataset.sortCol===focusCol&&b.closest('table')?.dataset.sortKey===focusKey);target?.focus({preventScroll:true})}
-  if(page===3)panel()
+  if(page===3&&document.getElementById('imports'))panel()
 }
 
 function draw(v){mode=v;if(live){if(!live.admin){if(v==='admin')return;syncProgress();sendPresence()}}else try{saveLocal();local=true}catch{local=false}
@@ -1862,7 +1862,7 @@ if(live&&!live.admin)showSaveStatus()
 if(v=='home')m.innerHTML=renderDashboard(run,done,p,a)
 if(v==='achievements')m.innerHTML=renderMyAchievements()
 if(v==='paragraph')m.innerHTML=renderParagraph()
-if(v=='play'){let s=bank[run.i];m.innerHTML='<div class=bar>'+(done?'':btn('← Skills','draw(0)'))+'<h2>'+(s?.name||(run.i==-1?'Mixed practice':'Review mistakes'))+(s&&hasSet2(group(run.i))?' · Set '+practiceSet(run):'')+' <small>Years '+bands[bandNumber]+'</small></h2>'+btn('Teach Me','help('+(s?run.i:topic((run.rows.find(r=>!r.done)||run.rows[0]).id))+')','teach')+'<div class=meter>'+run.rows.map(r=>'<span class="'+(r.done?'fill':'')+'"></span>').join('')+'</div>'+run.rows.filter(r=>r.done).length+' of '+run.rows.length+' complete</div>'+run.rows.map((r,j)=>row(r,j,!s,flash?.[0]===j?flash[1]:0)).join('')+(done?completionBar(run):'')}
+if(v=='play'){let s=bank[run.i];m.innerHTML='<div class=bar>'+(done?'':btn('← Skills','draw(0)'))+'<h2>'+(s?.name||(run.i==-1?'Mixed practice':'Review mistakes'))+(s&&hasSet2(group(run.i))?' · Set '+practiceSet(run):'')+' <small>Years '+bands[bandNumber]+'</small></h2>'+btn('Teach Me','help('+(s?run.i:topic((run.rows.find(r=>!r.done)||run.rows[0]).id))+')','teach')+'<div class=meter>'+run.rows.map(r=>'<span class="'+(r.done?'fill':'')+'"></span>').join('')+'</div>'+run.rows.filter(r=>r.done).length+' of '+run.rows.length+' complete</div>'+(practiceSet(run)===2?practiceInstructions(run):'')+run.rows.map((r,j)=>row(r,j,!s,flash?.[0]===j?flash[1]:0)).join('')+(done?completionBar(run):'')}
 flash=null;if(v==='admin')teacherView()
 }
 let presenceBusy=false, rosterBusy=false

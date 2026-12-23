@@ -159,6 +159,7 @@ try{
  await student.locator('#skill-new-panel button').nth(1).click()
  await poll(student,()=>mode==='play'&&practiceSet(d.run)===2&&d.run.rows.length===10)
  assert.equal(await evalPage(student,()=>d.run.rows.every(r=>r.opts.length===2&&isSet2Id(r.id))),true)
+ await student.locator('.set-instruction').waitFor()
  for(let j=0;j<10;j++){
   const choice=await evalPage(student,j=>{const r=d.run.rows[j],q=itemFor(r.id);return {correct:r.opts.indexOf(q.answer),wrong:r.opts.indexOf(q.wrong[0])}},j)
   if(j===0){await student.locator('button[onclick="answer('+j+','+choice.wrong+')"]').click();await student.locator('.set2-feedback').first().waitFor();assert.equal(await evalPage(student,()=>!!d.run.rows[0].done),false)}
@@ -180,6 +181,10 @@ try{
  await admin.getByLabel('Preview set').selectOption('Set 2')
  await admin.getByText('Set 2 · 250 questions',{exact:true}).waitFor()
  assert.equal(await admin.locator('.teacher-content details').count(),25)
+ await admin.getByLabel('Preview set').selectOption('Set 1')
+ await admin.locator('#imports input[type=file]').waitFor()
+ await admin.getByLabel('Preview set').selectOption('Set 2')
+ await admin.getByText('Set 2 · 250 questions',{exact:true}).waitFor()
  console.log('Chromium Set 2: separate selection, two clickable choices, wrong feedback, correction, persistence, separate teacher results and activity preview passed')
  assert.deepEqual(errors,[])
  console.log('Chromium: registration/activation/login, 10 skill answers, three paragraphs including retry, reload persistence, level switching, preference controls, all admin tabs, sorting, desktop/tablet/mobile Mailouts, two test PDF attachments passed')
