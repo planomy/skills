@@ -12,7 +12,6 @@ function avatarArtImage(kind,index){
 }
 function avatarArtHead(a){
  const img=avatarArtImage('head',a.artTemplate);if(!img)return null
- if(a.skin===2&&!a.artHairColor)return img
  const key=[a.artTemplate,a.skin,a.artHairColor].join(':');if(avatarArtTints.has(key))return avatarArtTints.get(key)
  const canvas=document.createElement('canvas');canvas.width=img.naturalWidth;canvas.height=img.naturalHeight
  const c=canvas.getContext('2d',{willReadFrequently:true});c.drawImage(img,0,0)
@@ -24,6 +23,9 @@ function avatarArtHead(a){
   const r=px[i],g=px[i+1],b=px[i+2],l=.2126*r+.7152*g+.0722*b
   // Warm flesh colours vs the cool-coloured source hair. Smooth the boundary.
   const w=Math.max(0,Math.min(1,(r-b-8)/24,(r-g-1)/13))
+  // Keep the source hair intact while tapering the lower neck to the common collar opening.
+  const x=13+230*((i/4)%canvas.width)/canvas.width,y=230*Math.floor(i/4/canvas.width)/canvas.height
+  if(y>186&&w>.25){const left=76+(y-186)*.72,right=166-(y-186)*.09;const edge=Math.min(x-left,right-x);if(edge<1.5)px[i+3]*=Math.max(0,Math.min(1,(edge+1)/2.5))}
   for(let k=0;k<3;k++){
    const v=px[i+k],skinValue=a.skin===2?v:v*target[k]/src[k]
    const hairValue=hair?hair[k]*(.2+1.1*l/(a.artTemplate===2?174:76)):v
@@ -37,7 +39,7 @@ function avatarArtHead(a){
 function avatarDraw(canvas,config){
  const a=avatarValidate(config)||avatarDefault,c=canvas.getContext('2d');if(!c)return
  c.setTransform(canvas.width/256,0,0,canvas.height/256,0,0);c.clearRect(0,0,256,256)
- const ink='#242335',skin=avatarColors.skin[a.skin],hair=avatarColors.hairColor[a.hairColor],iris=avatarColors.eyeColor[a.eyeColor],shirt=avatarColors.outfitColor[a.outfitColor],bg=avatarColors.bg[a.bg]
+ const ink='#242335',skin=avatarColors.skin[a.skin],hair=a.artTemplate?(a.artHairColor?avatarColors.hairColor[a.artHairColor-1]:['','#202d52','#8c81a7','#49305d'][a.artTemplate]):avatarColors.hairColor[a.hairColor],iris=avatarColors.eyeColor[a.eyeColor],shirt=avatarColors.outfitColor[a.outfitColor],bg=avatarColors.bg[a.bg]
  const mix=(hex,amt)=>{const n=parseInt(hex.slice(1),16);return '#'+[n>>16,(n>>8)&255,n&255].map(v=>Math.round(v+(amt>0?255-v:v)*amt).toString(16).padStart(2,'0')).join('')}
  const shade=mix(skin,-.20),shine=mix(hair,.31),dark=mix(hair,-.38),clothDark=mix(shirt,-.35),clothLight=mix(shirt,.28)
  function path(d,fill,stroke=ink,w=2.2){const p=new Path2D(d);if(fill){c.fillStyle=fill;c.fill(p)}if(stroke){c.strokeStyle=stroke;c.lineWidth=w;c.lineJoin='round';c.lineCap='round';c.stroke(p)}}
@@ -66,7 +68,9 @@ function avatarDraw(canvas,config){
   // Backing fabric fills the open collar without showing the background through it.
   const lining=['#203d71','#e9e9ed','#263944','#4b3859','#315b8e','#e9e9ed'][a.artOutfit]
   path('M99 211Q130 197 159 211L183 256H77Z',lining,null)
-  c.drawImage(head,13,0,230,230);c.drawImage(outfit,5,177,246,246*outfit.naturalHeight/outfit.naturalWidth)
+  c.drawImage(head,13,0,230,230)
+  const [ox,oy,ow]=[[-18,166,292],[-20,159,296],[-18,164,292],[-22,162,300],[-18,158,292],[-18,160,292]][a.artOutfit]
+  c.drawImage(outfit,ox,oy,ow,ow*outfit.naturalHeight/outfit.naturalWidth)
  }else{
  c.save();headFrame()
  if(!covered){
@@ -248,10 +252,31 @@ function avatarDraw(canvas,config){
  if(a.detail===3){star(93,149,7,'#f7cb5b',ink);star(163,149,7,'#f4a7ce',ink)}
  if(a.detail===4)ell(156,162,2,2,ink)
  if(a.detail===6){rect(151,144,24,9,4,'#f3cf96',ink);line('M158 146V151M168 146V151','#ba824c',1.5)}
+ if(illustrated&&a.beard){
+  // Fit each facial-hair variant to the illustrated jaw, not the wider classic face.
+  c.save();c.translate(128,168)
+  const beardColor=mix(hair,-.12),beardLight=mix(hair,.23)
+  if(a.beard===1){
+   c.globalAlpha=.64
+   for(const [x,y] of [[-28,7],[-24,10],[-20,14],[-16,17],[-11,19],[-6,20],[0,21],[6,20],[11,18],[16,15],[20,12],[24,8],[-18,9],[-13,13],[-8,14],[-2,15],[5,14],[12,12],[18,8],[-24,4],[-16,5],[22,4]])line('M'+x+' '+y+'l.6 1.5',beardColor,.95)
+  }
+  if(a.beard===2){path('M-9 8Q0 12 9 8L7 19Q2 22 -3 20L-8 17Z',beardColor,ink,.7);line('M-4 13l1 5M2 13v6',beardLight,.65)}
+  if(a.beard===3||a.beard===5){
+   const ends=a.beard===5?'Q22 -22 23 -15Q23 -6 14 -7':'Q19 -12 20 -9Q15 -6 9 -9'
+   path('M0 -13Q-6 -19 -13 -14Q-20 -12 -21 -17Q-23 -6 -13 -7Q-6 -7 0 -10Q5 -7 9 -9'+ends+'Q5 -7 0 -13Z',beardColor,ink,.7)
+   line('M-14 -12Q-6 -15 -2 -12M4 -12Q10 -14 15 -11',beardLight,.8)
+  }
+  if(a.beard===4){
+   path('M-34 -13Q-28 4 -17 7Q-13 12 -8 9Q0 13 8 9Q15 6 22 -3L23 7Q17 20 4 25Q-9 23 -22 15Q-31 8 -34 -13Z',beardColor,ink,.8)
+   for(const d of ['M-27 1Q-23 10 -16 14','M-13 12l5 8','M-3 15l3 7','M8 14l-1 7','M15 9l-3 7'])line(d,beardLight,.9)
+  }
+  c.restore()
+ }else{
  if(a.beard===1)for(let x=96;x<=160;x+=7)ell(x,184-Math.abs(x-128)*.27,1.5,1.5,dark)
  if(a.beard===2)path('M117 175Q128 184 139 175L137 192L128 197L119 192Z',hair)
  if(a.beard===3||a.beard===5)path('M128 151Q112 140 102 154Q111 163 128 155Q145 163 154 154Q144 140 128 151Z',hair,ink,2)
  if(a.beard===4)path('M85 160Q103 186 116 172L128 175L140 172Q153 186 171 160Q166 192 128 203Q90 192 85 160Z',hair)
+ }
  const mouths=['M114 165Q127 175 142 163','M109 162Q128 169 147 161Q142 178 128 180Q114 179 109 162Z','M109 160Q128 168 147 160Q144 183 128 185Q112 183 109 160Z','M116 171Q134 172 145 160','M128 158Q136 158 136 168Q136 177 128 177Q120 177 120 168Q120 158 128 158Z','M118 168Q128 172 138 166','M117 169L129 168L140 169','M111 162Q128 170 145 162Q140 180 128 181Q116 180 111 162Z','M106 159Q128 168 150 159Q146 181 128 185Q110 181 106 159Z']
  c.save()
  if(a.lipShape){const sx=[1,.77,1.28,1.12,1,.98,.99][a.lipShape],sy=[1,1,1,1.16,1.1,1,.75][a.lipShape];c.translate(128,166);c.scale(sx,sy);c.translate(-128,-166)

@@ -174,3 +174,56 @@ body.student-shell #student-shell-nav{background:radial-gradient(ellipse at 22% 
 }
 @media(max-width:380px){#student-shell-nav .ss-nav-button{font-size:8.5px}}
 @media(prefers-reduced-motion:reduce){#student-shell-nav .ss-nav-button{transition:none}}
+
+/* Compact cobalt navigation: luminous arcs, flecks and a darker logo backdrop. */
+@media(min-width:901px){
+ body.student-shell #student-shell-nav{
+  background:radial-gradient(ellipse at 100% 21%,#126aff55 0%,transparent 46%),radial-gradient(ellipse at 0% 55%,#087cfe65 0%,transparent 45%),linear-gradient(145deg,#073eaa 0%,#084ab8 25%,#063cac 62%,#062c87 100%);
+  border-right:1px solid #3185e4
+ }
+ .ss-nav-inner{padding:8px 10px 22px;overflow-x:hidden}
+ .ss-nav-inner:before{
+  height:100%;min-height:360px;
+  background:
+   radial-gradient(circle at 12% 17%,#d8ffff 0 1px,#29ddff 1.4px 2px,#20d9ff55 3px,transparent 6px),
+   radial-gradient(circle at 89% 9%,#d4ffff 0 1px,#2ce8ff 1.4px 2px,#32dfff55 3px,transparent 5px),
+   radial-gradient(circle at 96% 23%,#b9ffff 0 .7px,#37e7ff 1.2px 1.7px,#20d9ff55 2.5px,transparent 5px),
+   radial-gradient(circle at 7% 28%,#82eaff 0 .7px,#28ccff55 1.4px,transparent 3px),
+   radial-gradient(circle at 82% 4%,#81bdff 0 .6px,transparent 1.5px),
+   radial-gradient(circle at 23% 10%,#45bcff 0 .5px,transparent 1.4px),
+   radial-gradient(circle at 94% 32%,#6dcdff 0 .6px,transparent 2px),
+   radial-gradient(circle at 17% 37%,#68cfff 0 .6px,transparent 2px),
+   radial-gradient(circle at 4% 56%,#37caff 0 1px,transparent 2.5px),
+   radial-gradient(circle at 97% 64%,#46dfff 0 1px,transparent 2.5px),
+   radial-gradient(ellipse 170px 65px at -70px 28px,transparent 97%,#49ccff88 98%,#63e9ff 99%,#50bcff55 100%,transparent 103%),
+   linear-gradient(132deg,transparent 31%,#397cff20 31.4%,#68cbff 32%,#90f3ff 32.35%,#3ac6ff40 33%,transparent 35%) top left/100px 112px no-repeat;
+  pointer-events:none
+ }
+ .ss-nav-inner:after{
+  content:"";position:absolute;z-index:-1;pointer-events:none;width:170px;height:55px;right:-52px;top:24px;
+  border-radius:50%;border:1.4px solid transparent;border-top-color:#6defff;border-left-color:#37cdff85;
+  filter:drop-shadow(0 0 3px #58dfff) drop-shadow(0 0 9px #00aaff);
+  transform:rotate(-30deg)
+ }
+ .ss-brand{margin:2px 4px 3px}
+ .ss-brand img.brand-wordmark{max-height:65px;filter:drop-shadow(0 2px 4px #062b8150)}
+ .ss-profile{padding:9px 2px 14px;margin:0 1px 13px;border-bottom:1.5px solid #22a9ee}
+ .ss-profile-avatar{border-color:#75f0ff;box-shadow:0 0 0 3px #11bfff44,0 0 13px #39dfff99}
+ .ss-profile:after{height:4px;bottom:-2.5px;width:45%;left:27.5%;background:#a0ffff;clip-path:polygon(4% 0,96% 0,100% 50%,96% 100%,4% 100%,0 50%);box-shadow:0 0 13px #3beaff}
+ #student-shell-nav nav{gap:7px}
+ #student-shell-nav .ss-nav-button{
+  min-height:49px;padding:3px 7px;gap:8px;border-radius:10px;border-color:#259bff;
+  background:linear-gradient(150deg,#1479e9 0%,#0755c9 48%,#0644b9 100%);
+  box-shadow:inset 0 1px 0 #90dcff60,0 3px 6px #042a8a66;
+ }
+ #student-shell-nav .ss-nav-button:hover{background:linear-gradient(145deg,#208cfd,#0758d5);border-color:#6aeaff}
+ #student-shell-nav .ss-nav-button.active{
+  background:linear-gradient(145deg,#04a9f8 0%,#0879e8 39%,#0659d3 100%);border:2px solid #61efff;
+  box-shadow:inset 0 0 9px #6aeaffb0,inset 0 1px 1px #d5ffff,0 0 13px #00ccff99;
+ }
+ .ss-menu-art{width:41px;height:41px;flex-basis:41px;filter:drop-shadow(0 2px 2px #05347888) drop-shadow(0 0 3px #5adaff55)}
+}
+@media(min-width:901px) and (max-width:1160px){
+ #student-shell-nav .ss-nav-button{min-height:47px;padding:3px 5px;gap:5px}
+ .ss-menu-art{width:38px;height:38px;flex-basis:38px}
+}

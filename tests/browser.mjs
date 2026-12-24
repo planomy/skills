@@ -130,6 +130,7 @@ try{
  assert.equal(await student.locator('nav[aria-label="Student menu"] button').count(),6)
  assert.equal(await student.locator('.ss-profile-points').count(),1)
  assert.equal(await student.locator('img.ss-menu-art').count(),6)
+ assert.equal(await evalPage(student,()=>Array.from(document.querySelectorAll('#student-shell-nav .ss-nav-button')).every(b=>b.getBoundingClientRect().height<=58)),true)
  await poll(student,()=>Array.from(document.querySelectorAll('img.ss-menu-art')).every(img=>img.complete&&img.naturalWidth>0))
  assert.equal(await evalPage(student,()=>new Set(Array.from(document.querySelectorAll('img.ss-menu-art'),img=>img.getAttribute('src'))).size),6)
  await student.getByRole('button',{name:'Avatar Studio',exact:true}).click()
@@ -188,11 +189,12 @@ try{
  await student.getByRole('button',{name:'Hair colour: Ocean',exact:true}).click()
  await student.getByRole('button',{name:'Wardrobe',exact:true}).click()
  await student.getByRole('button',{name:'Illustrated outfit: Tech explorer',exact:true}).click()
- await poll(student,()=>[1,2,3].every(i=>!!avatarArtImage('head',i))&&[0,2].every(i=>!!avatarArtImage('outfit',i)))
+ await poll(student,()=>[1,2,3].every(i=>!!avatarArtImage('head',i))&&[0,1,2,3,4,5].every(i=>!!avatarArtImage('outfit',i)))
  assert.equal(await evalPage(student,()=>{
   const c=document.createElement('canvas');c.width=c.height=256
   const results=[1,2,3].map(artTemplate=>{avatarDraw(c,{...avatarDefault,artTemplate});return c.toDataURL()})
-  return new Set(results).size===3
+  const combinations=[];for(let artTemplate=1;artTemplate<=3;artTemplate++)for(let artOutfit=0;artOutfit<6;artOutfit++){avatarDraw(c,{...avatarDefault,artTemplate,artOutfit,beard:artOutfit,skin:8,pose:1});combinations.push(c.toDataURL())}
+  return new Set(results).size===3&&new Set(combinations).size===18
  }),true)
  await student.getByRole('button',{name:'Save avatar',exact:true}).click()
  await student.getByText('Avatar saved! ✨',{exact:true}).waitFor()
