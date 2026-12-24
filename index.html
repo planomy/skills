@@ -1460,12 +1460,17 @@ function teacherAccountsView(){
 }
 function inviteTeacher(id){if(confirm('Generate a new password setup / reset link for this teacher?'))groupAdmin('teacher-invite',{id})}
 function classGroupsView(){
- return '<div class=bar>'+btn('Add class','editClass()','blue')+btn('Refresh',"groupAdmin('view')")+'</div><p>Give students their class registration code. Assign existing students using the Class column in Students.</p>'+table(['Class','Registration code','Students','Status','Actions'],(live.groups||[]).map(g=>[escapeStop(g.name),'<code>'+escapeStop(g.code)+'</code>',g.students,g.archived?'Archived':'Active',btn('Rename','editClass('+g.id+')')+' '+btn(g.archived?'Restore':'Archive','archiveClass('+g.id+','+!g.archived+')')+' '+btn('New code','rotateClassCode('+g.id+')')]),{key:'class-groups'})
+ return '<div class=bar>'+btn('Add class','editClass()','blue')+btn('Refresh',"groupAdmin('view')")+'</div><p>Give students their class registration code. Assign existing students using the Class column in Students.</p>'+table(['Class','Registration code','Students','Status','Actions'],(live.groups||[]).map(g=>[escapeStop(g.name),'<code>'+escapeStop(g.code)+'</code>',g.students,g.archived?'Archived':'Active',btn('Rename','editClass('+g.id+')')+' '+btn(g.archived?'Restore':'Archive','archiveClass('+g.id+','+!g.archived+')')+' '+btn('Edit code','editClassCode('+g.id+')')]),{key:'class-groups'})
 }
 function editClass(id=null){const g=(live.groups||[]).find(x=>x.id===id);cwModal(g?'Rename class':'Add class','<form class=cw-form onsubmit="saveClass(event,'+(id??'null')+')">'+cwField('Class name','name',g?.name||'','text',true)+'<button class=blue>Save class</button></form>')}
 async function saveClass(event,id){event.preventDefault();const name=new FormData(event.currentTarget).get('name');await groupAdmin(id?'class-rename':'class-create',{id,name});if(!groupError)document.querySelector('dialog').close()}
 function archiveClass(id,archived){if(confirm(archived?'Archive this class? Students retain their progress and existing membership, but its registration code stops working.':'Restore this class and its registration code?'))groupAdmin('class-archive',{id,archived})}
-function rotateClassCode(id){if(confirm('Generate a new registration code? The old code will stop working.'))groupAdmin('class-code',{id})}
+function editClassCode(id){
+ const g=(live.groups||[]).find(x=>x.id===id);if(!g)return
+ cwModal('Edit registration code · '+escapeStop(g.name),'<form class=cw-form onsubmit="saveClassCode(event,'+id+')"><label>Registration code<input name=code required minlength=6 maxlength=32 pattern="[A-Za-z0-9\\-]{6,32}" value="'+escapeStop(g.code)+'"></label><small>Use 6–32 letters, numbers or hyphens. Codes are case-sensitive. Changing the code does not affect existing students.</small><div class=cw-actions><button class=blue>Save code</button><button type=button onclick="rotateClassCode('+id+')">Generate random code</button></div></form>')
+}
+async function saveClassCode(event,id){event.preventDefault();const code=new FormData(event.currentTarget).get('code').trim();await groupAdmin('class-code',{id,code});if(!groupError)document.querySelector('dialog').close()}
+async function rotateClassCode(id){if(confirm('Generate a new registration code? The old code will stop working.')){await groupAdmin('class-code',{id});if(!groupError)document.querySelector('dialog').close()}}
 const reportingPeriods=[7,28,70,365,Infinity]
 const periodLabel=p=>p===Infinity?'All time':'Last '+p+' days'
 const paragraphRange=()=>period===Infinity?null:period

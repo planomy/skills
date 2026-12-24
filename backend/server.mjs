@@ -421,7 +421,7 @@ const server=http.createServer(async(req,res)=>{
   }
   if(path==='/api/admin-groups'){
    check(admin,'Teacher access required',403)
-   const result=groups.change(b,session.user)
+   const result=groups.change(b,session.user,code())
    if(result.inviteId){
     // One-time password setup link; only the authenticated admin receives it.
     const uid=-result.inviteId;sql("DELETE FROM tokens WHERE user=? AND kind='reset'").run(uid)

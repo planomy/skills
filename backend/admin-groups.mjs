@@ -33,7 +33,7 @@ export function createAdminGroups(db,{clock=Date.now}={}){
   else sql('INSERT INTO student_classes(student,class_id) VALUES(?,?) ON CONFLICT(student) DO UPDATE SET class_id=excluded.class_id').run(uid,group)
  }
  const groupName=name=>{require(typeof name==='string'&&name.trim().length>0&&name.trim().length<=60,'Enter a class name (1–60 characters).');return name.trim()}
- function change(b,currentAdmin){
+ function change(b,currentAdmin,globalCode){
   switch(b.action){
    case 'view':break
    case 'class-create':{
@@ -46,7 +46,13 @@ export function createAdminGroups(db,{clock=Date.now}={}){
     sql('UPDATE class_groups SET name=? WHERE id=?').run(name,b.id);break
    }
    case 'class-archive':require(validId(b.id)&&typeof b.archived==='boolean'&&sql('SELECT 1 FROM class_groups WHERE id=?').get(b.id),'Class not found.',404);sql('UPDATE class_groups SET archived=? WHERE id=?').run(Number(b.archived),b.id);break
-   case 'class-code':require(validId(b.id)&&sql('SELECT 1 FROM class_groups WHERE id=?').get(b.id),'Class not found.',404);sql('UPDATE class_groups SET code=? WHERE id=?').run(newCode(),b.id);break
+   case 'class-code':{
+    require(validId(b.id)&&sql('SELECT 1 FROM class_groups WHERE id=?').get(b.id),'Class not found.',404)
+    const code=b.code===undefined?newCode():typeof b.code==='string'?b.code.trim():''
+    require(/^[a-zA-Z0-9-]{6,32}$/.test(code),'Use 6–32 letters, numbers or hyphens.')
+    require(code!==globalCode&&!sql('SELECT 1 FROM class_groups WHERE code=? AND id<>?').get(code,b.id),'That registration code is already in use.')
+    sql('UPDATE class_groups SET code=? WHERE id=?').run(code,b.id);break
+   }
    case 'assign':assign(b.uid,b.classId);break
    case 'teacher-create':{
     const username=String(b.username||'').trim().toLowerCase(),name=String(b.name||'').trim(),email=String(b.email||'').trim().toLowerCase()
