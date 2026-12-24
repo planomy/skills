@@ -337,7 +337,9 @@ body:has(.dashboard) header{background:#fff}
 
 
 .set2-feedback{display:block;line-height:1.45;color:#526274;flex-basis:100%;text-align:left;padding:.3rem .1rem}.choices:has(.set2-feedback){flex-wrap:wrap}
-</style><aside id=student-shell-nav hidden></aside><header></header><main><div role="status" style="text-align:center;padding:12vh 16px;color:#245dcc"><p>Loading scribblab...</p></div><noscript><style>main [role=status]{display:none}</style><p>Please enable JavaScript in your browser to use scribblab.</p></noscript></main><dialog></dialog><script src="backend/sets.js"></script><script src="backend/set2.js"></script><link rel="stylesheet" href="/backend/community.css"><script src="/backend/community.js"></script><script>
+
+.custom-mail-workspace{display:grid;gap:16px;margin-top:12px}.custom-mail-compose{display:grid;grid-template-columns:minmax(245px,1fr) minmax(0,2fr);gap:14px;align-items:start}.custom-mail-recipients,.custom-mail-editor{display:grid;gap:10px;min-width:0}.custom-mail-recipients h3,.custom-mail-editor h3,.custom-mail-history h3{margin:0}.custom-mail-recipients .bar,.custom-mail-editor .bar{margin:0;gap:8px}.custom-mail-recipient-list{max-height:430px;overflow:auto;border:1px solid #dbe5f6;border-radius:10px}.custom-mail-group{padding:6px 8px;border-bottom:1px solid #e1e7f0}.custom-mail-group-head,.custom-mail-student{display:flex;gap:8px;align-items:center;padding:6px 3px;cursor:pointer}.custom-mail-group-head{background:#edf4ff;border-radius:6px;padding:7px}.custom-mail-group-head small{margin-left:auto}.custom-mail-student{padding-left:17px}.custom-mail-group input{width:18px;height:18px;flex:none;accent-color:#1251cb}.custom-mail-editor label{display:grid;gap:6px;font-weight:650}.custom-mail-editor input,.custom-mail-editor textarea,.custom-mail-recipients>input{width:100%;box-sizing:border-box;border:1px solid #b8cce9;border-radius:8px;padding:10px;font:inherit;background:white;color:inherit}.custom-mail-editor textarea{min-height:240px;resize:vertical;line-height:1.55}.custom-mail-history-scroll{overflow:auto}.custom-mail-history table{width:100%;border-collapse:collapse;min-width:530px}.custom-mail-history td,.custom-mail-history th{padding:10px;text-align:left;border-bottom:1px solid #e1e7f0}.custom-mail-history td small{display:block}.custom-mail-subject{font-weight:800;color:#1251cb;text-align:left;border:0;background:none;padding:0}.custom-mail-message{white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;border:1px solid #dbe5f6;border-radius:10px}.custom-mail-history .bar{flex-wrap:wrap} @media(max-width:900px){.custom-mail-compose{grid-template-columns:1fr}.custom-mail-recipient-list{max-height:270px}}
+</style><aside id=student-shell-nav hidden></aside><header></header><main><div role="status" style="text-align:center;padding:12vh 16px;color:#245dcc"><p>Loading scribblab...</p></div><noscript><style>main [role=status]{display:none}</style><p>Please enable JavaScript in your browser to use scribblab.</p></noscript></main><dialog></dialog><script src="backend/sets.js"></script><script src="backend/set2.js"></script><link rel="stylesheet" href="/backend/community.css"><script src="/backend/community.js"></script><script src="/backend/custom-mail.js"></script><script>
 // Old activation/reset links use a fragment that is invisible to the server.
 // Route them to the account form even if an admin or another student is signed in.
 if(/^#(?:activate|reset)=[a-f0-9]{64}$/.test(location.hash))location.replace('/?account=1'+location.hash)
@@ -1578,7 +1580,8 @@ function navigate(index,filter='All students',id=null){
    if(page===7&&live?.admin)cwAdminLoad()
    if(page===8&&live?.admin)cwLoadSubmissions()
    if((page===9||page===10)&&live?.admin)groupAdmin('view')
-   if(page===6&&live?.admin&&!weeklyLive.sending)loadWeeklyPreview((weeklyLive.view==='history'?weeklyLive.data?.history?.selectedUid:weeklyLive.data?.selectedUid)??undefined)
+   if(page===6&&live?.admin&&mailMode==='custom')loadCustomMail()
+   else if(page===6&&live?.admin&&!weeklyLive.sending)loadWeeklyPreview((weeklyLive.view==='history'?weeklyLive.data?.history?.selectedUid:weeklyLive.data?.selectedUid)??undefined)
 }
 function studentLink(p){return link(p.name,'navigate(1,filterBy,'+p.id+')')}
 const reportDay=86400000
@@ -1889,7 +1892,7 @@ function weeklyLiveView(){
 }
 
 function engagementView(people){
- if(live?.admin)return weeklyLiveView();
+ if(live?.admin)return mailModeTabs()+(mailMode==='custom'?customMailView():weeklyLiveView());
  const eligible=people.filter(p=>!p.paused).sort((a,b)=>a.name.localeCompare(b.name))
  const p=eligible.find(p=>String(p.id)===String(engagementStudent))||eligible[0]
  if(!p)return '<section class=box>No active student accounts available.</section>'
@@ -1923,11 +1926,12 @@ function teacherView(){
   const view=[overview,students,resultsView,activities,accounts,paragraphsView,engagementView,cwAdminHub,cwSubmissionsView,classGroupsView,teacherAccountsView][page]
   const nav=(live?.admin?[0,1,2,3,7,8,6,9,10,4]:[0,1,2,3,7,8,6,4]).map(i=>btn('<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons[i]+'"/></svg>'+sections[i],'navigate('+i+')',i===page?'selected':'')).join('')
   m.innerHTML=`<div class="teacher${page===0?' teacher-overview':''}"><nav aria-label="Teacher menu">${nav}</nav><div style="min-width:0">
-  <div class=bar>${page===0?'<span style="margin-right:auto" aria-hidden="true"></span>':'<h1>'+sections[page]+'</h1>'}${page===3||page===5||selected===-1?(live?badge('Shared question bank'):badge('Local data')):live?badge(people.length+' accounts · Live updates'):badge('Demo · 30 fictional students')}${live?.admin&&[0,1,2,4,6,8].includes(page)?classFilterMenu():''}${page<3&&selected!==-1?selectMenu('Reporting period',reportingPeriods.map(periodLabel),periodLabel(period),'setReportingPeriod(this.selectedIndex)'):''}</div>
+  <div class=bar>${page===0?'<span style="margin-right:auto" aria-hidden="true"></span>':'<h1>'+sections[page]+'</h1>'}${page===3||page===5||selected===-1?(live?badge('Shared question bank'):badge('Local data')):live?badge(people.length+' accounts · Live updates'):badge('Demo · 30 fictional students')}${live?.admin&&[0,1,2,4,6,8].includes(page)&&!(page===6&&mailMode==='custom')?classFilterMenu():''}${page<3&&selected!==-1?selectMenu('Reporting period',reportingPeriods.map(periodLabel),periodLabel(period),'setReportingPeriod(this.selectedIndex)'):''}</div>
   <div class=teacher-content>${view(people,rows)}</div></div></div>`
   for(const el of m.querySelectorAll('[data-sort-scroll]')){const pos=scrollPositions.get(el.dataset.sortScroll);if(pos){el.scrollLeft=pos.left;el.scrollTop=pos.top}}
   if(focusKey!==undefined&&focusCol!==undefined){const target=Array.from(m.querySelectorAll('button[data-sort-col]')).find(b=>b.dataset.sortCol===focusCol&&b.closest('table')?.dataset.sortKey===focusKey);target?.focus({preventScroll:true})}
   if(page===3&&document.getElementById('imports'))panel()
+  if(page===6&&mailMode==='custom')customMailSync()
 }
 
 function draw(v){mode=v;if(live){if(!live.admin){if(v==='admin')return;syncProgress();sendPresence()}}else try{saveLocal();local=true}catch{local=false}

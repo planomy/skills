@@ -9,6 +9,7 @@ import { createCommunity } from './community.mjs'
 import { createAdminGroups } from './admin-groups.mjs'
 import { weeklyReport, weeklyEmail, completedAwardWeeks, reportingDay, nextSundayCutoff, weeklyWindow } from './weekly.mjs'
 import { createMailoutEngine } from './mailouts.mjs'
+import { createCustomMailouts } from './custom-mailouts.mjs'
 import { certificatePDF, certificateFilename, certificateAttachments } from './certificates.mjs'
 import { checkProgressContinuity } from './progress-guard.mjs'
 const {APP_URL,DB_PATH,ADMIN_PASSWORD,JOIN_CODE,MAIL_FROM,RESEND_API_KEY,PORT=8080}=process.env
@@ -126,6 +127,7 @@ async function send(u,kind,origin){
 const authPage=readFileSync('backend/login.html','utf8').replace('Years 5–6','Years 3–12').replace('MAIL_READY',String(mailReady))
 const sets=readFileSync('backend/sets.js','utf8')
 const secondSets=readFileSync('backend/set2.js','utf8')
+const customMailScript=readFileSync('backend/custom-mail.js','utf8')
 const communityScript=readFileSync('backend/community.js','utf8'),communityStyle=readFileSync('backend/community.css','utf8')
 const questionOffset=id=>id>=2000000?2000000:1000000
 const questionSet=id=>id>=2000000?2:1
@@ -317,6 +319,12 @@ const mailouts=createMailoutEngine(db,{
 })
 function runMailout(){mailouts.tick().catch(e=>console.error('Weekly mailout failed:',e.message))}
 runMailout();setInterval(runMailout,60000).unref();
+const customMailouts=createCustomMailouts(db,{
+ ready:()=>mailReady, eligible:emailEligible,from:'scribblab <'+MAIL_FROM+'>',
+ send:(payload,key)=>fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':key},body:JSON.stringify(payload),signal:AbortSignal.timeout(30000)})
+})
+function runCustomMailout(){customMailouts.tick().catch(e=>console.error('Custom mailout failed:',e.message))}
+runCustomMailout();setInterval(runCustomMailout,15000).unref();
 const backups=createBackupManager(db,DB_PATH)
 let backupNotice=''
 function runBackup(){backups.ensureDaily().then(file=>{const message=file?'Local database snapshot verified: '+file.name:'Local database snapshot unavailable: '+(backups.status().error||'unknown error');if(message!==backupNotice){backupNotice=message;console.log(message)}}).catch(e=>console.error('Database snapshot failed:',e.message))}
@@ -336,6 +344,7 @@ const server=http.createServer(async(req,res)=>{
   const brand=brandingAssets.get(path)
   if(brand&&(req.method==='GET'||req.method==='HEAD')){res.writeHead(200,{'Content-Type':brand.type,'Content-Length':brand.bytes.length,'Cache-Control':'public, max-age=86400'});return res.end(req.method==='HEAD'?undefined:brand.bytes)}
 
+  if(req.method==='GET'&&path==='/backend/custom-mail.js'){res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8'});return res.end(customMailScript)}
   if(req.method==='GET'&&path==='/backend/community.js'){res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8'});return res.end(communityScript)}
   if(req.method==='GET'&&path==='/backend/community.css'){res.writeHead(200,{'Content-Type':'text/css; charset=utf-8'});return res.end(communityStyle)}
   if(path==='/backend/sets.js'||path==='/backend/set2.js'){res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8'});return res.end(path.endsWith('/set2.js')?secondSets:sets)}
@@ -445,6 +454,18 @@ const server=http.createServer(async(req,res)=>{
    check(typeof b.enabled==='boolean')
    sql('INSERT OR REPLACE INTO weekly_mail_preferences VALUES(?,?)').run(user.id,Number(!b.enabled))
    return reply({weeklyEmails:b.enabled})
+  }
+  if(path==='/api/custom-mailouts'){
+   check(admin,'Teacher access required',403)
+   if(b.action==='view')return reply({...customMailouts.view(),groups:groups.classes()})
+   if(b.action==='detail')return reply(customMailouts.detail(b.id))
+   if(b.action==='cancel')return reply({...customMailouts.cancel(b.id),groups:groups.classes()})
+   if(b.action==='create'){
+    const result=customMailouts.create(b,teacher?.name||'Admin')
+    runCustomMailout()
+    return reply({...result,groups:groups.classes()})
+   }
+   check(false,'Unknown mailout operation.')
   }
   if(path==='/api/weekly-automation'){
    check(admin,'Teacher access required',403)

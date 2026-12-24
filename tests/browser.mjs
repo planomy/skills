@@ -293,6 +293,20 @@ try{
  await admin.getByRole('button',{name:'Previous mailouts',exact:true}).click()
  await admin.getByText('No previous mailouts yet',{exact:true}).waitFor()
  assert.equal(await evalPage(admin,()=>weeklyLive.data.automation.enabled),false)
+ await admin.getByRole('button',{name:'Custom mailouts',exact:true}).click()
+ await admin.getByLabel('Select class TV1',{exact:true}).waitFor()
+ await admin.getByLabel('Select class TV1',{exact:true}).check()
+ await admin.getByLabel('Subject',{exact:true}).fill('Browser scheduled mailout')
+ await admin.getByLabel('Message',{exact:true}).fill('Remember to practise.')
+ const future=new Date(Date.now()+48*3600000+10*3600000).toISOString().slice(0,16)
+ await admin.getByLabel('Schedule for later (Brisbane time)',{exact:true}).fill(future)
+ await admin.getByRole('button',{name:'Schedule send',exact:true}).click()
+ const scheduledRow=admin.getByRole('row').filter({hasText:'Browser scheduled mailout'})
+ await scheduledRow.getByText('Scheduled',{exact:true}).waitFor()
+ await scheduledRow.getByRole('button',{name:'Cancel pending',exact:true}).click()
+ await scheduledRow.getByText('Cancelled',{exact:true}).waitFor()
+ await admin.getByRole('button',{name:'Weekly reports',exact:true}).click()
+
  const db=new DatabaseSync(app.dbPath)
  try{
   const u=db.prepare('SELECT state,revision FROM students WHERE username=?').get(username),state=JSON.parse(u.state);
