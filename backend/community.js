@@ -87,6 +87,89 @@ const ssIcon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke=
 const ssItems=[['hub','The Hub','openHub()'],['skills','Skills','draw(0)'],['paragraphs','Paragraphs',"draw('paragraphs')"],['challenge','Weekly Challenge','openWeeklyChallenge()'],['achievements','My Achievements','openMyAchievements()'],['avatar','Avatar Studio','openAvatar()']];
 const ssMenuArt=k=>'/assets/student-menu-'+k+'-v1.webp';
 const ssInitials=n=>String(n||'').trim().split(/\s+/).slice(0,2).map(s=>s[0]||'').join('').toUpperCase();
+// A tiny, ephemeral comet trail, local to the student sidebar. No input is
+// consumed, and the canvas is painted only while a trail is fading.
+const ssMagicLayers=new WeakMap();
+function ssSidebarMagic(side){
+ let layer=ssMagicLayers.get(side);
+ if(layer){if(!layer.canvas.isConnected)side.append(layer.canvas);return}
+ const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+ if(!ctx)return;
+ canvas.className='ss-magic-trail';canvas.setAttribute('aria-hidden','true');
+ side.append(canvas);ssMagicLayers.set(side,{canvas});
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)'),points=[],sparks=[];
+ let last=null,frame=0,previousTime=0,sizing='';
+ const random=(a,b)=>a+Math.random()*(b-a);
+ function clear(){
+  if(frame)cancelAnimationFrame(frame);frame=0;last=null;previousTime=0;
+  points.length=0;sparks.length=0;ctx.clearRect(0,0,canvas.width,canvas.height)
+ }
+ function paint(now){
+  frame=0;
+  if(side.hidden||reduced.matches||document.hidden){clear();return}
+  const rect=side.getBoundingClientRect(),top=Math.max(0,-rect.top),height=Math.max(0,Math.min(rect.height-top,innerHeight-Math.max(0,rect.top))),width=side.clientWidth;
+  if(!width||!height){clear();return}
+  const scale=Math.min(devicePixelRatio||1,2),key=[width,height,top,scale].join(':');
+  if(sizing!==key){
+   sizing=key;canvas.style.top=top+'px';canvas.style.height=height+'px';
+   canvas.width=Math.ceil(width*scale);canvas.height=Math.ceil(height*scale)
+  }
+  ctx.setTransform(scale,0,0,scale,0,0);ctx.clearRect(0,0,width,height);
+  ctx.save();ctx.translate(0,-top);ctx.lineCap='round';ctx.lineJoin='round';
+  const dt=Math.min(32,previousTime?now-previousTime:16)/16.67;previousTime=now;
+  while(points.length&&now-points[0].t>420)points.shift();
+  for(let i=1;i<points.length;i++){
+   const a=points[i-1],b=points[i];if(b.start)continue;
+   const alpha=Math.max(0,1-(now-a.t)/420);
+   ctx.globalAlpha=alpha*.52;ctx.strokeStyle='#37ceff';ctx.shadowColor='#00ddff';ctx.shadowBlur=11;ctx.lineWidth=5;
+   ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+   ctx.globalAlpha=alpha*.85;ctx.lineWidth=1.6;ctx.shadowBlur=3;ctx.strokeStyle='#c7ffff';ctx.stroke()
+  }
+  for(let i=sparks.length-1;i>=0;i--){
+   const p=sparks[i],life=1-(now-p.t)/p.life;if(life<=0){sparks.splice(i,1);continue}
+   p.x+=p.vx*dt;p.y+=p.vy*dt;
+   const vx=p.vx;p.vx=(vx-p.vy*p.spin*dt)*.974;p.vy=(p.vy+vx*p.spin*dt)*.974+.012*dt;
+   const r=p.r*(.4+.6*life);ctx.globalAlpha=life*.9;ctx.fillStyle=p.gold?'#fff2aa':'#b9ffff';ctx.shadowColor=p.gold?'#ffbd3d':'#00dfff';ctx.shadowBlur=8;
+   ctx.beginPath();ctx.arc(p.x,p.y,r,0,Math.PI*2);ctx.fill();
+   if(p.star){ctx.strokeStyle='#f2ffff';ctx.lineWidth=.75;ctx.beginPath();ctx.moveTo(p.x-r*2.7,p.y);ctx.lineTo(p.x+r*2.7,p.y);ctx.moveTo(p.x,p.y-r*2.7);ctx.lineTo(p.x,p.y+r*2.7);ctx.stroke()}
+  }
+  ctx.restore();
+  if(points.length||sparks.length)frame=requestAnimationFrame(paint);else{last=null;previousTime=0}
+ }
+ function trace(clientX,clientY){
+  if(side.hidden||reduced.matches||document.hidden)return;
+  const rect=side.getBoundingClientRect(),x=clientX-rect.left,y=clientY-rect.top,now=performance.now();
+  if(x<0||x>side.clientWidth||y<0||y>rect.height){last=null;return}
+  const d=last?Math.hypot(x-last.x,y-last.y):0;
+  if(last&&d<5&&now-last.t<100)return;
+  const fresh=!last||now-last.t>150||d>110,steps=fresh?1:Math.min(9,Math.ceil(d/9));
+  const angle=fresh?random(0,Math.PI*2):Math.atan2(y-last.y,x-last.x);
+  for(let i=1;i<=steps;i++){
+   const xx=fresh?x:last.x+(x-last.x)*i/steps,yy=fresh?y:last.y+(y-last.y)*i/steps;
+   points.push({x:xx,y:yy,t:now,start:fresh&&i===1});
+   for(let j=0;j<(fresh?4:2);j++){
+    const direction=angle+Math.PI+random(-1.9,1.9),speed=random(.45,2.75);
+    sparks.push({x:xx+random(-3,3),y:yy+random(-3,3),vx:Math.cos(direction)*speed,vy:Math.sin(direction)*speed,spin:random(-.09,.09),t:now,life:random(340,720),r:random(.8,2.1),star:Math.random()<.24,gold:Math.random()<.16})
+   }
+  }
+  if(points.length>56)points.splice(0,points.length-56);
+  if(sparks.length>100)sparks.splice(0,sparks.length-100);
+  last={x,y,t:now};if(!frame)frame=requestAnimationFrame(paint)
+ }
+ const mouse=e=>{if(e.pointerType!=='touch')trace(e.clientX,e.clientY)};
+ const touch=e=>{const t=e.touches[0];if(t)trace(t.clientX,t.clientY)};
+ const end=()=>{last=null};
+ side.addEventListener('pointermove',mouse,{passive:true});
+ side.addEventListener('pointerdown',mouse,{passive:true});
+ side.addEventListener('pointerleave',end,{passive:true});
+ side.addEventListener('pointercancel',end,{passive:true});
+ side.addEventListener('touchstart',touch,{passive:true});
+ side.addEventListener('touchmove',touch,{passive:true});
+ side.addEventListener('touchend',end,{passive:true});
+ side.addEventListener('touchcancel',end,{passive:true});
+ reduced.addEventListener('change',clear);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)clear()})
+}
 function studentShell(v){
  const side=document.getElementById('student-shell-nav'),enabled=!!live&&!live.admin;
  document.body.classList.toggle('student-shell',enabled);if(!side)return;
@@ -103,6 +186,7 @@ function studentShell(v){
   const portrait=live.avatar?avatarCanvas(live.avatar,'',192):cwE(ssInitials(live.name));
   side.innerHTML='<div class=ss-nav-inner><div class=ss-brand><img class="brand-wordmark" src="/assets/scribblab-brand-v1.png" alt="scribblab" width="768" height="256"></div><div class=ss-profile><button type=button class="ss-profile-avatar" aria-label="Edit my avatar" onclick="openAvatar()">'+portrait+'</button><div class=ss-profile-info><strong title="'+cwE(live.name)+'">'+cwE(first)+'</strong><span class=ss-profile-level>Years '+cwE(yearBand||'')+'</span><span class=ss-profile-points><span class=ss-points-coin aria-hidden=true>★</span> '+points.toLocaleString('en-AU')+' points</span></div></div><nav aria-label="Student menu">'+ssItems.map(([k,label,action])=>'<button type=button class="ss-nav-button'+(k===key?' active':'')+'" '+(k===key?'aria-current="page"':'')+(k==='challenge'&&notices?' aria-description="'+(unread?unread+' unread feedback. ':'')+(pending?'Current challenge available.':'')+'"':'')+' onclick="'+action+'"><img class=ss-menu-art src="'+ssMenuArt(k)+'" alt="" aria-hidden=true width=144 height=144><span class=ss-menu-label>'+label+'</span>'+(k==='challenge'&&notices?'<span class=ss-notice-count aria-hidden=true>'+notices+'</span>':'')+'</button>').join('')+'</nav></div>';
  }
+ ssSidebarMagic(side);
  document.querySelector('header').innerHTML='<div class=ss-header-title><span class=ss-mobile-brand><img class="brand-wordmark" src="/assets/scribblab-brand-v1.png" alt="scribblab" width="768" height="256"></span></div><div class=ss-user><button type=button class=ss-avatar aria-label="Edit my avatar" onclick="openAvatar()">'+(live.avatar?avatarCanvas(live.avatar):cwE(ssInitials(live.name)))+'</button><span class=ss-user-name>'+cwE(live.name)+'</span><span id=save-status class=save-status role=status aria-live=polite></span>'+btn('Log out','logout()')+'</div>';
 }
 function hubIcon(k){return '<span class=hub-icon>'+ssIcon(k)+'</span>'}

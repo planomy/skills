@@ -228,3 +228,7 @@ body.student-shell #student-shell-nav{background:radial-gradient(ellipse at 22% 
  #student-shell-nav .ss-nav-button{min-height:47px;padding:3px 5px;gap:5px}
  .ss-menu-art{width:38px;height:38px;flex-basis:38px}
 }
+
+/* Pointer-only magic, clipped to the sidebar and invisible to hit testing. */
+#student-shell-nav .ss-magic-trail{position:absolute;top:0;left:0;width:100%;height:0;display:block;z-index:3;pointer-events:none;user-select:none}
+@media(prefers-reduced-motion:reduce){#student-shell-nav .ss-magic-trail{display:none}}
