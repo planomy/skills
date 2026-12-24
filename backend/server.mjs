@@ -6,6 +6,7 @@ import { readFileSync, createReadStream } from 'node:fs'
 import { pipeline } from 'node:stream/promises'
 import { createBackupManager } from './backups.mjs'
 import { createCommunity } from './community.mjs'
+import { createAvatars } from './avatars.mjs'
 import { createAdminGroups } from './admin-groups.mjs'
 import { weeklyReport, weeklyEmail, completedAwardWeeks, reportingDay, nextSundayCutoff, weeklyWindow } from './weekly.mjs'
 import { createMailoutEngine } from './mailouts.mjs'
@@ -86,6 +87,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS login_aliases(
  username TEXT PRIMARY KEY, student INTEGER UNIQUE REFERENCES students(id) ON DELETE CASCADE
 )`)
 const groups=createAdminGroups(db,{clock:now})
+const avatars=createAvatars(db)
 function studentByLogin(login){
  return sql('SELECT * FROM students WHERE username=? OR id=(SELECT student FROM login_aliases WHERE username=?)').get(login,login)
 }
@@ -127,6 +129,7 @@ const authPage=readFileSync('backend/login.html','utf8').replace('Years 5–6','
 const sets=readFileSync('backend/sets.js','utf8')
 const secondSets=readFileSync('backend/set2.js','utf8')
 const customMailScript=readFileSync('backend/custom-mail.js','utf8')
+const avatarAssets=new Map([['/backend/avatar-options.js','application/javascript'],['/backend/avatar.js','application/javascript'],['/backend/avatar.css','text/css']].map(([path,type])=>[path,{type,body:readFileSync(path.slice(1),'utf8')}]))
 const communityScript=readFileSync('backend/community.js','utf8'),communityStyle=readFileSync('backend/community.css','utf8')
 const questionOffset=id=>id>=2000000?2000000:1000000
 const questionSet=id=>id>=2000000?2:1
@@ -261,7 +264,7 @@ function report(summary=false,uid=null,at=now(),mail=false){
  })
 }
 
-const community=createCommunity(db,{clock:now,report:(uid,at)=>report(true,uid,at,true)[0],cutover:weeklyCutover})
+const community=createCommunity(db,{clock:now,report:(uid,at)=>report(true,uid,at,true)[0],cutover:weeklyCutover,avatar:avatars.get})
 const enrichedWeeklyReport=(p,at,offset)=>community.enrich(p,weeklyReport(p,bankNames,at,offset,weeklyCutover),at)
 function achievementRows(uid,week=null){
  const rows=week===null?sql('SELECT * FROM achievements WHERE student=? ORDER BY week_start DESC,id').all(uid):sql('SELECT * FROM achievements WHERE student=? AND week_start=? ORDER BY id').all(uid,week);
@@ -344,6 +347,7 @@ const server=http.createServer(async(req,res)=>{
   if(brand&&(req.method==='GET'||req.method==='HEAD')){res.writeHead(200,{'Content-Type':brand.type,'Content-Length':brand.bytes.length,'Cache-Control':'public, max-age=86400'});return res.end(req.method==='HEAD'?undefined:brand.bytes)}
 
   if(req.method==='GET'&&path==='/backend/custom-mail.js'){res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8'});return res.end(customMailScript)}
+  if(req.method==='GET'&&avatarAssets.has(path)){const asset=avatarAssets.get(path);res.writeHead(200,{'Content-Type':asset.type+'; charset=utf-8'});return res.end(asset.body)}
   if(req.method==='GET'&&path==='/backend/community.js'){res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8'});return res.end(communityScript)}
   if(req.method==='GET'&&path==='/backend/community.css'){res.writeHead(200,{'Content-Type':'text/css; charset=utf-8'});return res.end(communityStyle)}
   if(path==='/backend/sets.js'||path==='/backend/set2.js'){res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8'});return res.end(path.endsWith('/set2.js')?secondSets:sets)}
@@ -391,7 +395,7 @@ const server=http.createServer(async(req,res)=>{
   }
   if(req.method==='GET'&&path==='/'){
    if(new URL(req.url,'http://localhost').searchParams.get('account')==='1'||!admin&&!active)return reply(authPage,200,true)
-   const info=admin?{admin:true,owner,adminName:teacher?.name||'Admin',adminTeacherId:teacher?.id||0,groups:visibleGroups(),roster:report(true),ready:mailReady,...(owner?{backup:backups.status()}:{})}:{name:user.name,band:Math.floor((user.year-3)/2),uid:user.id,state:JSON.parse(user.state),rev:user.revision,lastSaveId:sql('SELECT save_id FROM save_receipts WHERE student=? AND revision=?').get(user.id,user.revision)?.save_id||null}
+   const info=admin?{admin:true,owner,adminName:teacher?.name||'Admin',adminTeacherId:teacher?.id||0,groups:visibleGroups(),roster:report(true),ready:mailReady,...(owner?{backup:backups.status()}:{})}:{name:user.name,band:Math.floor((user.year-3)/2),uid:user.id,avatar:avatars.get(user.id),state:JSON.parse(user.state),rev:user.revision,lastSaveId:sql('SELECT save_id FROM save_receipts WHERE student=? AND revision=?').get(user.id,user.revision)?.save_id||null}
    info.packs=JSON.parse(setting('packs')||'[]')
    return reply(app.replace('<script>',()=>'<script>window.LAB='+safe(info)+';'),200,true)
   }
@@ -464,6 +468,10 @@ const server=http.createServer(async(req,res)=>{
   if(path==='/api/roster'){
    check(admin,'Teacher access required',403)
    return reply({roster:report(b.summary===true),groups:visibleGroups()})
+  }
+  if(path==='/api/avatar'){
+   check(active,'Student access required',403)
+   return reply({avatar:avatars.save(user.id,b.config)})
   }
   if(path==='/api/achievements'){
    check(active,'Student access required',403)

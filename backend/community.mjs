@@ -56,7 +56,7 @@ const text=(v,max,required=false)=>{require(str(v,max)&&(!required||v.trim()),'C
 const id=v=>Number.isSafeInteger(v)&&v>0
 const validDate=v=>str(v,10)&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v
 const milestones={2:50,4:150,8:300,10:500}
-export function createCommunity(db,{clock=Date.now,report,cutover=Infinity}){
+export function createCommunity(db,{clock=Date.now,report,cutover=Infinity,avatar=()=>null}){
  const sql=q=>db.prepare(q)
  db.exec(`
  CREATE TABLE IF NOT EXISTS hub_posts(id INTEGER PRIMARY KEY,kind TEXT NOT NULL,data TEXT NOT NULL);
@@ -172,7 +172,7 @@ export function createCommunity(db,{clock=Date.now,report,cutover=Infinity}){
   const tasks=allChallenges().filter(c=>visible(c,u)&&c.release<=at)
   const own=tasks.filter(c=>c.archived_at?!!getWork(c.id,u.id):c.close>at||getWork(c.id,u.id)?.submitted).map(c=>({id:c.id,title:c.data.title,genre:c.data.genre,release:c.release,close:c.close,slot:c.slot,term:c.label,spec:spec(c,band(u)),work:asWork(getWork(c.id,u.id)),current:!c.archived_at&&at<c.close,archived:!!c.archived_at}))
   const posts=sql('SELECT * FROM hub_posts ORDER BY id DESC').all().map(r=>({id:r.id,kind:r.kind,...parse(r.data)})).filter(r=>r.kind!=='event'||r.date>=date(at)).sort((a,b)=>Number(!!b.pinned)-Number(!!a.pinned)||(a.kind==='event'&&b.kind==='event'?a.date.localeCompare(b.date):b.id-a.id))
-  const showcased=sql('SELECT w.*,s.name,s.year FROM challenge_work w JOIN students s ON s.id=w.student JOIN challenges c ON c.id=w.challenge WHERE w.submitted IS NOT NULL AND (w.showcase=1 OR w.writer=1) AND s.verified=1 AND s.paused=0 ORDER BY w.submitted DESC').all().map(w=>({first:w.name.split(' ')[0],year:w.year,body:w.body,marks:parse(w.marks),reactions:w.showcase_reactions?parse(w.showcase_reactions):[],note:w.public_note,writer:!!w.writer,showcase:!!w.showcase,title:challenge(w.challenge)?.data.title||'',skills:spec(challenge(w.challenge),Math.floor((w.year-3)/2))?.skills||[]}))
+  const showcased=sql('SELECT w.*,s.name,s.year FROM challenge_work w JOIN students s ON s.id=w.student JOIN challenges c ON c.id=w.challenge WHERE w.submitted IS NOT NULL AND (w.showcase=1 OR w.writer=1) AND s.verified=1 AND s.paused=0 ORDER BY w.submitted DESC').all().map(w=>({first:w.name.split(' ')[0],year:w.year,avatar:avatar(w.student),body:w.body,marks:parse(w.marks),reactions:w.showcase_reactions?parse(w.showcase_reactions):[],note:w.public_note,writer:!!w.writer,showcase:!!w.showcase,title:challenge(w.challenge)?.data.title||'',skills:spec(challenge(w.challenge),Math.floor((w.year-3)/2))?.skills||[]}))
   return {tasks:own,progress,posts,showcased,at}
  }
  function adminView(){
