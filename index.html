@@ -1422,7 +1422,7 @@ function updateProfile(id,key,value){
   teacherView()
 }
 let page=0,filterBy='All students',period=7,selected=null,reportBand='All levels',reportSet='All sets',resultsTab='skills',activityTab='skills',paragraphScope='period',paragraphReportBand='All levels'
-let classFilter='all',groupTeachers=[],groupBusy=false,groupError=''
+let classFilter='all',groupTeachers=[],groupBusy=false,groupError='',teacherInvite=null
 const classMatches=p=>classFilter==='all'||Number(p.classId||0)===Number(classFilter)
 const classMatchesUid=uid=>classMatches(roster.find(p=>p.uid===uid)||{})
 function classFilterMenu(){
@@ -1447,10 +1447,24 @@ async function groupAdmin(action,attrs={}){
   live.groups=result.classes;groupTeachers=result.teachers||[]
   roster.splice(0,roster.length,...result.roster);allRounds=roster.flatMap(p=>p.rounds.map(r=>({...r,student:p.id})))
   if(result.inviteLink){
-   cwModal('Teacher password setup','<p>Send this one-time link privately to the teacher. It expires in 24 hours.</p><p>Username: <b>'+escapeStop(groupTeachers.find(t=>t.id===result.inviteId)?.username||'')+'</b></p><textarea id=teacher-invite-link readonly rows=3>'+escapeStop(result.inviteLink)+'</textarea><button type=button class=blue onclick="copyTeacherInvite()">Copy setup link</button>')
+   const t=groupTeachers.find(t=>t.id===result.inviteId)
+   if(t){
+    teacherInvite={id:t.id,link:result.inviteLink}
+    cwModal('Teacher password setup','<div class="cw-form"><div style="display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 16px;overflow-wrap:anywhere"><strong>Name</strong><span>'+escapeStop(t.name)+'</span><strong>Username</strong><span>'+escapeStop(t.username)+'</span><strong>Email</strong><span>'+escapeStop(t.email)+'</span></div><p>The email includes a private, one-time password setup link, valid for 24 hours from creation.</p><button id="teacher-invite-send" type=button class=blue onclick="sendTeacherInvite()" '+(live.ready?'':'disabled')+'>Send setup email</button><p id="teacher-invite-status" role=status>'+(!live.ready?'Email delivery is not configured. Copy the link instead.':'')+'</p><details><summary>Copy setup link instead</summary><textarea id="teacher-invite-link" readonly rows=3 style="width:100%;box-sizing:border-box;margin:8px 0">'+escapeStop(result.inviteLink)+'</textarea><button type=button onclick="copyTeacherInvite()">Copy setup link</button></details></div>')
+   }
   }
  }catch(e){groupError=e.message;alert(e.message)}
  finally{groupBusy=false;teacherView()}
+}
+async function sendTeacherInvite(){
+ const invite=teacherInvite,button=document.getElementById('teacher-invite-send'),status=document.getElementById('teacher-invite-status')
+ if(!invite||!button||button.disabled)return
+ const token=new URL(invite.link).hash.slice('#reset='.length)
+ button.disabled=true;button.textContent='Sending…';status.textContent=''
+ try{
+  const result=await request('teacher-invite-email',{id:invite.id,token})
+  button.textContent='Email sent ✓';status.textContent='Accepted for delivery to '+result.email+'.'
+ }catch(e){button.textContent='Retry send';button.disabled=false;status.textContent=e.message}
 }
 async function copyTeacherInvite(){const el=document.querySelector('#teacher-invite-link');try{await navigator.clipboard.writeText(el.value);alert('Setup link copied.')}catch{el.select();alert('Select and copy the link manually.')}} 
 function addTeacher(){

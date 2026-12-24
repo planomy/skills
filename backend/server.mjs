@@ -431,6 +431,25 @@ const server=http.createServer(async(req,res)=>{
    check(owner,'Owner access required',403)
    return reply(backups.status())
   }
+  if(path==='/api/teacher-invite-email'){
+   check(owner,'Owner access required',403)
+   check(mailReady,'Email delivery is not configured.',503)
+   check(Number.isSafeInteger(b.id)&&b.id>0&&typeof b.token==='string'&&/^[a-f0-9]{64}$/.test(b.token),'Invalid setup link.')
+   const account=groups.byId(b.id)
+   check(account&&!account.paused,'Active teacher not found.',404)
+   const key=hash(b.token),token=sql("SELECT expires FROM tokens WHERE hash=? AND user=? AND kind='reset' AND expires>?").get(key,-account.id,now())
+   check(token,'Setup link expired or already used. Generate a new link.',409)
+   limit('teacher-invite:'+account.id,5)
+   const link=origin+'/?account=1#reset='+b.token
+   const expires=new Intl.DateTimeFormat('en-AU',{dateStyle:'medium',timeStyle:'short',timeZone:'Australia/Brisbane'}).format(new Date(token.expires))
+   const payload={from:'scribblab <'+MAIL_FROM+'>',to:[account.email],subject:account.password?'scribblab — Reset your teacher password':'scribblab — Set up your teacher account',
+    text:'Hi '+account.name+',\n\nYour scribblab teacher username is: '+account.username+'\n\nChoose your password using this private, one-time link:\n'+link+'\n\nThis link expires '+expires+' (Brisbane time). Once you have set your password, log in at '+origin+'.\n\nIf you did not expect this email, please contact the owner. Do not share this link.'}
+   try{
+    const response=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':'teacher-invite-'+key},body:JSON.stringify(payload),signal:AbortSignal.timeout(15000)})
+    if(!response.ok)throw Error()
+   }catch{check(false,'Email delivery could not be confirmed. Retry or copy the setup link.',503)}
+   return reply({accepted:true,email:account.email})
+  }
   if(path==='/api/admin-groups'){
    check(admin,'Teacher access required',403)
    check(owner||b.action==='assign','Owner access required',403)
