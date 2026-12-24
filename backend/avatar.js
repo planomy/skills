@@ -76,8 +76,8 @@ function avatarDraw(canvas,config){
   const head=avatarArtHead(a),outfit=avatarArtImage('outfit',a.artOutfit);if(!head||!outfit){c.restore();return}
   // Backing fabric fills the open collar without showing the background through it.
   const lining=['#203d71','#e9e9ed','#263944','#4b3859','#315b8e','#e9e9ed'][a.artOutfit]
-  path('M99 211Q130 197 159 211L183 256H77Z',lining,null)
-  const [ox,oy,ow]=[[-18,174,292],[-20,164,296],[-18,178,292],[-22,174,300],[-18,164,292],[-18,167,292]][a.artOutfit]
+  path('M94 207Q130 194 170 208L194 256H70Z',lining,null)
+  const [ox,oy,ow]=[[-18,168,292],[-20,159,296],[-18,170,292],[-22,167,300],[-18,159,292],[-18,161,292]][a.artOutfit]
   // Place the outfit behind the complete illustrated head. Only the chest panel
   // is layered back over the very bottom of the neck to seat it inside the outfit.
   const oh=ow*outfit.naturalHeight/outfit.naturalWidth
