@@ -178,7 +178,10 @@ body.student-shell #student-shell-nav{background:radial-gradient(ellipse at 22% 
 /* Compact cobalt navigation: luminous arcs, flecks and a darker logo backdrop. */
 @media(min-width:901px){
  body.student-shell #student-shell-nav{
-  background:radial-gradient(ellipse at 100% 21%,#126aff55 0%,transparent 46%),radial-gradient(ellipse at 0% 55%,#087cfe65 0%,transparent 45%),linear-gradient(145deg,#073eaa 0%,#084ab8 25%,#063cac 62%,#062c87 100%);
+  background:
+   radial-gradient(ellipse 150% 330px at 0 0,#041b50 0%,#062b76b0 40%,transparent 100%),
+   radial-gradient(ellipse 145% 540px at 100% 28%,#0b80f072 0%,transparent 78%),
+   linear-gradient(155deg,#0a398f 0%,#0756c7 43%,#0b47b6 72%,#072d80 100%);
   border-right:1px solid #3185e4
  }
  .ss-nav-inner{padding:8px 10px 22px;overflow-x:hidden}
