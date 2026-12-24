@@ -149,6 +149,29 @@ try{
  await student.getByRole('button',{name:/Randomise/}).click()
  await student.getByRole('button',{name:'Reset',exact:true}).click()
  assert.equal(await evalPage(student,()=>avatarDraft.hair),14)
+ assert.equal(await evalPage(student,()=>{
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=96
+  for(const [key,choices] of Object.entries(avatarOptions))for(let i=0;i<choices.length;i++){
+   avatarDraw(canvas,{...avatarDefault,[key]:i})
+   if(canvas.getContext('2d').getImageData(0,0,1,1).data[3]!==255)throw Error(key+' '+i)
+  }
+  return true
+ }),true)
+ await student.getByRole('button',{name:'Face',exact:true}).click()
+ await student.getByRole('button',{name:'Skin tone: Cool deep brown',exact:true}).click()
+ await student.getByRole('button',{name:'Eyes: Monolid',exact:true}).click()
+ await student.getByRole('button',{name:'Lip shape: Full',exact:true}).click()
+ await student.getByRole('button',{name:'Hair',exact:true}).click()
+ await student.getByRole('button',{name:'Hairstyle: Cornrows',exact:true}).click()
+ await student.getByRole('button',{name:'Extras',exact:true}).click()
+ await student.getByRole('button',{name:'Headwear: Hijab',exact:true}).click()
+ await student.getByRole('button',{name:'Headwear colour: Emerald',exact:true}).click()
+ await student.getByRole('button',{name:'Save avatar',exact:true}).click()
+ await student.getByText('Avatar saved! ✨',{exact:true}).waitFor()
+ await student.reload()
+ await student.getByRole('button',{name:'Edit my avatar',exact:true}).waitFor()
+ assert.deepEqual(await evalPage(student,()=>[LAB.avatar.skin,LAB.avatar.eyes,LAB.avatar.lipShape,LAB.avatar.hair,LAB.avatar.hat,LAB.avatar.hatColor]),[16,8,3,20,11,5])
+
  await student.getByRole('button',{name:/My Achievements/}).click()
  await student.getByLabel('Receive weekly writing reports').waitFor()
  const preference=student.getByLabel('Receive weekly writing reports')
