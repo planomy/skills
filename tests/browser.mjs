@@ -128,7 +128,9 @@ try{
  assert.equal(await evalPage(student,()=>Object.keys(d.paragraphs).length),3)
  assert.equal(await student.locator('.genre-tile').count(),4)
  assert.equal(await student.locator('nav[aria-label="Student menu"] button').count(),6)
- await student.getByRole('button',{name:'My Avatar',exact:true}).click()
+ assert.equal(await student.locator('.ss-profile-points').count(),1)
+ assert.equal(await student.locator('.ss-menu-art').count(),6)
+ await student.getByRole('button',{name:'Avatar Studio',exact:true}).click()
  await student.getByRole('img',{name:'Your avatar preview',exact:true}).waitFor()
  assert.equal(await evalPage(student,()=>document.querySelector('#avatar-preview').getContext('2d').getImageData(128,128,1,1).data[3]),255)
  assert.equal(await student.locator('input[type=file]').count(),0)
@@ -144,20 +146,22 @@ try{
  await student.reload()
  await student.getByRole('button',{name:'Edit my avatar',exact:true}).waitFor()
  assert.equal(await evalPage(student,()=>LAB.avatar.hair),14)
- await student.getByRole('button',{name:'My Avatar',exact:true}).click()
+ await student.getByRole('button',{name:'Avatar Studio',exact:true}).click()
  assert.equal(await student.locator('input[type=file]').count(),0)
  await student.getByRole('button',{name:/Randomise/}).click()
  await student.getByRole('button',{name:'Reset',exact:true}).click()
  assert.equal(await evalPage(student,()=>avatarDraft.hair),14)
  assert.equal(await evalPage(student,()=>{
   const canvas=document.createElement('canvas');canvas.width=canvas.height=96
-  for(const [key,choices] of Object.entries(avatarOptions))for(let i=0;i<choices.length;i++){
-   avatarDraw(canvas,{...avatarDefault,[key]:i})
+  for(const pose of [0,1,2])for(const [key,choices] of Object.entries(avatarOptions))for(let i=0;i<choices.length;i++){
+   avatarDraw(canvas,{...avatarDefault,pose,[key]:i})
    if(canvas.getContext('2d').getImageData(0,0,1,1).data[3]!==255)throw Error(key+' '+i)
   }
-  return true
+  const poses=[0,1,2].map(pose=>{avatarDraw(canvas,{...avatarDefault,pose});return canvas.toDataURL()})
+  return new Set(poses).size===3
  }),true)
  await student.getByRole('button',{name:'Face',exact:true}).click()
+ await student.getByRole('button',{name:'Pose: Looking left',exact:true}).click()
  await student.getByRole('button',{name:'Skin tone: Cool deep brown',exact:true}).click()
  await student.getByRole('button',{name:'Eyes: Monolid',exact:true}).click()
  await student.getByRole('button',{name:'Lip shape: Full',exact:true}).click()
@@ -170,7 +174,7 @@ try{
  await student.getByText('Avatar saved! ✨',{exact:true}).waitFor()
  await student.reload()
  await student.getByRole('button',{name:'Edit my avatar',exact:true}).waitFor()
- assert.deepEqual(await evalPage(student,()=>[LAB.avatar.skin,LAB.avatar.eyes,LAB.avatar.lipShape,LAB.avatar.hair,LAB.avatar.hat,LAB.avatar.hatColor]),[16,8,3,20,11,5])
+ assert.deepEqual(await evalPage(student,()=>[LAB.avatar.skin,LAB.avatar.eyes,LAB.avatar.lipShape,LAB.avatar.hair,LAB.avatar.hat,LAB.avatar.hatColor,LAB.avatar.pose]),[16,8,3,20,11,5,1])
 
  await student.getByRole('button',{name:/My Achievements/}).click()
  await student.getByLabel('Receive weekly writing reports').waitFor()

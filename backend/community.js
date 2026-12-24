@@ -81,19 +81,27 @@ function openWeeklyChallenge(){cw.original=null;cwLoad('challenge').then(cwAckno
 async function cwOpenReturned(id){cw.selected=id;cw.original=null;await cwLoad('challenge');await cwAcknowledgeFeedback()}
 async function cwAcknowledgeFeedback(){const t=cwTask(),r=t?.work?.returned;if(mode!=='challenge'||!r?.unread)return;try{const result=await cwApi('feedback-seen',{id:t.id,returnedAt:r.at});t.work=result.work;if(mode==='challenge'&&cw.selected===t.id)draw('challenge')}catch{}}
 function cwStatus(){return cw.loading&&!cw.data?'<p role=status>Loading…</p>':cw.error?'<p role=alert>'+cwE(cw.error)+'</p>':''}
-// Shared student navigation. Simple line icons; artwork belongs in the content, not the menu.
+// Shared student navigation. Hub content retains the line icons; the student menu uses colourful game-style icons.
 const ssPaths={avatar:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21v-2a8 8 0 0 1 16 0v2',hub:'M3 10l9-7 9 7v11H3z M9 21v-8h6v8',skills:'M12 3l10 5-10 5L2 8z M2 12l10 5 10-5 M2 16l10 5 10-5',paragraphs:'M5 3h10l4 4v14H5z M15 3v5h4 M8 12h8 M8 16h8',challenge:'M14 5l5 5 M3 21l5-1 13-13-4-4L4 16z',achievements:'M7 3h10v7a5 5 0 0 1-10 0z M7 5H3v3a4 4 0 0 0 4 4 M17 5h4v3a4 4 0 0 1-4 4 M12 15v5 M7 21h10',calendar:'M3 5h18v16H3z M7 3v4 M17 3v4 M3 10h18 M7 14h2 M12 14h2 M7 17h2 M12 17h2',megaphone:'M3 9h5l13-5v16L8 15H3z M8 15l2 6h4l-2-5',book:'M12 5C8 2 5 3 2 4v16c4-2 7-1 10 1 3-2 6-3 10-1V4c-3-1-6-2-10 1z M12 5v16',target:'M21 11a9 9 0 1 1-9-8 M17 12a5 5 0 1 1-5-5 M12 12l9-9 M17 3h4v4',chat:'M3 4h18v13h-9l-6 5v-5H3z M7 10h1 M12 10h1 M17 10h1'};
 const ssIcon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="'+ssPaths[k]+'"/></svg>';
-const ssItems=[['hub','The Hub','openHub()'],['skills','Skills','draw(0)'],['paragraphs','Paragraphs',"draw('paragraphs')"],['challenge','Weekly Challenge','openWeeklyChallenge()'],['achievements','My Achievements','openMyAchievements()'],['avatar','My Avatar','openAvatar()']];
+const ssItems=[['hub','The Hub','openHub()'],['skills','Skills','draw(0)'],['paragraphs','Paragraphs',"draw('paragraphs')"],['challenge','Weekly Challenge','openWeeklyChallenge()'],['achievements','My Achievements','openMyAchievements()'],['avatar','Avatar Studio','openAvatar()']];
+const ssMenuArt={hub:'🏠',skills:'📚',paragraphs:'📄',challenge:'✏️',achievements:'🏆',avatar:'👤'};
 const ssInitials=n=>String(n||'').trim().split(/\s+/).slice(0,2).map(s=>s[0]||'').join('').toUpperCase();
 function studentShell(v){
  const side=document.getElementById('student-shell-nav'),enabled=!!live&&!live.admin;
  document.body.classList.toggle('student-shell',enabled);if(!side)return;
  side.hidden=!enabled;if(!enabled)return;
  const key=['home','play'].includes(v)?'skills':v==='paragraph'?'paragraphs':v;
- if(side.dataset.page!==key){
-  side.dataset.page=key;
-  side.innerHTML='<div class=ss-nav-inner><div class=ss-brand><img class="brand-wordmark" src="/assets/scribblab-brand-v1.png" alt="scribblab" width="768" height="256"></div><nav aria-label="Student menu">'+ssItems.map(([k,label,action])=>'<button type=button class="ss-nav-button'+(k===key?' active':'')+'" '+(k===key?'aria-current="page"':'')+' onclick="'+action+'">'+ssIcon(k)+'<span>'+label+'</span></button>').join('')+'</nav></div>';
+ const points=stats(allLog())[2]+lifetimeParagraphPoints()+cw.total,yearBand=bands[bandNumber];
+ const unread=(cw.data?.tasks||[]).filter(t=>t.work?.returned?.unread).length;
+ const pending=Number((cw.data?.tasks||[]).some(t=>t.current&&!t.work?.submitted));
+ const notices=unread+pending;
+ const first=String(live.name||'').trim().split(/\s+/)[0]||'Student';
+ const signature=JSON.stringify([key,live.name,live.avatar,points,yearBand,unread,pending]);
+ if(side.dataset.signature!==signature){
+  side.dataset.signature=signature;
+  const portrait=live.avatar?avatarCanvas(live.avatar,'',192):cwE(ssInitials(live.name));
+  side.innerHTML='<div class=ss-nav-inner><div class=ss-brand><img class="brand-wordmark" src="/assets/scribblab-brand-v1.png" alt="scribblab" width="768" height="256"></div><div class=ss-profile><button type=button class="ss-profile-avatar" aria-label="Edit my avatar" onclick="openAvatar()">'+portrait+'</button><div class=ss-profile-info><strong title="'+cwE(live.name)+'">'+cwE(first)+'</strong><span class=ss-profile-level>Years '+cwE(yearBand||'')+'</span><span class=ss-profile-points><span aria-hidden=true>🪙</span> '+points.toLocaleString('en-AU')+' points</span></div></div><nav aria-label="Student menu">'+ssItems.map(([k,label,action])=>'<button type=button class="ss-nav-button'+(k===key?' active':'')+'" '+(k===key?'aria-current="page"':'')+(k==='challenge'&&notices?' aria-description="'+(unread?unread+' unread feedback. ':'')+(pending?'Current challenge available.':'')+'"':'')+' onclick="'+action+'"><span class=ss-menu-art aria-hidden=true>'+ssMenuArt[k]+'</span><span class=ss-menu-label>'+label+'</span>'+(k==='challenge'&&notices?'<span class=ss-notice-count aria-hidden=true>'+notices+'</span>':'')+'</button>').join('')+'</nav></div>';
  }
  document.querySelector('header').innerHTML='<div class=ss-header-title><span class=ss-mobile-brand><img class="brand-wordmark" src="/assets/scribblab-brand-v1.png" alt="scribblab" width="768" height="256"></span></div><div class=ss-user><button type=button class=ss-avatar aria-label="Edit my avatar" onclick="openAvatar()">'+(live.avatar?avatarCanvas(live.avatar):cwE(ssInitials(live.name)))+'</button><span class=ss-user-name>'+cwE(live.name)+'</span><span id=save-status class=save-status role=status aria-live=polite></span>'+btn('Log out','logout()')+'</div>';
 }
