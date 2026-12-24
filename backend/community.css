@@ -194,9 +194,7 @@ body.student-shell #student-shell-nav{background:radial-gradient(ellipse at 22% 
    radial-gradient(circle at 94% 32%,#6dcdff 0 .6px,transparent 2px),
    radial-gradient(circle at 17% 37%,#68cfff 0 .6px,transparent 2px),
    radial-gradient(circle at 4% 56%,#37caff 0 1px,transparent 2.5px),
-   radial-gradient(circle at 97% 64%,#46dfff 0 1px,transparent 2.5px),
-   radial-gradient(ellipse 170px 65px at -70px 28px,transparent 97%,#49ccff88 98%,#63e9ff 99%,#50bcff55 100%,transparent 103%),
-   linear-gradient(132deg,transparent 31%,#397cff20 31.4%,#68cbff 32%,#90f3ff 32.35%,#3ac6ff40 33%,transparent 35%) top left/100px 112px no-repeat;
+   radial-gradient(circle at 97% 64%,#46dfff 0 1px,transparent 2.5px);
   pointer-events:none
  }
  .ss-nav-inner:after{
