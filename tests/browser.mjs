@@ -85,14 +85,14 @@ try{
  await student.getByRole('button',{name:/Go to Paragraphs/}).click()
  await poll(student,()=>mode==='paragraphs')
  assert.equal(await student.locator('.genre-tile').count(),4)
- assert.equal(await student.locator('nav[aria-label="Student menu"] button[aria-current=page]').innerText(),'Paragraphs')
+ assert.equal(await student.locator('nav[aria-label="Student menu"] button[aria-current=page] .ss-menu-label').innerText(),'Paragraphs')
  // Fill three paragraphs through their controls, with a deliberately incorrect
  // first check on one paragraph, then correct the unlocked gaps.
  for(let set=0;set<3;set++){
   await student.locator('.genre-tile').first().click()
   await student.locator('dialog .round-picker button').nth(set).click()
   const count=await student.locator('.paragraph-gap').count();assert.equal(count,6)
-  assert.equal(await student.locator('nav[aria-label="Student menu"] button[aria-current=page]').innerText(),'Paragraphs')
+  assert.equal(await student.locator('nav[aria-label="Student menu"] button[aria-current=page] .ss-menu-label').innerText(),'Paragraphs')
   for(let j=0;j<count;j++){
    await student.locator('#paragraph-gap-'+j).click()
    const k=set===0&&j<2?1-j:j
