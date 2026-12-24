@@ -319,6 +319,7 @@ async function cwDeleteSelected(empty=false){
  if(!empty&&!ids.length)return
  cwRemoveSelection(term,ids)
 }
+const cwCanPurge=()=>typeof live==='undefined'||!live||live.owner===true
 function cwRemoveSelection(term,ids){
  const tasks=cw.admin.tasks.filter(t=>t.term===term.id),protectedCount=tasks.filter(t=>ids.includes(t.id)&&t.locked).length,removingTerm=tasks.length===ids.length
  const args=term.id+','+term.revision+','+JSON.stringify(ids)
@@ -326,10 +327,10 @@ function cwRemoveSelection(term,ids){
   if(confirm(removingTerm?'Delete this term and its unused challenges?':'Delete '+ids.length+' selected challenge(s)?'))cwRemoveConfirmed(term.id,term.revision,ids,'unused')
   return
  }
- cwModal('Remove '+ids.length+' challenge'+(ids.length===1?'':'s'),'<p>'+protectedCount+' selected challenge'+(protectedCount===1?' has':'s have')+' student work or rewards.</p><div class=cw-card><h3>Archive (recommended)</h3><p>Remove from the planner and public Hub. Student writing, feedback and points remain available. Unused challenges are deleted.</p><button type=button class=blue onclick="cwRemoveConfirmed('+args+',\'archive\')">Archive and remove</button></div><div class=cw-card><h3>Permanently delete</h3><p>Erase selected challenges, student writing, approvals, awards and associated points. This cannot be undone from scribblab.</p><button type=button class=cw-delete onclick="cwRemoveConfirmed('+args+',\'purge\')">Permanently delete</button></div>')
+ cwModal('Remove '+ids.length+' challenge'+(ids.length===1?'':'s'),'<p>'+protectedCount+' selected challenge'+(protectedCount===1?' has':'s have')+' student work or rewards.</p><div class=cw-card><h3>Archive (recommended)</h3><p>Remove from the planner and public Hub. Student writing, feedback and points remain available. Unused challenges are deleted.</p><button type=button class=blue onclick="cwRemoveConfirmed('+args+',\'archive\')">Archive and remove</button></div>' +(cwCanPurge()?'<div class=cw-card><h3>Permanently delete</h3><p>Erase selected challenges, student writing, approvals, awards and associated points. This cannot be undone from scribblab.</p><button type=button class=cw-delete onclick="cwRemoveConfirmed('+args+',\'purge\')">Permanently delete</button></div>':''))
 }
 async function cwRemoveConfirmed(term,revision,ids,mode){
- if(cw.adminBusy)return
+ if(cw.adminBusy||mode==='purge'&&!cwCanPurge())return
  const confirmation=mode==='purge'?prompt('This permanently deletes the selected challenges, their student work and points. Type DELETE to confirm.'):''
  if(mode==='purge'&&confirmation!=='DELETE')return
  const r=await cwAdminAction('delete-tasks',{term,revision,ids,mode,confirmation})
@@ -338,10 +339,10 @@ async function cwRemoveConfirmed(term,revision,ids,mode){
 function cwArchivedChallenges(){
  const tasks=cw.admin?.archivedTasks||[]
  if(!tasks.length)return ''
- return '<details class=cw-card><summary>Archived challenges ('+tasks.length+')</summary>'+tasks.map(t=>'<div class=cw-admin-post><b>'+cwE(t.data.title)+'</b><small> · '+cwDay(t.release)+' · '+t.submissions+' submissions</small><div class=cw-actions>'+btn('Permanently delete','cwPurgeArchived('+t.id+','+t.revision+')')+'</div></div>').join('')+'</details>'
+ return '<details class=cw-card><summary>Archived challenges ('+tasks.length+')</summary>'+tasks.map(t=>'<div class=cw-admin-post><b>'+cwE(t.data.title)+'</b><small> · '+cwDay(t.release)+' · '+t.submissions+' submissions</small><div class=cw-actions>'+(cwCanPurge()?btn('Permanently delete','cwPurgeArchived('+t.id+','+t.revision+')'):'')+'</div></div>').join('')+'</details>'
 }
 async function cwPurgeArchived(id,revision){
- if(cw.adminBusy||prompt('Permanently delete archived challenge, student writing, feedback and points? Type DELETE to confirm.')!=='DELETE')return
+ if(!cwCanPurge()||cw.adminBusy||prompt('Permanently delete archived challenge, student writing, feedback and points? Type DELETE to confirm.')!=='DELETE')return
  await cwAdminAction('purge-archived',{id,revision,confirmation:'DELETE'})
 }
 function cwAdminChallenge(){

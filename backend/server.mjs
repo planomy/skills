@@ -353,7 +353,9 @@ const server=http.createServer(async(req,res)=>{
   const sid=hash((req.headers.cookie||'').split('; ').find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1)||'')
   const session=sql("SELECT user FROM tokens WHERE hash=? AND kind='session' AND expires>?").get(sid,now())
   const teacher=session?.user<0?groups.byId(-session.user):null
-  const admin=session?.user===0||!!(teacher&&!teacher.paused&&teacher.password)
+  const owner=session?.user===0
+  const admin=owner||!!(teacher&&!teacher.paused&&teacher.password)
+  const visibleGroups=()=>groups.classes().map(g=>owner?g:(({code,...rest})=>rest)(g))
   const user=session?.user>0?getUser(session.user):null
   const active=user?.verified&&!user.paused
   if(req.method==='GET'&&/^\/api\/weekly-certificate\/[1-9]\d*\/[0-9]+\.pdf$/.test(path)){
@@ -381,7 +383,7 @@ const server=http.createServer(async(req,res)=>{
    return res.end(pdf)
   }
   if(req.method==='GET'&&path==='/api/admin/backup.sqlite'){
-   check(admin,'Teacher access required',403)
+   check(owner,'Owner access required',403)
    const file=backups.latest()
    check(file,'No verified local snapshot is available yet.',503)
    res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Length':file.size,'Content-Disposition':'attachment; filename="'+file.name+'"'})
@@ -390,7 +392,7 @@ const server=http.createServer(async(req,res)=>{
   }
   if(req.method==='GET'&&path==='/'){
    if(new URL(req.url,'http://localhost').searchParams.get('account')==='1'||!admin&&!active)return reply(authPage,200,true)
-   const info=admin?{admin:true,adminName:teacher?.name||'Admin',adminTeacherId:teacher?.id||0,groups:groups.classes(),roster:report(true),code:code(),ready:mailReady,backup:backups.status()}:{name:user.name,band:Math.floor((user.year-3)/2),uid:user.id,state:JSON.parse(user.state),rev:user.revision,lastSaveId:sql('SELECT save_id FROM save_receipts WHERE student=? AND revision=?').get(user.id,user.revision)?.save_id||null}
+   const info=admin?{admin:true,owner,adminName:teacher?.name||'Admin',adminTeacherId:teacher?.id||0,groups:visibleGroups(),roster:report(true),ready:mailReady,...(owner?{code:code(),backup:backups.status()}:{})}:{name:user.name,band:Math.floor((user.year-3)/2),uid:user.id,state:JSON.parse(user.state),rev:user.revision,lastSaveId:sql('SELECT save_id FROM save_receipts WHERE student=? AND revision=?').get(user.id,user.revision)?.save_id||null}
    info.packs=JSON.parse(setting('packs')||'[]')
    return reply(app.replace('<script>',()=>'<script>window.LAB='+safe(info)+';'),200,true)
   }
@@ -410,8 +412,9 @@ const server=http.createServer(async(req,res)=>{
   }
   if(path==='/api/community'){
    check(admin||active,'Sign in to scribblab.',403)
+   if(admin&&(b.action==='purge-archived'||b.action==='delete-tasks'&&b.mode==='purge'))check(owner,'Only the owner can permanently delete student writing and rewards.',403)
    const result=admin?community.adminAction(b):community.studentAction(b,user)
-   if(admin&&b.action==='submissions')return reply({...result,groups:groups.classes(),rows:result.rows.map(w=>({...w,classId:groups.classForStudent(w.student)}))})
+   if(admin&&b.action==='submissions')return reply({...result,groups:visibleGroups(),rows:result.rows.map(w=>({...w,classId:groups.classForStudent(w.student)}))})
    return reply(result)
   }
   if(path==='/api/presence'){
@@ -425,11 +428,12 @@ const server=http.createServer(async(req,res)=>{
    return reply({})
   }
   if(path==='/api/backup-status'){
-   check(admin,'Teacher access required',403)
+   check(owner,'Owner access required',403)
    return reply(backups.status())
   }
   if(path==='/api/admin-groups'){
    check(admin,'Teacher access required',403)
+   check(owner||b.action==='assign','Owner access required',403)
    const result=groups.change(b,session.user,code())
    if(result.inviteId){
     // One-time password setup link; only the authenticated admin receives it.
@@ -437,11 +441,11 @@ const server=http.createServer(async(req,res)=>{
     const token=issue(uid,'reset',day)
     result.inviteLink=origin+'/?account=1#reset='+token
    }
-   return reply({...result,roster:report(true)})
+   return reply(owner?{...result,roster:report(true)}:{groups:visibleGroups(),classes:visibleGroups(),roster:report(true)})
   }
   if(path==='/api/roster'){
    check(admin,'Teacher access required',403)
-   return reply({roster:report(b.summary===true),groups:groups.classes()})
+   return reply({roster:report(b.summary===true),groups:visibleGroups()})
   }
   if(path==='/api/achievements'){
    check(active,'Student access required',403)
@@ -457,18 +461,18 @@ const server=http.createServer(async(req,res)=>{
   }
   if(path==='/api/custom-mailouts'){
    check(admin,'Teacher access required',403)
-   if(b.action==='view')return reply({...customMailouts.view(),groups:groups.classes()})
+   if(b.action==='view')return reply({...customMailouts.view(),groups:visibleGroups()})
    if(b.action==='detail')return reply(customMailouts.detail(b.id))
-   if(b.action==='cancel')return reply({...customMailouts.cancel(b.id),groups:groups.classes()})
+   if(b.action==='cancel')return reply({...customMailouts.cancel(b.id),groups:visibleGroups()})
    if(b.action==='create'){
     const result=customMailouts.create(b,teacher?.name||'Admin')
     runCustomMailout()
-    return reply({...result,groups:groups.classes()})
+    return reply({...result,groups:visibleGroups()})
    }
    check(false,'Unknown mailout operation.')
   }
   if(path==='/api/weekly-automation'){
-   check(admin,'Teacher access required',403)
+   check(owner,'Owner access required',403)
    check(typeof b.enabled==='boolean'&&b.confirmed===true)
    if(b.enabled)check(mailReady,'Email delivery is not configured.',503)
    const status=mailouts.setEnabled(b.enabled)
@@ -549,13 +553,14 @@ const server=http.createServer(async(req,res)=>{
   if(path==='/api/manage'){
    check(admin,'Teacher access required',403)
    if(b.code!==undefined){
+    check(owner,'Owner access required',403)
     check(typeof b.code==='string'&&/^[a-zA-Z0-9-]{6,32}$/.test(b.code)&&!groups.anyCode(b.code),'Use a unique code of 6–32 letters, numbers or hyphens.')
     sql("INSERT OR REPLACE INTO settings VALUES('code',?)").run(b.code)
    }else if(b.packs){
     check(Array.isArray(b.packs)&&!/[<>]/.test(JSON.stringify(b.packs)))
     sql("INSERT OR REPLACE INTO settings VALUES('packs',?)").run(JSON.stringify(b.packs))
    }else{
-    check(validNumber(b.uid)&&typeof b.paused==='boolean')
+    check(validNumber(b.uid)&&b.uid>0&&!!getUser(b.uid)&&typeof b.paused==='boolean')
     sql('UPDATE students SET paused=? WHERE id=?').run(Number(b.paused),b.uid)
     sql('DELETE FROM tokens WHERE user=? AND kind=?').run(b.uid,'session')
    }

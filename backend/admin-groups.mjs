@@ -47,6 +47,7 @@ export function createAdminGroups(db,{clock=Date.now}={}){
   return username
  }
  function change(b,currentAdmin,globalCode){
+  require(currentAdmin===0||b.action==='assign','Owner access required',403)
   switch(b.action){
    case 'view':break
    case 'class-create':{
