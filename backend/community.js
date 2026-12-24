@@ -261,6 +261,7 @@ async function cwLoadSubmissions(id=null,includeArchived=cw.includeArchived){
   const choices=cwSubmissionTasks(data),target=choices.find(t=>t.id===id)||cwHubReviewTarget(data)||choices[0]
   if(!target){cw.review=null;return}
   const review=await cwApi('submissions',{id:target.id});if(!active())return
+  if(review.groups&&typeof live!=='undefined')live.groups=review.groups
   cwPrepareReview(review,cw.review?.challenge.id===target.id)
  }catch(e){if(active())cw.submissionError=e.message}
  finally{if(active()){cw.submissionLoading=false;teacherView()}}
@@ -499,7 +500,7 @@ function cwPrepareReview(review,preserve=false){
  cwReviewNormalize()
 }
 function cwReviewVisibleRows(){
- const rows=(cw.review?.rows||[]).filter(w=>cw.reviewFilter==='archived'?!!w.archived:!w.archived&&(cw.reviewFilter==='unmarked'?!w.returned_at:cw.reviewFilter==='returned'?!!w.returned_at:true))
+ const rows=(cw.review?.rows||[]).filter(w=>typeof classMatchesUid!=='function'||(w.classId!==undefined?classMatches(w):classMatchesUid(w.student))).filter(w=>cw.reviewFilter==='archived'?!!w.archived:!w.archived&&(cw.reviewFilter==='unmarked'?!w.returned_at:cw.reviewFilter==='returned'?!!w.returned_at:true))
  return rows.sort((a,b)=>cw.reviewSort==='year'?a.year-b.year||a.name.localeCompare(b.name):a.name.localeCompare(b.name))
 }
 function cwReviewNormalize(){const rows=cwReviewVisibleRows();if(!rows.some(w=>w.student===cw.reviewSelected))cw.reviewSelected=rows[0]?.student??null}
@@ -582,7 +583,7 @@ function cwReviewList(rows){
  return '<div class=cw-mark-list><div class=cw-mark-head><span>Student</span><span title="Showcase">📖</span><span title="Writer of the Week">🏆</span><span title="Archive / restore">📦</span></div>'+rows.map(w=>'<div class="cw-mark-row'+(w.student===cw.reviewSelected?' selected':'')+'"><button type=button class=cw-mark-name '+(w.student===cw.reviewSelected?'aria-current="true" ':'')+'onclick="cwReviewChoose('+w.student+')" title="'+cwE(w.name)+'"><b>'+cwE(w.name)+'</b><small>Y'+w.year+' · '+(w.dirty?'Unsaved':w.returned_at?'✓ Returned':w.teacher_draft?'Draft saved':'Unmarked')+'</small></button>'+flag(w,'showcase','Showcase')+flag(w,'writer','Writer of the Week')+flag(w,'archived',w.archived?'Restore submission':'Archive submission')+'</div>').join('')+(!rows.length?'<p class=cw-muted>No submissions in this filter.</p>':'')+'</div>'
 }
 function cwReviewView(){
- const r=cw.review,rows=cwReviewVisibleRows();cwReviewNormalize();const w=cwReviewRow(cw.reviewSelected),i=rows.findIndex(w=>w.student===cw.reviewSelected),active=r.rows.filter(w=>!w.archived),returned=active.filter(w=>w.returned_at).length
+ const r=cw.review,rows=cwReviewVisibleRows();cwReviewNormalize();const w=cwReviewRow(cw.reviewSelected),i=rows.findIndex(w=>w.student===cw.reviewSelected),scoped=r.rows.filter(w=>typeof classMatchesUid!=='function'||(w.classId!==undefined?classMatches(w):classMatchesUid(w.student))),active=scoped.filter(w=>!w.archived),returned=active.filter(w=>w.returned_at).length
  const filter='<select aria-label="Filter submissions" onchange="cwReviewSetFilter(this.value)">'+[['all','All active'],['unmarked','Unmarked'],['returned','Returned'],['archived','Archived']].map(([key,label])=>'<option value="'+key+'" '+((cw.reviewFilter||'all')===key?'selected':'')+'>'+label+'</option>').join('')+'</select><select aria-label="Sort submissions" onchange="cwReviewSetSort(this.value)"><option value=name '+(cw.reviewSort!=='year'?'selected':'')+'>Name</option><option value=year '+(cw.reviewSort==='year'?'selected':'')+'>Year</option></select>'
  const pager='<div class=cw-mark-pager><button type=button onclick="cwReviewStep(-1)" '+(i<=0?'disabled':'')+'>← Previous</button><small>'+(i+1)+' of '+rows.length+'</small><button type=button onclick="cwReviewStep(1)" '+(i>=rows.length-1?'disabled':'')+'>Next →</button></div>'
  const tasks=cwSubmissionTasks(cw.admin),options=tasks.some(t=>t.id===r.challenge.id)?tasks:[{id:r.challenge.id,data:r.challenge.data,submissions:r.rows.length},...tasks]

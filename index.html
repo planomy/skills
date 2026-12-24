@@ -332,7 +332,7 @@ body:has(.dashboard) header{background:#fff}
 .teacher table[data-sort-key="students-list"] .sort-arrow{position:absolute;right:5px;bottom:3px;font-size:10px}
 .teacher table[data-sort-key="students-list"] .link{font-size:13px;padding:4px 0;white-space:normal;overflow-wrap:anywhere}
 .teacher table[data-sort-key="students-list"] .pill{padding:3px 5px;font-size:11px;white-space:nowrap}
-.teacher table[data-sort-key="students-list"] .writer-week-count{display:inline-block;min-width:24px;padding:2px 5px;border-radius:6px;font-weight:700}
+.teacher table[data-sort-key="students-list"] .class-assignment{max-width:100%;width:100%;font-size:11px;padding:4px 2px;min-width:0}.teacher table[data-sort-key="students-list"] .writer-week-count{display:inline-block;min-width:24px;padding:2px 5px;border-radius:6px;font-weight:700}
 .teacher table[data-sort-key="students-list"] .writer-week-zero{background:#fff0d3;color:#79510c}
 
 
@@ -1384,8 +1384,8 @@ function renderDashboard(run, done, points, accuracy) {
 }
 
 // Fictional class. Never write sample answers to the student's practice log.
-const sections=['Overview','Students','Results','Activities','Accounts','Paragraphs','Mailouts','Hub Setup','Submissions']
-const icons=['M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z','M3 20v-2a6 6 0 0 1 12 0v2 M9 4a3 3 0 1 0 .01 6A3 3 0 0 0 9 4 M16 5a3 3 0 0 1 0 6 M17 13q5 1 4 7','M3 20h18 M6 16v-5 M12 16V4 M18 16V8','M4 4h16v16H4z M8 9h8 M8 14h5','M3 12l4 4L20 3 M4 21h16','M5 3h14v18H5z M8 7h8 M8 11h8 M8 15h5','M3 5h18v14H3z M3 6l9 7 9-7','M3 10l9-7 9 7v10H3z M9 20v-7h6v7','M4 5h16v16H4z M8 3v4 M16 3v4 M8 12h8 M8 16h5']
+const sections=['Overview','Students','Results','Activities','Accounts','Paragraphs','Mailouts','Hub Setup','Submissions','Classes','Teachers']
+const icons=['M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z','M3 20v-2a6 6 0 0 1 12 0v2 M9 4a3 3 0 1 0 .01 6A3 3 0 0 0 9 4 M16 5a3 3 0 0 1 0 6 M17 13q5 1 4 7','M3 20h18 M6 16v-5 M12 16V4 M18 16V8','M4 4h16v16H4z M8 9h8 M8 14h5','M3 12l4 4L20 3 M4 21h16','M5 3h14v18H5z M8 7h8 M8 11h8 M8 15h5','M3 5h18v14H3z M3 6l9 7 9-7','M3 10l9-7 9 7v10H3z M9 20v-7h6v7','M4 5h16v16H4z M8 3v4 M16 3v4 M8 12h8 M8 16h5','M3 10l9-6 9 6 M5 10v10h14V10 M9 20v-6h6v6','M3 20v-2a6 6 0 0 1 12 0v2 M9 4a3 3 0 1 0 .01 6A3 3 0 0 0 9 4 M16 15l2 2 4-5']
 const bands=['3–4','5–6','7–8','9–10','11–12']
 const names='Amelia Kai Mia Noah Isla Leo Ava Jack Chloe Lucas Sienna Ruby Ethan Maya Zara Thomas Sophie Henry Ella Oscar Grace Aria Theo Max Lily Evie Hugo Finn Alice Mason'.split(' ')
 let seed=872
@@ -1420,6 +1420,52 @@ function updateProfile(id,key,value){
   teacherView()
 }
 let page=0,filterBy='All students',period=7,selected=null,reportBand='All levels',reportSet='All sets',resultsTab='skills',activityTab='skills',paragraphScope='period',paragraphReportBand='All levels'
+let classFilter='all',groupTeachers=[],groupBusy=false,groupError=''
+const classMatches=p=>classFilter==='all'||Number(p.classId||0)===Number(classFilter)
+const classMatchesUid=uid=>classMatches(roster.find(p=>p.uid===uid)||{})
+function classFilterMenu(){
+ const choices=[{id:'all',name:'All classes'},{id:0,name:'Unassigned'},...(live?.groups||[])]
+ return '<label>Class <select aria-label="Filter by class" onchange="setClassFilter(this.value)">'+choices.map(g=>'<option value="'+g.id+'" '+(String(g.id)===classFilter?'selected':'')+'>'+escapeStop(g.name)+(g.archived?' (archived)':'')+'</option>').join('')+'</select></label>'
+}
+function setClassFilter(value){
+ if(page===8&&cwReviewBlocked()||page===6&&(weeklyLive.sending||weeklyLive.changing)){teacherView();return}
+ classFilter=value;selected=null
+ if(page===8&&cw.review)cwReviewNormalize()
+ if(page===6){weeklyLive.data=null;loadWeeklyPreview()}else teacherView()
+}
+function classAssignment(p){
+ const current=p.classId||0,options=[{id:0,name:'Unassigned'},...(live?.groups||[]).filter(g=>!g.archived||g.id===current)]
+ return '<select class=class-assignment aria-label="Class for '+escapeStop(p.name)+'" onchange="groupAdmin(\'assign\',{uid:'+p.uid+',classId:Number(this.value)})">'+options.map(g=>'<option value="'+g.id+'" '+(g.id===current?'selected':'')+'>'+escapeStop(g.name)+(g.archived?' (archived)':'')+'</option>').join('')+'</select>'
+}
+async function groupAdmin(action,attrs={}){
+ if(groupBusy)return
+ groupBusy=true;groupError=''
+ try{
+  const result=await request('admin-groups',{action,...attrs})
+  live.groups=result.classes;groupTeachers=result.teachers
+  roster.splice(0,roster.length,...result.roster);allRounds=roster.flatMap(p=>p.rounds.map(r=>({...r,student:p.id})))
+  if(result.inviteLink){
+   cwModal('Teacher password setup','<p>Send this one-time link privately to the teacher. It expires in 24 hours.</p><p>Username: <b>'+escapeStop(groupTeachers.find(t=>t.id===result.inviteId)?.username||'')+'</b></p><textarea id=teacher-invite-link readonly rows=3>'+escapeStop(result.inviteLink)+'</textarea><button type=button class=blue onclick="copyTeacherInvite()">Copy setup link</button>')
+  }
+ }catch(e){groupError=e.message;alert(e.message)}
+ finally{groupBusy=false;teacherView()}
+}
+async function copyTeacherInvite(){const el=document.querySelector('#teacher-invite-link');try{await navigator.clipboard.writeText(el.value);alert('Setup link copied.')}catch{el.select();alert('Select and copy the link manually.')}} 
+function addTeacher(){
+ cwModal('Add teacher','<form class=cw-form onsubmit="createTeacher(event)">'+cwField('Full name','name','','text',true)+cwField('Username','username','','text',true)+cwField('Email address','email','','email',true)+'<small>Teachers have the same administrator permissions as you.</small><button class=blue>Create and generate setup link</button></form>')
+}
+async function createTeacher(event){event.preventDefault();await groupAdmin('teacher-create',Object.fromEntries(new FormData(event.currentTarget)))}
+function teacherAccountsView(){
+ return '<div class=bar>'+btn('Add teacher','addTeacher()','blue')+btn('Refresh',"groupAdmin('view')")+'</div><p>All teacher accounts have full administrator access. Keep setup links private.</p>'+table(['Name','Username','Email','Status','Action'],[['Original administrator','admin','—','Active (protected)','—'],...groupTeachers.map(t=>[escapeStop(t.name),escapeStop(t.username),escapeStop(t.email),t.paused?'Paused':t.activated?'Active':'Setup pending',btn('Password setup link',"inviteTeacher("+t.id+")")+' '+(t.id===live.adminTeacherId?'This account':btn(t.paused?'Restore':'Pause',"groupAdmin('teacher-pause',{id:"+t.id+",paused:"+!t.paused+"})"))])],{key:'teacher-accounts'})
+}
+function inviteTeacher(id){if(confirm('Generate a new password setup / reset link for this teacher?'))groupAdmin('teacher-invite',{id})}
+function classGroupsView(){
+ return '<div class=bar>'+btn('Add class','editClass()','blue')+btn('Refresh',"groupAdmin('view')")+'</div><p>Give students their class registration code. Assign existing students using the Class column in Students.</p>'+table(['Class','Registration code','Students','Status','Actions'],(live.groups||[]).map(g=>[escapeStop(g.name),'<code>'+escapeStop(g.code)+'</code>',g.students,g.archived?'Archived':'Active',btn('Rename','editClass('+g.id+')')+' '+btn(g.archived?'Restore':'Archive','archiveClass('+g.id+','+!g.archived+')')+' '+btn('New code','rotateClassCode('+g.id+')')]),{key:'class-groups'})
+}
+function editClass(id=null){const g=(live.groups||[]).find(x=>x.id===id);cwModal(g?'Rename class':'Add class','<form class=cw-form onsubmit="saveClass(event,'+(id??'null')+')">'+cwField('Class name','name',g?.name||'','text',true)+'<button class=blue>Save class</button></form>')}
+async function saveClass(event,id){event.preventDefault();const name=new FormData(event.currentTarget).get('name');await groupAdmin(id?'class-rename':'class-create',{id,name});if(!groupError)document.querySelector('dialog').close()}
+function archiveClass(id,archived){if(confirm(archived?'Archive this class? Students retain their progress and existing membership, but its registration code stops working.':'Restore this class and its registration code?'))groupAdmin('class-archive',{id,archived})}
+function rotateClassCode(id){if(confirm('Generate a new registration code? The old code will stop working.'))groupAdmin('class-code',{id})}
 const reportingPeriods=[7,28,70,365,Infinity]
 const periodLabel=p=>p===Infinity?'All time':'Last '+p+' days'
 const paragraphRange=()=>period===Infinity?null:period
@@ -1526,6 +1572,7 @@ function navigate(index,filter='All students',id=null){
    if(page<3)refreshRoster()
    if(page===7&&live?.admin)cwAdminLoad()
    if(page===8&&live?.admin)cwLoadSubmissions()
+   if((page===9||page===10)&&live?.admin)groupAdmin('view')
    if(page===6&&live?.admin&&!weeklyLive.sending)loadWeeklyPreview((weeklyLive.view==='history'?weeklyLive.data?.history?.selectedUid:weeklyLive.data?.selectedUid)??undefined)
 }
 function studentLink(p){return link(p.name,'navigate(1,filterBy,'+p.id+')')}
@@ -1603,11 +1650,11 @@ function students(people){
     return link('← Students','navigate(1,filterBy)')+'<h2>Oliver · This browser only</h2><p>All time · '+n+' questions · '+a+' accuracy · '+p+' points · '+d.miss.length+' mistakes for review</p><p>Last answer '+(n?new Date(d.log.at(-1).time).toLocaleString('en-AU'):'—')+'</p>'+table(['Skill','Questions','Accuracy','Points'],bank.slice(0,baseCount).map((s,i)=>[s.name,...stats(d.log.filter(x=>group(topic(x.id))===i))]))
   }
   if(selected!==null){
-    const p=people[selected],levelRows=p.rounds.filter(r=>(reportBand==='All levels'||bands[r.band??p.band]===reportBand)&&matchReportSet(r)),current=totals(levelRows.filter(r=>r.day<period)),skills=skillData(levelRows.filter(r=>r.day<period))
+    const p=people.find(p=>p.id===selected);if(!p){selected=null;return students(people)}const levelRows=p.rounds.filter(r=>(reportBand==='All levels'||bands[r.band??p.band]===reportBand)&&matchReportSet(r)),current=totals(levelRows.filter(r=>r.day<period)),skills=skillData(levelRows.filter(r=>r.day<period))
     return link('← Students','navigate(1,filterBy)')+'<h2>'+p.name+' · Years '+bands[p.band]+'</h2>'+(live?selectMenu('Practice level',['All levels',...bands],reportBand,'reportBand=this.value;teacherView()')+setReportMenu():'')+'<div class=cards>'+card('Skill questions',current.n,current.accuracy+' accuracy · '+(live?current.completed:current.n/5)+' rounds')+card('Paragraphs completed',paragraphStats((p.paragraphs||[]).filter(r=>reportBand==='All levels'||bands[r.band]===reportBand),paragraphRange()).completed,'Selected period')+card('Skills tried',current.skills+'/35','Distinct skills')+card('Skill minutes',current.minutes,live?'Estimated practice':'Practice time')+'</div><div class=box><h2>Skill questions answered</h2>'+plot(levelRows)+'</div>'+table(['Skill','Rounds','Questions','Accuracy'],skills.sort(lowFirst).map(s=>[s.name,live?s.completed:s.n/5,s.n,sortCell(s.accuracy,s.rate)]),{key:'student-skill-results',default:{col:3,asc:true}})+(live?'<h2>Paragraph results · Selected period</h2>'+paragraphResultTable([p],reportBand,false,paragraphRange())+(period===Infinity?'':'<details><summary>Lifetime paragraph results</summary>'+paragraphResultTable([p],reportBand,false,null)+'</details>'):'')
   }
   return '<div class=bar>'+selectMenu('Filter students',reportingFilters(),filterBy,'filterBy=this.value;teacherView();refreshRoster()')+'<input type=search placeholder="Find a student" aria-label="Find a student" oninput="searchRows(this.value)">'+(live?'':link('Oliver · local results','navigate(1,filterBy,-1)'))+'</div><small>Results use the selected period. Challenges count weekly submissions. Writer of the Week counts are all-time. Older undated paragraphs are included when All time is selected. '+(period===Infinity?'Change is not available for All time.':'Change compares skill accuracy with the previous '+period+' days.')+'</small>'+
-    table(['Student','Years','Last practice','Current Activity','Skill questions','Skill accuracy','Skill minutes','Skills','Skill change','Paragraphs completed','Paragraph accuracy','Weekly challenges completed','Writer of the Week (all time)'],people.filter(filters[filterBy]).sort((a,b)=>a.name.localeCompare(b.name)).map(p=>[sortCell(studentLink(p),p.name),sortCell(bands[p.band],p.band),sortCell(p.active?badge('Online','on'):p.last,p.active?-1:(live?p.lastDay:p.rounds[0]?.day)??null),sortCell(activityLabel(p),p.active&&p.activity?activityLabel(p):null),p.n,sortCell(p.accuracy,p.rate),p.minutes,sortCell(p.skills+'/35',p.skills),sortCell(p.change===null?'—':badge((p.change>0?'+':'')+p.change,p.change>0?'on':p.change<0?'warn':''),p.change),p.paragraph.completed,sortCell(p.paragraph.accuracy,p.paragraph.rate),p.challengesCompleted,sortCell('<span class="writer-week-count'+((p.writerOfWeekCount||0)===0?' writer-week-zero':'')+'">'+(p.writerOfWeekCount||0)+'</span>',p.writerOfWeekCount||0)]),{key:'students-list',widths:[11,5,7,13,7,7,6,5,6,8,8,8,9],headerLabels:['Student','Years','Last\npractice','Current\nActivity','Skill\nquestions','Skill\naccuracy','Skill\nminutes','Skills','Skill\nchange','Paragraphs\ncompleted','Paragraph\naccuracy','Challenges\ncompleted','Writer of\nthe Week']})
+    table(['Student','Years','Last practice','Current Activity','Skill questions','Skill accuracy','Skill minutes','Skills','Skill change','Paragraphs completed','Paragraph accuracy','Weekly challenges completed','Writer of the Week (all time)','Class'],people.filter(filters[filterBy]).sort((a,b)=>a.name.localeCompare(b.name)).map(p=>[sortCell(studentLink(p),p.name),sortCell(bands[p.band],p.band),sortCell(p.active?badge('Online','on'):p.last,p.active?-1:(live?p.lastDay:p.rounds[0]?.day)??null),sortCell(activityLabel(p),p.active&&p.activity?activityLabel(p):null),p.n,sortCell(p.accuracy,p.rate),p.minutes,sortCell(p.skills+'/35',p.skills),sortCell(p.change===null?'—':badge((p.change>0?'+':'')+p.change,p.change>0?'on':p.change<0?'warn':''),p.change),p.paragraph.completed,sortCell(p.paragraph.accuracy,p.paragraph.rate),p.challengesCompleted,sortCell('<span class="writer-week-count'+((p.writerOfWeekCount||0)===0?' writer-week-zero':'')+'">'+(p.writerOfWeekCount||0)+'</span>',p.writerOfWeekCount||0),sortCell(live?classAssignment(p):'—',p.classId||0)]),{key:'students-list',widths:[10,4,6,12,6,6,5,5,5,7,7,8,8,11],headerLabels:['Student','Years','Last\npractice','Current\nActivity','Skill\nquestions','Skill\naccuracy','Skill\nminutes','Skills','Skill\nchange','Paragraphs\ncompleted','Paragraph\naccuracy','Challenges\ncompleted','Writer of\nthe Week','Class']})
 }
 function searchRows(value){
   m.querySelectorAll('tbody tr').forEach(row=>row.hidden=!row.cells[0].textContent.toLowerCase().includes(value.trim().toLowerCase()))
@@ -1622,7 +1669,7 @@ function skillsReport(people,rows){
   }
   const list=skillData(rows)
   return '<div class=bar><input type=search aria-label="Find a skill" placeholder="Find a skill" oninput="searchRows(this.value)">'+setReportMenu()+'</div>'+
-    table(['Skill','Group','Students','Questions','Accuracy'],list.sort(lowFirst).map(s=>[sortCell(link(s.name,'navigate(2,filterBy,'+s.i+')'),s.name),dashboardGroups[Math.floor(s.i/7)][0],sortCell(s.students+'/'+roster.length,s.students),s.n,sortCell(s.n?badge(s.accuracy,s.rate<70?'warn':''):s.accuracy,s.rate)]),{key:'skills-results',default:{col:4,asc:true}})
+    table(['Skill','Group','Students','Questions','Accuracy'],list.sort(lowFirst).map(s=>[sortCell(link(s.name,'navigate(2,filterBy,'+s.i+')'),s.name),dashboardGroups[Math.floor(s.i/7)][0],sortCell(s.students+'/'+people.length,s.students),s.n,sortCell(s.n?badge(s.accuracy,s.rate<70?'warn':''):s.accuracy,s.rate)]),{key:'skills-results',default:{col:4,asc:true}})
 }
 function accounts(people){
   if(live)return liveAccounts(people)
@@ -1745,7 +1792,7 @@ async function loadWeeklyPreview(uid){
  w.loading=true;w.error='';w.status='';
  if(page===6)teacherView();
  try{
-  const args=uid===undefined?{}:{uid};
+  const args=uid===undefined?{}:{uid};if(classFilter!=='all')args.classId=Number(classFilter);
   if(view==='history'&&w.cutoff!==null)args.cutoff=w.cutoff;
   const data=await request(view==='upcoming'?'weekly-preview':'weekly-history',args);
   if(seq!==w.sequence)return;
@@ -1867,11 +1914,11 @@ function engagementView(people){
 function teacherView(){
   const scrollPositions=new Map(Array.from(m.querySelectorAll('[data-sort-scroll]'),el=>[el.dataset.sortScroll,{left:el.scrollLeft,top:el.scrollTop}]))
   const sortFocus=document.activeElement?.closest?.('button[data-sort-col]'),focusKey=sortFocus?.closest('table')?.dataset.sortKey,focusCol=sortFocus?.dataset.sortCol
-  const rows=allRounds.filter(r=>r.day<period),people=roster.map(studentData)
-  const view=[overview,students,resultsView,activities,accounts,paragraphsView,engagementView,cwAdminHub,cwSubmissionsView][page]
-  const nav=[0,1,2,3,7,8,6,4].map(i=>btn('<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons[i]+'"/></svg>'+sections[i],'navigate('+i+')',i===page?'selected':'')).join('')
+  const people=roster.filter(classMatches).map(studentData),allowed=new Set(people.map(p=>p.id)),rows=allRounds.filter(r=>r.day<period&&allowed.has(r.student))
+  const view=[overview,students,resultsView,activities,accounts,paragraphsView,engagementView,cwAdminHub,cwSubmissionsView,classGroupsView,teacherAccountsView][page]
+  const nav=(live?.admin?[0,1,2,3,7,8,6,9,10,4]:[0,1,2,3,7,8,6,4]).map(i=>btn('<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons[i]+'"/></svg>'+sections[i],'navigate('+i+')',i===page?'selected':'')).join('')
   m.innerHTML=`<div class="teacher${page===0?' teacher-overview':''}"><nav aria-label="Teacher menu">${nav}</nav><div style="min-width:0">
-  <div class=bar>${page===0?'<span style="margin-right:auto" aria-hidden="true"></span>':'<h1>'+sections[page]+'</h1>'}${page===3||page===5||selected===-1?(live?badge('Shared question bank'):badge('Local data')):live?badge(roster.length+' accounts · Live updates'):badge('Demo · 30 fictional students')}${page<3&&selected!==-1?selectMenu('Reporting period',reportingPeriods.map(periodLabel),periodLabel(period),'setReportingPeriod(this.selectedIndex)'):''}</div>
+  <div class=bar>${page===0?'<span style="margin-right:auto" aria-hidden="true"></span>':'<h1>'+sections[page]+'</h1>'}${page===3||page===5||selected===-1?(live?badge('Shared question bank'):badge('Local data')):live?badge(people.length+' accounts · Live updates'):badge('Demo · 30 fictional students')}${live?.admin&&[0,1,2,4,6,8].includes(page)?classFilterMenu():''}${page<3&&selected!==-1?selectMenu('Reporting period',reportingPeriods.map(periodLabel),periodLabel(period),'setReportingPeriod(this.selectedIndex)'):''}</div>
   <div class=teacher-content>${view(people,rows)}</div></div></div>`
   for(const el of m.querySelectorAll('[data-sort-scroll]')){const pos=scrollPositions.get(el.dataset.sortScroll);if(pos){el.scrollLeft=pos.left;el.scrollTop=pos.top}}
   if(focusKey!==undefined&&focusCol!==undefined){const target=Array.from(m.querySelectorAll('button[data-sort-col]')).find(b=>b.dataset.sortCol===focusCol&&b.closest('table')?.dataset.sortKey===focusKey);target?.focus({preventScroll:true})}
@@ -1886,7 +1933,7 @@ const firstCorrect=checkedParagraphs.reduce((sum,r)=>sum+r.locked.filter((locked
 if(paragraphGaps){a=Math.round(100*(d.log.filter(x=>x.ok).length+firstCorrect)/(n+paragraphGaps))+'%'}
 document.querySelector('header').innerHTML='<strong class="app-brand"><img class="brand-wordmark" src="/assets/scribblab-brand-v1.png" alt="scribblab" width="768" height="256"></strong>'+(v==='home'?'':'<span><b>'+p+'</b> all-time points</span><span><b>'+a+'</b> level accuracy</span>')+' Oliver '+(v=='play'?'':btn(v=='admin'?'Student':'Admin',v=='admin'?'draw(0)':'draw(2)'))+(local?'':'<small>Session only</small>')
 if(v==='admin')document.querySelector('header').innerHTML='<strong class="app-brand"><img class="brand-wordmark" src="/assets/scribblab-brand-v1.png" alt="scribblab" width="768" height="256"></strong> Teacher demo '+btn('Student view','draw(0)')+(local?'':'<small>Session only</small>')
-if(live)document.querySelector('header').innerHTML='<strong class="app-brand"><img class="brand-wordmark" src="/assets/scribblab-brand-v1.png" alt="scribblab" width="768" height="256"></strong>'+(live.admin?'Teacher':live.name)+(live.admin?'':' <span id=save-status class=save-status role=status aria-live=polite></span>')+btn('Log out','logout()')
+if(live)document.querySelector('header').innerHTML='<strong class="app-brand"><img class="brand-wordmark" src="/assets/scribblab-brand-v1.png" alt="scribblab" width="768" height="256"></strong>'+(live.admin?escapeStop(live.adminName||'Teacher'):live.name)+(live.admin?'':' <span id=save-status class=save-status role=status aria-live=polite></span>')+btn('Log out','logout()')
 studentShell(v)
 if(live&&!live.admin)showSaveStatus()
 if(v=='home')m.innerHTML=renderDashboard(run,done,p,stats(d.log)[1])
@@ -1916,7 +1963,7 @@ async function refreshRoster(){
   if(mode!=='admin'||page>=3||selected!==null||page!==viewPage||(page===2&&resultsTab!==viewTab))return
   const input=m.querySelector('input[aria-label="Find a student"],input[aria-label="Find a skill"]')
   const value=input?.value||'',focused=document.activeElement===input
-  roster.splice(0,roster.length,...data.roster)
+  roster.splice(0,roster.length,...data.roster);if(data.groups)live.groups=data.groups
   allRounds=roster.flatMap(p=>p.rounds.map(r=>({...r,student:p.id})))
   teacherView()
   const next=m.querySelector('input[aria-label="Find a student"],input[aria-label="Find a skill"]')

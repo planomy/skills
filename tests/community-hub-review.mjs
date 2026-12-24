@@ -14,7 +14,7 @@ await run('cwLoadSubmissions()');assert.equal(run('cw.review.challenge.id'),1);a
 ctx.review={challenge:{id:2,data:{title:'Past'}},rows:[]};await run('cwOpenReview(2)');assert.equal(calls.at(-1).id,2);assert(run('cwSubmissionsView()').includes('Past · 0 submissions'))
 ctx.info={at:5,tasks:[future],terms:[],posts:[]};await run('cwLoadSubmissions()');assert(run('cwSubmissionsView()').includes('No submissions yet'))
 const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8')
-assert(html.includes("const nav=[0,1,2,3,7,8,6,4]"));assert(html.includes('engagementView,cwAdminHub,cwSubmissionsView][page]'));assert(html.includes("'Hub Setup','Submissions'"));assert(html.includes("btn('Skill activities'"));assert(html.includes("btn('Paragraph activities'"))
+assert(html.includes("live?.admin?[0,1,2,3,7,8,6,9,10,4]"));assert(html.includes('engagementView,cwAdminHub,cwSubmissionsView,classGroupsView,teacherAccountsView][page]'));assert(html.includes("'Hub Setup','Submissions'"));assert(html.includes("btn('Skill activities'"));assert(html.includes("btn('Paragraph activities'"))
 ctx.info={at:20,posts:[],terms:[{id:10,label:'Term 1',start:10,weeks:2}],tasks:[{...current,term:10,slot:0,data:{...current.data,title:'Haunted building',genre:'Narrative',skills:[1]},locked:false}]}
 ctx.page=7;await run('cwAdminLoad()');const hub=run('cwAdminHub()');assert(hub.indexOf('Announcements')<hub.indexOf('Weekly Challenges'));assert(hub.includes('Haunted building'));assert(hub.includes('cwTermNew()'));assert(hub.includes('cwAddChallenge()'));assert(!hub.includes('cwOpenReview('));assert(!hub.includes('Review submissions'));assert(hub.includes('cwDeleteSelected()'));assert(hub.includes('cwTaskEdit(0)'))
 ctx.page=8

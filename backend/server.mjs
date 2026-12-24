@@ -6,6 +6,7 @@ import { readFileSync, createReadStream } from 'node:fs'
 import { pipeline } from 'node:stream/promises'
 import { createBackupManager } from './backups.mjs'
 import { createCommunity } from './community.mjs'
+import { createAdminGroups } from './admin-groups.mjs'
 import { weeklyReport, weeklyEmail, completedAwardWeeks, reportingDay, nextSundayCutoff, weeklyWindow } from './weekly.mjs'
 import { createMailoutEngine } from './mailouts.mjs'
 import { certificatePDF, certificateFilename, certificateAttachments } from './certificates.mjs'
@@ -83,6 +84,7 @@ const optedOut=uid=>!!sql('SELECT opted_out FROM weekly_mail_preferences WHERE s
 db.exec(`CREATE TABLE IF NOT EXISTS login_aliases(
  username TEXT PRIMARY KEY, student INTEGER UNIQUE REFERENCES students(id) ON DELETE CASCADE
 )`)
+const groups=createAdminGroups(db,{clock:now})
 function studentByLogin(login){
  return sql('SELECT * FROM students WHERE username=? OR id=(SELECT student FROM login_aliases WHERE username=?)').get(login,login)
 }
@@ -91,7 +93,7 @@ function availableLogin(first){
  const taken=sql('SELECT 1 FROM students WHERE username=? UNION ALL SELECT 1 FROM login_aliases WHERE username=? LIMIT 1')
  for(let n=0;;n++){
   const candidate=base+(n||'')
-  if(candidate!=='admin'&&!taken.get(candidate,candidate))return candidate
+  if(candidate!=='admin'&&!taken.get(candidate,candidate)&&!groups.byLogin(candidate))return candidate
  }
 }
 if(!setting('simple_logins_v1')){
@@ -223,6 +225,7 @@ function report(summary=false,uid=null,at=now(),mail=false){
  const extra=JSON.parse(setting("packs")||"[]")
  // Count submitted weekly challenges once per roster request using the same Brisbane calendar days.
  const challengeDays=new Map(),writerCounts=new Map()
+ const classIds=new Map(sql('SELECT student,class_id FROM student_classes').all().map(x=>[x.student,x.class_id]))
  if(!mail){
   const submitted=uid===null?sql('SELECT student,submitted,writer FROM challenge_work WHERE submitted IS NOT NULL AND submitted<=?').all(at):sql('SELECT student,submitted,writer FROM challenge_work WHERE student=? AND submitted IS NOT NULL AND submitted<=?').all(uid,at)
   for(const x of submitted){
@@ -253,7 +256,7 @@ function report(summary=false,uid=null,at=now(),mail=false){
   }
   if(summary)for(const item of daily.values())rounds.push(item)
   const paragraphs=reportParagraphs(state,registered,at,mail),days=[...(log.length?[date(at)-date(log.at(-1).time)]:[]),...paragraphs.flatMap(r=>r.events.map(e=>e.day))]
-  return {lastDay:days.length?Math.min(...days):null,id,uid:p.id,name:p.name,username:p.username,band:Math.floor((p.year-3)/2),verified:p.verified,paused:p.paused,online:!!currentPresence(p.id),activity:currentPresence(p.id),rounds,paragraphs,challengeDays:challengeDays.get(p.id)||[],writerOfWeekCount:writerCounts.get(p.id)||0}
+  return {lastDay:days.length?Math.min(...days):null,id,uid:p.id,name:p.name,username:p.username,classId:classIds.get(p.id)||0,band:Math.floor((p.year-3)/2),verified:p.verified,paused:p.paused,online:!!currentPresence(p.id),activity:currentPresence(p.id),rounds,paragraphs,challengeDays:challengeDays.get(p.id)||[],writerOfWeekCount:writerCounts.get(p.id)||0}
  })
 }
 
@@ -340,8 +343,9 @@ const server=http.createServer(async(req,res)=>{
   if(path==='/health')return reply({ok:sql('SELECT 1 AS n').get().n===1})
   const sid=hash((req.headers.cookie||'').split('; ').find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1)||'')
   const session=sql("SELECT user FROM tokens WHERE hash=? AND kind='session' AND expires>?").get(sid,now())
-  const admin=session?.user===0
-  const user=session&&!admin?getUser(session.user):null
+  const teacher=session?.user<0?groups.byId(-session.user):null
+  const admin=session?.user===0||!!(teacher&&!teacher.paused&&teacher.password)
+  const user=session?.user>0?getUser(session.user):null
   const active=user?.verified&&!user.paused
   if(req.method==='GET'&&/^\/api\/weekly-certificate\/[1-9]\d*\/[0-9]+\.pdf$/.test(path)){
    check(admin,'Teacher access required',403)
@@ -377,7 +381,7 @@ const server=http.createServer(async(req,res)=>{
   }
   if(req.method==='GET'&&path==='/'){
    if(new URL(req.url,'http://localhost').searchParams.get('account')==='1'||!admin&&!active)return reply(authPage,200,true)
-   const info=admin?{admin:true,roster:report(true),code:code(),ready:mailReady,backup:backups.status()}:{name:user.name,band:Math.floor((user.year-3)/2),uid:user.id,state:JSON.parse(user.state),rev:user.revision,lastSaveId:sql('SELECT save_id FROM save_receipts WHERE student=? AND revision=?').get(user.id,user.revision)?.save_id||null}
+   const info=admin?{admin:true,adminName:teacher?.name||'Admin',adminTeacherId:teacher?.id||0,groups:groups.classes(),roster:report(true),code:code(),ready:mailReady,backup:backups.status()}:{name:user.name,band:Math.floor((user.year-3)/2),uid:user.id,state:JSON.parse(user.state),rev:user.revision,lastSaveId:sql('SELECT save_id FROM save_receipts WHERE student=? AND revision=?').get(user.id,user.revision)?.save_id||null}
    info.packs=JSON.parse(setting('packs')||'[]')
    return reply(app.replace('<script>',()=>'<script>window.LAB='+safe(info)+';'),200,true)
   }
@@ -397,7 +401,9 @@ const server=http.createServer(async(req,res)=>{
   }
   if(path==='/api/community'){
    check(admin||active,'Sign in to scribblab.',403)
-   return reply(admin?community.adminAction(b):community.studentAction(b,user))
+   const result=admin?community.adminAction(b):community.studentAction(b,user)
+   if(admin&&b.action==='submissions')return reply({...result,groups:groups.classes(),rows:result.rows.map(w=>({...w,classId:groups.classForStudent(w.student)}))})
+   return reply(result)
   }
   if(path==='/api/presence'){
    check(active,'Student access required',403)
@@ -413,9 +419,20 @@ const server=http.createServer(async(req,res)=>{
    check(admin,'Teacher access required',403)
    return reply(backups.status())
   }
+  if(path==='/api/admin-groups'){
+   check(admin,'Teacher access required',403)
+   const result=groups.change(b,session.user)
+   if(result.inviteId){
+    // One-time password setup link; only the authenticated admin receives it.
+    const uid=-result.inviteId;sql("DELETE FROM tokens WHERE user=? AND kind='reset'").run(uid)
+    const token=issue(uid,'reset',day)
+    result.inviteLink=origin+'/?account=1#reset='+token
+   }
+   return reply({...result,roster:report(true)})
+  }
   if(path==='/api/roster'){
    check(admin,'Teacher access required',403)
-   return reply({roster:report(b.summary===true)})
+   return reply({roster:report(b.summary===true),groups:groups.classes()})
   }
   if(path==='/api/achievements'){
    check(active,'Student access required',403)
@@ -443,13 +460,19 @@ const server=http.createServer(async(req,res)=>{
    const cutoff=b.cutoff??automation.runs[0].cutoff
    check(Number.isSafeInteger(cutoff)&&cutoff>0,'Invalid reporting period.')
    check(b.uid===undefined||Number.isSafeInteger(b.uid)&&b.uid>0,'Invalid student.')
-   const history=mailouts.history(cutoff,b.uid)
+   const group=groups.groupFilter(b.classId)
+   let history=mailouts.history(cutoff,b.uid)
    check(history,'Mailout not found.',404)
+   if(group!==undefined){
+    const recipients=history.recipients.filter(p=>groups.inClass(p.uid,group))
+    if(recipients.length&&!recipients.some(p=>p.uid===history.selectedUid))history=mailouts.history(cutoff,recipients[0].uid)
+    history={...history,recipients,...(!recipients.length?{selectedUid:null,message:null}:{})}
+   }
    return reply({history,automation})
   }
   if(path==='/api/weekly-preview'||path==='/api/weekly-test'){
    check(admin,'Teacher access required',403)
-   const at=now(),eligible=report(true,null,at,true).filter(p=>p.verified&&!p.paused)
+   const group=groups.groupFilter(b.classId),at=now(),eligible=report(true,null,at,true).filter(p=>p.verified&&!p.paused&&(group===undefined||p.classId===group))
    const p=b.uid===undefined?eligible[0]:eligible.find(p=>p.uid===b.uid)
    if(path==='/api/weekly-preview'){
     const reports=eligible.map(student=>({p:student,r:liveWeeklyReport(student,at),receivesEmail:!optedOut(student.uid)}))
@@ -505,7 +528,7 @@ const server=http.createServer(async(req,res)=>{
   if(path==='/api/manage'){
    check(admin,'Teacher access required',403)
    if(b.code!==undefined){
-    check(typeof b.code==='string'&&/^[a-zA-Z0-9-]{6,32}$/.test(b.code),'Use 6–32 letters, numbers or hyphens.')
+    check(typeof b.code==='string'&&/^[a-zA-Z0-9-]{6,32}$/.test(b.code)&&!groups.anyCode(b.code),'Use a unique code of 6–32 letters, numbers or hyphens.')
     sql("INSERT OR REPLACE INTO settings VALUES('code',?)").run(b.code)
    }else if(b.packs){
     check(Array.isArray(b.packs)&&!/[<>]/.test(JSON.stringify(b.packs)))
@@ -524,17 +547,19 @@ const server=http.createServer(async(req,res)=>{
   if(path==='/api/login'){
    check(typeof p==='string'&&p.length<=128)
    limit('login:'+username,12)
-   const u=studentByLogin(username)
-   const ok=username==='admin'?equal(p,ADMIN_PASSWORD):equal(await password(p,u?.password.split(':')[0]),u?.password||'')
+   const t=username==='admin'?null:groups.byLogin(username),u=t?null:studentByLogin(username)
+   const hashValue=t?.password||u?.password||''
+   const ok=username==='admin'?equal(p,ADMIN_PASSWORD):equal(await password(p,hashValue.split(':')[0]||undefined),hashValue)
+   if(t)check(!t.paused,'Your account has been paused. Please contact Admin.',403,'account_paused')
    check(ok,'Check your username and password.',401)
    if(u){
     check(!u.paused,'Your account has been paused. Please contact Admin.',403,'account_paused')
     check(u.verified,'Your account is awaiting activation. Please check your email.',403,'account_pending')
    }
-   const id=u?.id||0
+   const id=t?-t.id:u?.id||0
    sql('DELETE FROM tokens WHERE hash=?').run(sid)
    res.setHeader('Set-Cookie',cookieValue(issue(id,'session',12*hour),43200))
-   if(id)sql('UPDATE students SET seen=? WHERE id=?').run(now(),id)
+   if(id>0)sql('UPDATE students SET seen=? WHERE id=?').run(now(),id)
    return reply({})
   }
   if(path==='/api/activate'||path==='/api/reset'){
@@ -542,12 +567,13 @@ const server=http.createServer(async(req,res)=>{
    const key=hash(b.token)
    const lookup=()=>sql('SELECT user FROM tokens WHERE hash=? AND kind=? AND expires>?').get(key,kind,now())
    const t=lookup()
-   check(t&&getUser(t.user),'Link expired or already used.')
+   const teacherReset=t?.user<0?groups.byId(-t.user):null
+   check(t&&(t.user>0?getUser(t.user):kind==='reset'&&teacherReset&&!teacherReset.paused),'Link expired or already used.')
    if(kind==='reset'){
     check(strong(p),'Use 8–128 characters.')
     const next=await password(p)
     check(lookup(),'Link expired or already used.')
-    sql('UPDATE students SET password=? WHERE id=?').run(next,t.user)
+    if(teacherReset){check(!groups.byId(-t.user)?.paused,'Account paused.',403);sql('UPDATE teacher_accounts SET password=? WHERE id=?').run(next,-t.user)}else sql('UPDATE students SET password=? WHERE id=?').run(next,t.user)
    }else sql('UPDATE students SET verified=1 WHERE id=?').run(t.user)
    sql('DELETE FROM tokens WHERE user=?').run(t.user)
    return reply({message:kind==='activate'?'Account activated. You can now log in.':'Password changed. Please log in.'})
@@ -556,7 +582,9 @@ const server=http.createServer(async(req,res)=>{
   check(/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(email)&&email.length<255,'Check your email address.')
   limit('mail:'+email,6)
   if(path==='/api/join'){
-   check(typeof b.code==='string'&&equal(b.code.trim(),code()),'Check your registration code.')
+   const registration=typeof b.code==='string'?b.code.trim():''
+   const group=groups.classForCode(registration)
+   check(registration&&(group||equal(registration,code())),'Check your registration code.')
    check(isName(b.first)&&isName(b.last)&&Number.isInteger(+b.year)&&+b.year>=3&&+b.year<=12,'Check your name and school year.')
    check(strong(p),'Use 8–128 characters.')
    const name=b.first.trim()+' '+b.last.trim()
@@ -564,11 +592,14 @@ const server=http.createServer(async(req,res)=>{
    // Allocate and insert synchronously so concurrent joins cannot pick the same name.
    const uname=availableLogin(b.first)
    const id=sql('INSERT INTO students(username,name,email,year,password,created) VALUES(?,?,?,?,?,?)').run(uname,name,email,+b.year,pass,now()).lastInsertRowid
-   try{await send(getUser(id),'activate',origin)}catch(e){sql('DELETE FROM students WHERE id=?').run(id);throw e}
+   if(group)groups.assign(Number(id),group.id)
+   try{await send(getUser(id),'activate',origin)}catch(e){sql('DELETE FROM student_classes WHERE student=?').run(id);sql('DELETE FROM students WHERE id=?').run(id);throw e}
    return reply({message:'Your username is '+uname+'. Check your email to activate your account.'})
   }
   check(['/api/resend','/api/forgot'].includes(path))
-  const u=studentByLogin(username)
+  const teacherRecovery=groups.byLogin(username)
+  if(teacherRecovery&&path==='/api/forgot'&&teacherRecovery.email===email&&!teacherRecovery.paused)await send({...teacherRecovery,id:-teacherRecovery.id},'reset',origin)
+  const u=teacherRecovery?null:studentByLogin(username)
   if(u&&u.email===email&&!u.paused&&!!u.verified===(path==='/api/forgot'))await send(u,u.verified?'reset':'activate',origin)
   reply({message:'If the details match, check your inbox.'})
  }catch(e){if(res.headersSent){res.destroy();return}reply({error:e.status?e.message:'Could not complete that request.',...(e.status&&e.code?{code:e.code}:{})},e.status||500)}

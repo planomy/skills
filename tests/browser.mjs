@@ -144,7 +144,36 @@ try{
 
  // Marking layout fixture: short/long names, selected row and internal scrollbar.
  const teacherMenu=admin.locator('nav[aria-label="Teacher menu"]')
- assert.deepEqual(await teacherMenu.locator('button').allTextContents(),['Overview','Students','Results','Activities','Hub Setup','Submissions','Mailouts','Accounts'])
+ assert.deepEqual(await teacherMenu.locator('button').allTextContents(),['Overview','Students','Results','Activities','Hub Setup','Submissions','Mailouts','Classes','Teachers','Accounts'])
+ // Create a teacher login with a one-time invitation, and assign an existing student to a class.
+ const adminApi=async(body)=>{const res=await admin.request.post(app.origin+'/api/admin-groups',{headers:{origin:app.origin,'content-type':'application/json'},data:body});assert.equal(res.status(),200);return res.json()}
+ let groupState=await adminApi({action:'view'})
+ const tv1=groupState.classes.find(x=>x.name==='TV1')
+ assert(tv1)
+ const uid=groupState.roster.find(x=>x.name==='Sample Browser').uid
+ groupState=await adminApi({action:'assign',uid,classId:tv1.id})
+ assert.equal(groupState.roster.find(x=>x.uid===uid).classId,tv1.id)
+ const invitation=await adminApi({action:'teacher-create',name:'Second Teacher',username:'second.teacher',email:'second@example.invalid'})
+ const secondBrowser=await browser.newPage()
+ monitor(secondBrowser,'second teacher')
+ await secondBrowser.goto(invitation.inviteLink)
+ await secondBrowser.locator('input[name=password]').fill('Teacher-password-123')
+ await secondBrowser.locator('input[name=confirm]').fill('Teacher-password-123')
+ await secondBrowser.getByRole('button',{name:'Save new password',exact:true}).click()
+ await secondBrowser.getByRole('heading',{name:'Log in',exact:true}).waitFor()
+ await login(secondBrowser,'second.teacher','Teacher-password-123')
+ assert.equal(await evalPage(secondBrowser,()=>LAB.adminName),'Second Teacher')
+ await secondBrowser.getByRole('button',{name:'Classes',exact:true}).click()
+ await secondBrowser.getByText('TV1',{exact:true}).waitFor()
+ await secondBrowser.close()
+ await teacherMenu.getByRole('button',{name:'Students',exact:true}).click()
+ await poll(admin,({uid,id})=>roster.find(p=>p.uid===uid)?.classId===id,{uid,id:tv1.id}) 
+
+ await admin.getByLabel('Filter by class').selectOption(String(tv1.id))
+ await admin.getByText('Sample Browser',{exact:true}).waitFor()
+ await admin.getByLabel('Filter by class').selectOption('0')
+ assert.equal(await admin.getByText('Sample Browser',{exact:true}).count(),0)
+ await admin.getByLabel('Filter by class').selectOption('all')
  await teacherMenu.getByRole('button',{name:'Activities',exact:true}).click()
  await admin.getByRole('button',{name:'Paragraph activities',exact:true}).click()
  await admin.getByText(/Paragraph bank ·/).waitFor()
