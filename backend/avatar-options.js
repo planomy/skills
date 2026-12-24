@@ -34,10 +34,14 @@ const avatarColors={
  bg:['#76b9f2','#a2dafa','#a4e5d0','#f6d77c','#f9bc91','#f4a9c8','#c2b0f5','#677ed4','#77b7a2','#e5cba9','#aebed8','#ed95b6','#34436c','#c4e684']
 }
 const avatarDefault={artTemplate:0,artOutfit:0,artHairColor:0,pose:2,skin:2,face:1,hair:1,hairColor:2,eyes:0,eyeColor:4,brows:0,nose:0,mouth:0,lipShape:0,detail:0,beard:0,outfit:1,outfitColor:1,glasses:0,hat:0,hatColor:0,accessory:0,bg:0,pattern:1}
+// Preserve legacy indexes so saved portraits continue to load. Retired details are cleared.
+const avatarRetiredDetails=[2,5,6]
 function avatarValidate(value){
  if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).some(key=>!Object.hasOwn(avatarOptions,key)))return null
  const clean={}
  for(const [key,choices] of Object.entries(avatarOptions)){const n=(!Object.hasOwn(value,key)&&['lipShape','hatColor','pose','artTemplate','artOutfit','artHairColor'].includes(key))?avatarDefault[key]:value[key];if(!Number.isSafeInteger(n)||n<0||n>=choices.length)return null;clean[key]=n}
+ clean.beard=0
+ if(avatarRetiredDetails.includes(clean.detail))clean.detail=0
  return clean
 }
 if(typeof module!=='undefined'&&module.exports)module.exports={avatarOptions,avatarColors,avatarDefault,avatarValidate}

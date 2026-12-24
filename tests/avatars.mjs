@@ -27,4 +27,12 @@ for(const invalid of [{...custom,image:'data:image/png;base64,test'},{...custom,
  assert.equal(avatarValidate(invalid),null);assert.throws(()=>avatars.save(1,invalid),e=>e.status===400)
 }
 assert.deepEqual(avatars.get(1),custom)
+for(const detail of [2,5,6]) {
+ const retired={...illustrated,beard:5,detail}
+ const clean={...retired,beard:0,detail:0}
+ assert.deepEqual(avatars.save(2,retired),clean)
+ db.prepare('UPDATE student_avatars SET config=? WHERE student=2').run(JSON.stringify(retired))
+ assert.deepEqual(avatars.get(2),clean)
+}
+for(const detail of [1,3,4])assert.equal(avatarValidate({...illustrated,detail}).detail,detail)
 console.log('Avatar allowlist, independent student profiles, persistence, invalid values and image-upload rejection passed.')
