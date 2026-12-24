@@ -17,12 +17,13 @@ const legacy={...custom};delete legacy.lipShape;delete legacy.hatColor;delete le
 db.prepare('UPDATE student_avatars SET config=? WHERE student=1').run(JSON.stringify(legacy))
 assert.deepEqual(avatars.get(1),custom)
 const illustrated={...custom,artTemplate:3,artOutfit:5,artHairColor:14};assert.deepEqual(avatars.save(2,illustrated),illustrated);assert.deepEqual(avatars.get(2),illustrated)
+for(let i=1;i<avatarOptions.artTemplate.length;i++){const config={...illustrated,artTemplate:i};assert.deepEqual(avatars.save(2,config),config);assert.deepEqual(avatars.get(2),config)}
 const missing={...legacy};delete missing.skin
 assert.equal(avatarValidate(missing),null)
 const diverse={...avatarDefault,pose:1,skin:16,hair:22,eyes:8,nose:9,lipShape:3,hat:11,hatColor:5}
 assert.deepEqual(avatars.save(2,diverse),diverse)
 assert.deepEqual(avatars.get(2),diverse)
-for(const invalid of [{...custom,image:'data:image/png;base64,test'},{...custom,hair:'https://example.test/avatar.png'},{...custom,skin:avatarOptions.skin.length},{...custom,hat:-1},{...custom,pose:3},{...custom,artTemplate:4},{...custom,artOutfit:6},{...custom,artHairColor:15},{...custom,face:1.5},null,[],{skin:1}]){
+for(const invalid of [{...custom,image:'data:image/png;base64,test'},{...custom,hair:'https://example.test/avatar.png'},{...custom,skin:avatarOptions.skin.length},{...custom,hat:-1},{...custom,pose:3},{...custom,artTemplate:avatarOptions.artTemplate.length},{...custom,artOutfit:6},{...custom,artHairColor:15},{...custom,face:1.5},null,[],{skin:1}]){
  assert.equal(avatarValidate(invalid),null);assert.throws(()=>avatars.save(1,invalid),e=>e.status===400)
 }
 assert.deepEqual(avatars.get(1),custom)

@@ -1,6 +1,6 @@
 // Allowlisted parts shared by the browser and server. Only integer indexes are stored.
 const avatarOptions={
- artTemplate:['Classic builder','Spiky anime','Flowing anime','Textured curls'],
+ artTemplate:['Classic builder','Spiky anime','Flowing anime','Textured curls','Square · Undercut','Round · Space buns','Heart · Bob','Oval · Ponytail','Diamond · Cornrows','Round · Afro'],
  artOutfit:['Adventure hoodie','Academy jacket','Tech explorer','Sport jacket','Lab coat','Royal academy'],
  artHairColor:['Original artwork','Black','Espresso','Chestnut','Auburn','Copper','Golden blonde','Platinum','Silver','Rose','Violet','Ocean','Teal','Emerald','Sky'],
  pose:['Facing forward','Looking left','Looking right'],

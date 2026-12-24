@@ -1,5 +1,18 @@
 // Locally hosted illustrated assets; the configuration remains an allowlisted set of indexes.
 const avatarArtImages=new Map(),avatarArtTints=new Map()
+// Each painted head has its own original hair hue, shade reference, face registration and loose-hair mask.
+const avatarArtStyles=[
+ null,
+ {hair:'#202d52',light:76,face:[132,111,.86,.91]},
+ {hair:'#8c81a7',light:174,face:[132,111,.86,.91],fringe:true},
+ {hair:'#49305d',light:76,face:[132,111,.86,.91]},
+ {hair:'#202d52',light:76,face:[132,111,.86,.91]},
+ {hair:'#49305d',light:76,face:[132,111,.86,.91]},
+ {hair:'#9ba9c4',light:165,face:[132,111,.86,.91],fringe:true},
+ {hair:'#202d52',light:76,face:[136,111,.86,.91],fringe:true},
+ {hair:'#202d52',light:76,face:[132,111,.86,.91]},
+ {hair:'#332952',light:70,face:[134,111,.86,.87]}
+]
 let avatarArtRepaint=false
 function avatarArtImage(kind,index){
  const key=kind+'-'+index
@@ -15,7 +28,7 @@ function avatarArtHead(a){
  const key=[a.artTemplate,a.skin,a.artHairColor].join(':');if(avatarArtTints.has(key))return avatarArtTints.get(key)
  const canvas=document.createElement('canvas');canvas.width=img.naturalWidth;canvas.height=img.naturalHeight
  const c=canvas.getContext('2d',{willReadFrequently:true});c.drawImage(img,0,0)
- const data=c.getImageData(0,0,canvas.width,canvas.height),px=data.data,fringe=a.artTemplate===2?new Uint8ClampedArray(px.length/4):null
+ const style=avatarArtStyles[a.artTemplate],data=c.getImageData(0,0,canvas.width,canvas.height),px=data.data,fringe=style.fringe?new Uint8ClampedArray(px.length/4):null
  const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16))
  const target=rgb(avatarColors.skin[a.skin]),src=[234,174,134],hair=a.artHairColor?rgb(avatarColors.hairColor[a.artHairColor-1]):null
  for(let i=0;i<px.length;i+=4){
@@ -29,7 +42,7 @@ function avatarArtHead(a){
   if(y>186&&w>.25){const left=76+(y-186)*.72,right=166-(y-186)*.09;const edge=Math.min(x-left,right-x);if(edge<1.5)px[i+3]*=Math.max(0,Math.min(1,(edge+1)/2.5))}
   for(let k=0;k<3;k++){
    const v=px[i+k],skinValue=a.skin===2?v:v*target[k]/src[k]
-   const hairValue=hair?hair[k]*(.2+1.1*l/(a.artTemplate===2?174:76)):v
+   const hairValue=hair?hair[k]*(.2+1.1*l/style.light):v
    const blend=hair?Math.max(0,Math.min(1,(l-10)/25)):0
    px[i+k]=w*skinValue+(1-w)*(v+(hairValue-v)*blend)
   }
@@ -48,7 +61,7 @@ function avatarArtHead(a){
 function avatarDraw(canvas,config){
  const a=avatarValidate(config)||avatarDefault,c=canvas.getContext('2d');if(!c)return
  c.setTransform(canvas.width/256,0,0,canvas.height/256,0,0);c.clearRect(0,0,256,256)
- const ink='#242335',skin=avatarColors.skin[a.skin],hair=a.artTemplate?(a.artHairColor?avatarColors.hairColor[a.artHairColor-1]:['','#202d52','#8c81a7','#49305d'][a.artTemplate]):avatarColors.hairColor[a.hairColor],iris=avatarColors.eyeColor[a.eyeColor],shirt=avatarColors.outfitColor[a.outfitColor],bg=avatarColors.bg[a.bg]
+ const ink='#242335',skin=avatarColors.skin[a.skin],hair=a.artTemplate?(a.artHairColor?avatarColors.hairColor[a.artHairColor-1]:avatarArtStyles[a.artTemplate].hair):avatarColors.hairColor[a.hairColor],iris=avatarColors.eyeColor[a.eyeColor],shirt=avatarColors.outfitColor[a.outfitColor],bg=avatarColors.bg[a.bg]
  const mix=(hex,amt)=>{const n=parseInt(hex.slice(1),16);return '#'+[n>>16,(n>>8)&255,n&255].map(v=>Math.round(v+(amt>0?255-v:v)*amt).toString(16).padStart(2,'0')).join('')}
  const shade=mix(skin,-.20),shine=mix(hair,.31),dark=mix(hair,-.38),clothDark=mix(shirt,-.35),clothLight=mix(shirt,.28)
  function path(d,fill,stroke=ink,w=2.2){const p=new Path2D(d);if(fill){c.fillStyle=fill;c.fill(p)}if(stroke){c.strokeStyle=stroke;c.lineWidth=w;c.lineJoin='round';c.lineCap='round';c.stroke(p)}}
@@ -204,7 +217,7 @@ function avatarDraw(canvas,config){
  }
  c.restore()
  }
- if(illustrated){c.save();c.translate(132,111);c.scale(.86,.91);c.translate(-118,-124)}
+ if(illustrated){const [x,y,sx,sy]=avatarArtStyles[a.artTemplate].face;c.save();c.translate(x,y);c.scale(sx,sy);c.translate(-118,-124)}
  // Manga eyes: each silhouette has a distinct lid shape, with clipped layered irises.
  const eyeStyles=[
  ['M-20 1Q-14 -15 0 -15Q14 -15 20 -2Q10 13 -1 13Q-13 12 -20 1Z','M-20 1Q-14 -15 0 -15Q14 -15 20 -2',10,13],
@@ -384,7 +397,7 @@ function avatarRefresh(focus){
 }
 function selectAvatarTab(i){avatarTab=i;document.querySelectorAll('.avatar-tabs button').forEach((b,n)=>{b.classList.toggle('active',n===i);b.setAttribute('aria-pressed',n===i)});avatarRefresh()}
 function avatarChoose(key,i){if(avatarBusy||!Object.hasOwn(avatarOptions,key)||!Number.isInteger(i)||i<0||i>=avatarOptions[key].length)return;avatarDraft[key]=i;if(key==='artTemplate'&&i&&avatarDraft.pose===0)avatarDraft.pose=2;avatarNotice='';avatarRefresh(key+'-'+i);const status=document.getElementById('avatar-status');if(status)status.textContent='Unsaved changes'}
-function randomAvatar(){if(avatarBusy)return;const illustrated=avatarDraft.artTemplate>0;avatarDraft=Object.fromEntries(Object.entries(avatarOptions).map(([k,v])=>[k,Math.floor(Math.random()*v.length)]));avatarDraft.artTemplate=illustrated?1+Math.floor(Math.random()*3):0;if(illustrated&&avatarDraft.pose===0)avatarDraft.pose=2;for(const k of ['beard','hat','glasses','detail','accessory'])if(Math.random()<.5)avatarDraft[k]=0;avatarNotice='Unsaved changes';avatarRefresh();document.getElementById('avatar-status').textContent=avatarNotice}
+function randomAvatar(){if(avatarBusy)return;const illustrated=avatarDraft.artTemplate>0;avatarDraft=Object.fromEntries(Object.entries(avatarOptions).map(([k,v])=>[k,Math.floor(Math.random()*v.length)]));avatarDraft.artTemplate=illustrated?1+Math.floor(Math.random()*(avatarOptions.artTemplate.length-1)):0;if(illustrated&&avatarDraft.pose===0)avatarDraft.pose=2;for(const k of ['beard','hat','glasses','detail','accessory'])if(Math.random()<.5)avatarDraft[k]=0;avatarNotice='Unsaved changes';avatarRefresh();document.getElementById('avatar-status').textContent=avatarNotice}
 function resetAvatar(){if(avatarBusy)return;avatarDraft={...(avatarValidate(live.avatar)||avatarDefault)};avatarNotice='Restored last saved look';avatarRefresh();document.getElementById('avatar-status').textContent=avatarNotice}
 async function saveAvatar(){
  if(avatarBusy)return
