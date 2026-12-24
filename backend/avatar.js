@@ -97,6 +97,20 @@ function avatarDraw(canvas,config){
    {pos:[-37,148,292],neck:'M0 166H59L73 188L89 198Q111 206 129 213L146 199L161 181H256'}
   ]
   const {pos:[ox,oy,ow],neck}=fittings[a.artOutfit]
+  // Complete the standing collars across the rear opening. These fabric
+  // backs sit underneath both the painted outfit and the entire portrait.
+  const rearCollars={
+   0:{shape:'M110 183Q138 181 175 194L185 230H99Z',rim:'M110 183Q138 181 175 194',colors:['#263a79','#121f49','#0c1535'],edge:'#52679b'},
+   2:{shape:'M109 182Q138 181 178 195L188 232H98Z',rim:'M109 182Q138 181 178 195',colors:['#384652','#202c38','#17242b'],edge:'#6c7b85'},
+   3:{shape:'M114 177Q141 177 181 190L188 231H103Z',rim:'M114 177Q141 177 181 190',colors:['#693f6c','#47294c','#2e1e36'],edge:'#906b92'}
+  }
+  const rear=rearCollars[a.artOutfit]
+  if(rear){
+   const fabric=c.createLinearGradient(121,178,155,228)
+   rear.colors.forEach((color,i)=>fabric.addColorStop(i/2,color))
+   path(rear.shape,fabric,null)
+   line(rear.rim,rear.edge,1.25)
+  }
   const lining=['#203d71','#e9e9ed','#263944','#4b3859','#315b8e','#e9e9ed'][a.artOutfit]
   path('M94 207Q130 194 170 208L194 256H70Z',lining,null)
   const oh=ow*outfit.naturalHeight/outfit.naturalWidth
