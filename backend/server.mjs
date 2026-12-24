@@ -136,6 +136,7 @@ const questionSet=id=>id>=2000000?2:1
 const app=readFileSync('index.html','utf8')
 const certificateArtwork=readFileSync('backend/certificate-navy-gold-v1.png')
 const brandingAssets=new Map([
+ ...[...Array.from({length:3},(_,i)=>'head-'+(i+1)),...Array.from({length:6},(_,i)=>'outfit-'+i)].map(key=>['/assets/avatar-'+key+'-v1.webp',{type:'image/webp',bytes:readFileSync('backend/avatar-'+key+'-v1.webp')}]),
  ...['hub','skills','paragraphs','challenge','achievements','avatar'].map(key=>['/assets/student-menu-'+key+'-v1.webp',{type:'image/webp',bytes:readFileSync('backend/student-menu-'+key+'-v1.webp')}]),
  ['/assets/scribblab-brand-v1.png',{type:'image/png',bytes:readFileSync('backend/scribblab-brand-v1.png')}],
  ['/assets/scribblab-icon-v1.png',{type:'image/png',bytes:readFileSync('backend/scribblab-icon-v1.png')}],

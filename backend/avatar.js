@@ -1,3 +1,38 @@
+// Locally hosted illustrated assets; the configuration remains an allowlisted set of indexes.
+const avatarArtImages=new Map(),avatarArtTints=new Map()
+let avatarArtRepaint=false
+function avatarArtImage(kind,index){
+ const key=kind+'-'+index
+ if(!avatarArtImages.has(key)){
+  const img=new Image();avatarArtImages.set(key,img)
+  img.onload=()=>{if(!avatarArtRepaint){avatarArtRepaint=true;requestAnimationFrame(()=>{avatarArtRepaint=false;avatarPaintAll();const p=document.getElementById('avatar-preview');if(p&&avatarDraft)avatarDraw(p,avatarDraft)})}}
+  img.src='/assets/avatar-'+key+'-v1.webp'
+ }
+ const img=avatarArtImages.get(key);return img.complete&&img.naturalWidth?img:null
+}
+function avatarArtHead(a){
+ const img=avatarArtImage('head',a.artTemplate);if(!img)return null
+ if(a.skin===2&&!a.artHairColor)return img
+ const key=[a.artTemplate,a.skin,a.artHairColor].join(':');if(avatarArtTints.has(key))return avatarArtTints.get(key)
+ const canvas=document.createElement('canvas');canvas.width=img.naturalWidth;canvas.height=img.naturalHeight
+ const c=canvas.getContext('2d',{willReadFrequently:true});c.drawImage(img,0,0)
+ const data=c.getImageData(0,0,canvas.width,canvas.height),px=data.data
+ const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16))
+ const target=rgb(avatarColors.skin[a.skin]),src=[234,174,134],hair=a.artHairColor?rgb(avatarColors.hairColor[a.artHairColor-1]):null
+ for(let i=0;i<px.length;i+=4){
+  if(!px[i+3])continue
+  const r=px[i],g=px[i+1],b=px[i+2],l=.2126*r+.7152*g+.0722*b
+  // Warm flesh colours vs the cool-coloured source hair. Smooth the boundary.
+  const w=Math.max(0,Math.min(1,(r-b-8)/24,(r-g-1)/13))
+  for(let k=0;k<3;k++){
+   const v=px[i+k],skinValue=a.skin===2?v:v*target[k]/src[k]
+   const hairValue=hair?hair[k]*(.2+1.1*l/(a.artTemplate===2?174:76)):v
+   const blend=hair?Math.max(0,Math.min(1,(l-10)/25)):0
+   px[i+k]=w*skinValue+(1-w)*(v+(hairValue-v)*blend)
+  }
+ }
+ c.putImageData(data,0,0);if(avatarArtTints.size>=32)avatarArtTints.delete(avatarArtTints.keys().next().value);avatarArtTints.set(key,canvas);return canvas
+}
 // Original, layered manga-inspired portrait. Nothing is uploaded or fetched from outside the app.
 function avatarDraw(canvas,config){
  const a=avatarValidate(config)||avatarDefault,c=canvas.getContext('2d');if(!c)return
@@ -21,11 +56,18 @@ function avatarDraw(canvas,config){
  if(a.pattern===7)for(let i=0;i<24;i++){let x=(i*67+20)%253,y=(i*43+13)%240;line('M'+x+' '+y+' l5 -8',i%2?'#fff':ink,3)}
  c.restore()
  // Left and right use the same carefully drawn three-quarter geometry, mirrored.
- const turned=a.pose!==0
+ const illustrated=a.artTemplate>0,turned=illustrated||a.pose!==0
  c.save();if(a.pose===1){c.translate(256,0);c.scale(-1,1)}
  const headFrame=()=>{if(turned){c.translate(13,0);c.scale(.94,1)}}
  // Hair behind head and shoulders.
  const covered=[11,12,13,16].includes(a.hat),hc=a.hatColor?avatarColors.hatColor[a.hatColor]:shirt,hd=mix(hc,-.24),hl=mix(hc,.28)
+ if(illustrated){
+  const head=avatarArtHead(a),outfit=avatarArtImage('outfit',a.artOutfit);if(!head||!outfit){c.restore();return}
+  // Backing fabric fills the open collar without showing the background through it.
+  const lining=['#203d71','#e9e9ed','#263944','#4b3859','#315b8e','#e9e9ed'][a.artOutfit]
+  path('M99 211Q130 197 159 211L183 256H77Z',lining,null)
+  c.drawImage(head,13,0,230,230);c.drawImage(outfit,5,177,246,246*outfit.naturalHeight/outfit.naturalWidth)
+ }else{
  c.save();headFrame()
  if(!covered){
  if([21,22,25].includes(a.hair))path('M72 67Q128 27 184 67L195 195Q190 221 175 225H81Q66 221 61 195Z',hair)
@@ -142,6 +184,8 @@ function avatarDraw(canvas,config){
  if(a.hair===9){ell(55,103,8,5,'#f2d05c',ink,2);ell(201,103,8,5,'#f2d05c',ink,2)}
  }
  c.restore()
+ }
+ if(illustrated){c.save();c.translate(132,111);c.scale(.86,.91);c.translate(-118,-124)}
  // Manga eyes: each silhouette has a distinct lid shape, with clipped layered irises.
  const eyeStyles=[
  ['M-20 1Q-14 -15 0 -15Q14 -15 20 -2Q10 13 -1 13Q-13 12 -20 1Z','M-20 1Q-14 -15 0 -15Q14 -15 20 -2',10,13],
@@ -223,6 +267,7 @@ function avatarDraw(canvas,config){
  if(a.glasses){const g=a.glasses;line(turned?'M141 124Q148 117 155 120M95 116L70 111M187 113L190 110':'M123 124Q128 119 133 124M77 115L69 113M179 115L187 113',ink,3)
  for(const x of [100,156]){c.save();if(turned){c.translate(x===100?118:169,x===100?125:120);c.scale(x===100?1:.68,x===100?1:.9);c.translate(-x,-125)}if(g===1||g===3||g===5||g===8)ell(x,125,g===3?24:23,g===3?17:21,g===8?'#34436b':null,ink,4);else if(g===2||g===4)rect(x-23,105,46,39,g===4?9:5,null,ink);else if(g===6)path('M'+(x-19)+' 121Q'+(x-20)+' 106 '+x+' 116Q'+(x+20)+' 106 '+(x+19)+' 121Q'+(x+16)+' 132 '+x+' 143Q'+(x-16)+' 132 '+(x-19)+' 121Z',null,'#d94477',4);else star(x,125,25,null,ink);c.restore()}
  }
+ if(illustrated){c.restore();c.restore();return}
  c.save();if(a.hat!==11)headFrame()
  switch(a.hat){
  case 1:path('M66 79Q65 30 128 28Q191 30 190 79Z',hc);path('M68 77Q128 67 188 77L211 87Q145 99 68 86Z',hd);star(128,51,9,'#fff');break
@@ -256,7 +301,7 @@ function avatarDraw(canvas,config){
  }
  c.restore()
 }
-const avatarTabs=[['Face',[['pose','Pose'],['skin','Skin tone'],['face','Face shape'],['eyes','Eyes'],['eyeColor','Eye colour'],['brows','Eyebrows'],['nose','Nose'],['lipShape','Lip shape'],['mouth','Expression'],['detail','Face details']]],['Hair',[['hair','Hairstyle'],['hairColor','Hair colour'],['beard','Facial hair']]],['Wardrobe',[['outfit','Outfit'],['outfitColor','Outfit colour']]],['Extras',[['glasses','Glasses'],['hat','Headwear'],['hatColor','Headwear colour'],['accessory','Accessories']]],['Background',[['bg','Background colour'],['pattern','Pattern']]]]
+const avatarTabs=[['Face',[['artTemplate','Head template'],['pose','Pose'],['skin','Skin tone'],['face','Face shape'],['eyes','Eyes'],['eyeColor','Eye colour'],['brows','Eyebrows'],['nose','Nose'],['lipShape','Lip shape'],['mouth','Expression'],['detail','Face details']]],['Hair',[['hair','Hairstyle'],['hairColor','Hair colour'],['beard','Facial hair']]],['Wardrobe',[['outfit','Outfit'],['outfitColor','Outfit colour']]],['Extras',[['glasses','Glasses'],['hat','Headwear'],['hatColor','Headwear colour'],['accessory','Accessories']]],['Background',[['bg','Background colour'],['pattern','Pattern']]]]
 let avatarDraft=null,avatarTab=0,avatarBusy=false,avatarNotice=''
 function avatarCanvas(config,classes='',size=96){
  const safe=avatarValidate(config)
@@ -271,8 +316,17 @@ function openAvatar(){
  draw('avatar')
 }
 function avatarControls(){
- return avatarTabs[avatarTab][1].map(([key,label])=>{
-  const colors=avatarColors[key],tiles=avatarOptions[key].map((name,i)=>{
+ const illustrated=avatarDraft.artTemplate>0
+ let fields=avatarTabs[avatarTab][1]
+ if(illustrated){
+  if(avatarTab===0)fields=fields.filter(([key])=>key!=='face')
+  if(avatarTab===1)fields=[['artTemplate','Head template'],['artHairColor','Hair colour'],['beard','Facial hair']]
+  if(avatarTab===2)fields=[['artOutfit','Illustrated outfit']]
+  if(avatarTab===3)fields=[['glasses','Glasses']]
+ }
+ return fields.map(([key,label])=>{
+  const colors=key==='artHairColor'?['#b6b0e1',...avatarColors.hairColor]:avatarColors[key],tiles=avatarOptions[key].map((name,i)=>{
+   if(illustrated&&key==='pose'&&i===0)return ''
    const active=avatarDraft[key]===i
    return '<button type="button" class="avatar-option'+(active?' active':'')+(colors?' avatar-swatch':'')+'" data-option="'+key+'-'+i+'" aria-pressed="'+active+'" aria-label="'+escapeStop(label+': '+name)+'" onclick="avatarChoose(\''+key+'\','+i+')">'+(colors?'<span class=avatar-color style="background:'+(key==='hatColor'&&i===0?avatarColors.outfitColor[avatarDraft.outfitColor]:colors[i])+'"></span>':avatarCanvas({...avatarDraft,[key]:i},'avatar-mini',88))+'<span>'+escapeStop(name)+'</span></button>'
   }).join('')
@@ -289,8 +343,8 @@ function avatarRefresh(focus){
  if(panel){panel.innerHTML=avatarControls();avatarPaintAll(panel);if(focus)panel.querySelector('[data-option="'+focus+'"]')?.focus({preventScroll:true})}
 }
 function selectAvatarTab(i){avatarTab=i;document.querySelectorAll('.avatar-tabs button').forEach((b,n)=>{b.classList.toggle('active',n===i);b.setAttribute('aria-pressed',n===i)});avatarRefresh()}
-function avatarChoose(key,i){if(avatarBusy||!Object.hasOwn(avatarOptions,key)||!Number.isInteger(i)||i<0||i>=avatarOptions[key].length)return;avatarDraft[key]=i;avatarNotice='';avatarRefresh(key+'-'+i);const status=document.getElementById('avatar-status');if(status)status.textContent='Unsaved changes'}
-function randomAvatar(){if(avatarBusy)return;avatarDraft=Object.fromEntries(Object.entries(avatarOptions).map(([k,v])=>[k,Math.floor(Math.random()*v.length)]));for(const k of ['beard','hat','glasses','detail','accessory'])if(Math.random()<.5)avatarDraft[k]=0;avatarNotice='Unsaved changes';avatarRefresh();document.getElementById('avatar-status').textContent=avatarNotice}
+function avatarChoose(key,i){if(avatarBusy||!Object.hasOwn(avatarOptions,key)||!Number.isInteger(i)||i<0||i>=avatarOptions[key].length)return;avatarDraft[key]=i;if(key==='artTemplate'&&i&&avatarDraft.pose===0)avatarDraft.pose=2;avatarNotice='';avatarRefresh(key+'-'+i);const status=document.getElementById('avatar-status');if(status)status.textContent='Unsaved changes'}
+function randomAvatar(){if(avatarBusy)return;const illustrated=avatarDraft.artTemplate>0;avatarDraft=Object.fromEntries(Object.entries(avatarOptions).map(([k,v])=>[k,Math.floor(Math.random()*v.length)]));avatarDraft.artTemplate=illustrated?1+Math.floor(Math.random()*3):0;if(illustrated&&avatarDraft.pose===0)avatarDraft.pose=2;for(const k of ['beard','hat','glasses','detail','accessory'])if(Math.random()<.5)avatarDraft[k]=0;avatarNotice='Unsaved changes';avatarRefresh();document.getElementById('avatar-status').textContent=avatarNotice}
 function resetAvatar(){if(avatarBusy)return;avatarDraft={...(avatarValidate(live.avatar)||avatarDefault)};avatarNotice='Restored last saved look';avatarRefresh();document.getElementById('avatar-status').textContent=avatarNotice}
 async function saveAvatar(){
  if(avatarBusy)return

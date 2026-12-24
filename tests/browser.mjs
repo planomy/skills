@@ -178,6 +178,27 @@ try{
  await student.getByRole('button',{name:'Edit my avatar',exact:true}).waitFor()
  assert.deepEqual(await evalPage(student,()=>[LAB.avatar.skin,LAB.avatar.eyes,LAB.avatar.lipShape,LAB.avatar.hair,LAB.avatar.hat,LAB.avatar.hatColor,LAB.avatar.pose]),[16,8,3,20,11,5,1])
 
+
+ await student.getByRole('button',{name:'Avatar Studio',exact:true}).click()
+ await student.getByRole('button',{name:'Face',exact:true}).click()
+ await student.getByRole('button',{name:'Head template: Spiky anime',exact:true}).click()
+ await student.getByRole('button',{name:'Skin tone: Golden',exact:true}).click()
+ await student.getByRole('button',{name:'Eyes: Bright',exact:true}).click()
+ await student.getByRole('button',{name:'Hair',exact:true}).click()
+ await student.getByRole('button',{name:'Hair colour: Ocean',exact:true}).click()
+ await student.getByRole('button',{name:'Wardrobe',exact:true}).click()
+ await student.getByRole('button',{name:'Illustrated outfit: Tech explorer',exact:true}).click()
+ await poll(student,()=>[1,2,3].every(i=>!!avatarArtImage('head',i))&&[0,2].every(i=>!!avatarArtImage('outfit',i)))
+ assert.equal(await evalPage(student,()=>{
+  const c=document.createElement('canvas');c.width=c.height=256
+  const results=[1,2,3].map(artTemplate=>{avatarDraw(c,{...avatarDefault,artTemplate});return c.toDataURL()})
+  return new Set(results).size===3
+ }),true)
+ await student.getByRole('button',{name:'Save avatar',exact:true}).click()
+ await student.getByText('Avatar saved! ✨',{exact:true}).waitFor()
+ await student.reload()
+ await student.getByRole('button',{name:'Edit my avatar',exact:true}).waitFor()
+ assert.deepEqual(await evalPage(student,()=>[LAB.avatar.artTemplate,LAB.avatar.artOutfit,LAB.avatar.artHairColor,LAB.avatar.skin]),[1,2,11,4])
  await student.getByRole('button',{name:/My Achievements/}).click()
  await student.getByLabel('Receive weekly writing reports').waitFor()
  const preference=student.getByLabel('Receive weekly writing reports')

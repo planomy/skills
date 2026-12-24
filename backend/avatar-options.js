@@ -1,5 +1,8 @@
 // Allowlisted parts shared by the browser and server. Only integer indexes are stored.
 const avatarOptions={
+ artTemplate:['Classic builder','Spiky anime','Flowing anime','Textured curls'],
+ artOutfit:['Adventure hoodie','Academy jacket','Tech explorer','Sport jacket','Lab coat','Royal academy'],
+ artHairColor:['Original artwork','Black','Espresso','Chestnut','Auburn','Copper','Golden blonde','Platinum','Silver','Rose','Violet','Ocean','Teal','Emerald','Sky'],
  pose:['Facing forward','Looking left','Looking right'],
  skin:['Porcelain','Fair','Peach','Sand','Golden','Olive','Caramel','Brown','Deep brown','Ebony','Ivory neutral','Light olive','Warm beige','Honey','Rich copper','Deep umber','Cool deep brown'],
  face:['Round','Oval','Square','Heart','Diamond'],
@@ -30,11 +33,11 @@ const avatarColors={
  hatColor:['#12366f','#242437','#f9f8f4','#18345a','#2368e2','#257350','#832b47','#e5a337','#d775a0','#aa93d5','#f3dfa9','#168b8e'],
  bg:['#76b9f2','#a2dafa','#a4e5d0','#f6d77c','#f9bc91','#f4a9c8','#c2b0f5','#677ed4','#77b7a2','#e5cba9','#aebed8','#ed95b6','#34436c','#c4e684']
 }
-const avatarDefault={pose:2,skin:2,face:1,hair:1,hairColor:2,eyes:0,eyeColor:4,brows:0,nose:0,mouth:0,lipShape:0,detail:0,beard:0,outfit:1,outfitColor:1,glasses:0,hat:0,hatColor:0,accessory:0,bg:0,pattern:1}
+const avatarDefault={artTemplate:0,artOutfit:0,artHairColor:0,pose:2,skin:2,face:1,hair:1,hairColor:2,eyes:0,eyeColor:4,brows:0,nose:0,mouth:0,lipShape:0,detail:0,beard:0,outfit:1,outfitColor:1,glasses:0,hat:0,hatColor:0,accessory:0,bg:0,pattern:1}
 function avatarValidate(value){
  if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).some(key=>!Object.hasOwn(avatarOptions,key)))return null
  const clean={}
- for(const [key,choices] of Object.entries(avatarOptions)){const n=(!Object.hasOwn(value,key)&&['lipShape','hatColor','pose'].includes(key))?avatarDefault[key]:value[key];if(!Number.isSafeInteger(n)||n<0||n>=choices.length)return null;clean[key]=n}
+ for(const [key,choices] of Object.entries(avatarOptions)){const n=(!Object.hasOwn(value,key)&&['lipShape','hatColor','pose','artTemplate','artOutfit','artHairColor'].includes(key))?avatarDefault[key]:value[key];if(!Number.isSafeInteger(n)||n<0||n>=choices.length)return null;clean[key]=n}
  return clean
 }
 if(typeof module!=='undefined'&&module.exports)module.exports={avatarOptions,avatarColors,avatarDefault,avatarValidate}
