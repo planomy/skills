@@ -15,7 +15,7 @@ function avatarArtHead(a){
  const key=[a.artTemplate,a.skin,a.artHairColor].join(':');if(avatarArtTints.has(key))return avatarArtTints.get(key)
  const canvas=document.createElement('canvas');canvas.width=img.naturalWidth;canvas.height=img.naturalHeight
  const c=canvas.getContext('2d',{willReadFrequently:true});c.drawImage(img,0,0)
- const data=c.getImageData(0,0,canvas.width,canvas.height),px=data.data
+ const data=c.getImageData(0,0,canvas.width,canvas.height),px=data.data,fringe=a.artTemplate===2?new Uint8ClampedArray(px.length/4):null
  const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16))
  const target=rgb(avatarColors.skin[a.skin]),src=[234,174,134],hair=a.artHairColor?rgb(avatarColors.hairColor[a.artHairColor-1]):null
  for(let i=0;i<px.length;i+=4){
@@ -25,6 +25,7 @@ function avatarArtHead(a){
   const w=Math.max(0,Math.min(1,(r-b-8)/24,(r-g-1)/13))
   // Keep the source hair intact while tapering the lower neck to the common collar opening.
   const x=13+230*((i/4)%canvas.width)/canvas.width,y=230*Math.floor(i/4/canvas.width)/canvas.height
+  if(fringe&&y>156)fringe[i/4]=Math.round(px[i+3]*Math.max(0,Math.min(1,(.45-w)/.4)))
   if(y>186&&w>.25){const left=76+(y-186)*.72,right=166-(y-186)*.09;const edge=Math.min(x-left,right-x);if(edge<1.5)px[i+3]*=Math.max(0,Math.min(1,(edge+1)/2.5))}
   for(let k=0;k<3;k++){
    const v=px[i+k],skinValue=a.skin===2?v:v*target[k]/src[k]
@@ -33,7 +34,15 @@ function avatarArtHead(a){
    px[i+k]=w*skinValue+(1-w)*(v+(hairValue-v)*blend)
   }
  }
- c.putImageData(data,0,0);if(avatarArtTints.size>=32)avatarArtTints.delete(avatarArtTints.keys().next().value);avatarArtTints.set(key,canvas);return canvas
+ c.putImageData(data,0,0)
+ let frontHair=null
+ if(fringe){
+  frontHair=document.createElement('canvas');frontHair.width=canvas.width;frontHair.height=canvas.height
+  const fc=frontHair.getContext('2d'),fd=fc.createImageData(canvas.width,canvas.height)
+  fd.data.set(px);for(let i=0;i<fringe.length;i++)fd.data[i*4+3]=fringe[i]
+  fc.putImageData(fd,0,0)
+ }
+ const layers={portrait:canvas,frontHair};if(avatarArtTints.size>=24)avatarArtTints.delete(avatarArtTints.keys().next().value);avatarArtTints.set(key,layers);return layers
 }
 // Original, layered manga-inspired portrait. Nothing is uploaded or fetched from outside the app.
 function avatarDraw(canvas,config){
@@ -68,9 +77,11 @@ function avatarDraw(canvas,config){
   // Backing fabric fills the open collar without showing the background through it.
   const lining=['#203d71','#e9e9ed','#263944','#4b3859','#315b8e','#e9e9ed'][a.artOutfit]
   path('M99 211Q130 197 159 211L183 256H77Z',lining,null)
-  c.drawImage(head,13,0,230,230)
   const [ox,oy,ow]=[[-18,166,292],[-20,159,296],[-18,164,292],[-22,162,300],[-18,158,292],[-18,160,292]][a.artOutfit]
+  // The garment wraps the base of the neck while loose hair drapes over the collar.
+  c.drawImage(head.portrait,13,0,230,230)
   c.drawImage(outfit,ox,oy,ow,ow*outfit.naturalHeight/outfit.naturalWidth)
+  if(head.frontHair)c.drawImage(head.frontHair,13,0,230,230)
  }else{
  c.save();headFrame()
  if(!covered){
