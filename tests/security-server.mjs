@@ -4,9 +4,12 @@ import {isolatedServer} from './isolated-server.mjs'
 const app=await isolatedServer('accounts')
 const {post,origin,dbPath}=app
 const ok=(r,status=200)=>{assert.equal(r.status,status,JSON.stringify(r.data));return r}
-const join={first:'Sample',last:'Student',year:5,email:'sample@example.invalid',password:'Test-password-123',code:'local-test-join'}
+const join={first:'Sample',last:'Student',year:5,email:'sample@example.invalid',password:'Test-password-123',code:app.joinCode}
 try{
  ok(await post('/api/join',{...join,code:'invalid'}),400)
+ ok(await post('/api/join',{...join,code:'local-test-join'}),400)
+ const legacyDb=new DatabaseSync(dbPath);legacyDb.prepare("INSERT OR REPLACE INTO settings VALUES('code','old-global-code')").run();legacyDb.close()
+ ok(await post('/api/join',{...join,code:'old-global-code'}),400)
  assert.equal(app.mail(),null)
  ok(await post('/api/join',join))
  const activation=app.mail();assert.deepEqual(activation.to,[join.email])
@@ -15,12 +18,13 @@ try{
  assert.match(activation.text,/\?account=1#activate=/)
  ok(await post('/api/login',{username,password:join.password}),403)
  const admin=ok(await post('/api/login',{username:'admin',password:'local-test-admin'})).cookie
+ ok(await post('/api/manage',{code:'new-global-code'},admin),410)
  const accountPage=await fetch(origin+'/?account=1',{headers:{Cookie:admin}})
  assert.match(await accountPage.text(),/const pages=\{login:/)
  ok(await post('/api/activate',{token},admin))
  ok(await post('/api/activate',{token},admin),400)
  let student=ok(await post('/api/login',{username,password:join.password})).cookie
- let db=new DatabaseSync(dbPath),u=db.prepare('SELECT id FROM students WHERE username=?').get(username);db.close()
+ let db=new DatabaseSync(dbPath),u=db.prepare('SELECT id FROM students WHERE username=?').get(username);assert.equal(db.prepare('SELECT g.name FROM student_classes c JOIN class_groups g ON g.id=c.class_id WHERE c.student=?').get(u.id).name,'TV1');db.close()
  const state={practiceBand:1,levels:{1:{log:[{id:1000350,time:Date.now(),ok:true,p:10}],rounds:{},miss:[],run:null}}}
  // The browser still supplies answer correctness. This deliberately exercises
  // current practice semantics, not a claim that the answer itself was verified.

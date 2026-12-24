@@ -7,7 +7,7 @@ header{background:#082b64;padding:9px 5%;border:0}header .brand-wordmark{display
 <main><h1></h1><form></form><p id=status role=status></p><nav></nav></main>
 <script>
 const ready=MAIL_READY
-const fields={username:'Username',password:'Password',confirm:'Confirm password',first:'First name',last:'Surname',email:'Email',code:'Registration code',year:'School year'}
+const fields={username:'Username',password:'Password',confirm:'Confirm password',first:'First name',last:'Surname',email:'Email',code:'Class registration code',year:'School year'}
 const pages={login:['Log in','username password'],join:['Create account','code first last year email password confirm'],activate:['Activate account',''],forgot:['Reset password','username email'],resend:['Resend activation','username email'],reset:['Save new password','password confirm']}
 const form=document.querySelector('form'),msg=document.querySelector('#status'),nav=document.querySelector('nav')
 let page,token

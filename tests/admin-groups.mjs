@@ -17,7 +17,6 @@ g.change({action:'class-code',id:tv1.id},0);assert.equal(g.classForCode(tv1.code
 g.change({action:'class-code',id:tv1.id,code:'TV1-2027'},0,'GENERAL-2027')
 assert.equal(g.classForCode('TV1-2027').id,tv1.id)
 assert.throws(()=>g.change({action:'class-code',id:tv2.id,code:'TV1-2027'},0,'GENERAL-2027'))
-assert.throws(()=>g.change({action:'class-code',id:tv1.id,code:'GENERAL-2027'},0,'GENERAL-2027'))
 assert.throws(()=>g.change({action:'class-code',id:tv1.id,code:'TV1'},0))
 assert.equal(g.classForCode('TV1-2027').id,tv1.id)
 g.assign(1,0);assert.equal(g.classForStudent(1),0)

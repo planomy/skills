@@ -12,8 +12,8 @@ import { createMailoutEngine } from './mailouts.mjs'
 import { createCustomMailouts } from './custom-mailouts.mjs'
 import { certificatePDF, certificateFilename, certificateAttachments } from './certificates.mjs'
 import { checkProgressContinuity } from './progress-guard.mjs'
-const {APP_URL,DB_PATH,ADMIN_PASSWORD,JOIN_CODE,MAIL_FROM,RESEND_API_KEY,PORT=8080}=process.env
-if(!APP_URL || !DB_PATH || !ADMIN_PASSWORD || !JOIN_CODE) throw Error('Missing service configuration')
+const {APP_URL,DB_PATH,ADMIN_PASSWORD,MAIL_FROM,RESEND_API_KEY,PORT=8080}=process.env
+if(!APP_URL || !DB_PATH || !ADMIN_PASSWORD) throw Error('Missing service configuration')
 const local=APP_URL==='http://127.0.0.1:'+PORT
 if(!local && !APP_URL.startsWith('https://'))throw Error('HTTPS required')
 const permittedOrigins=new Set([APP_URL])
@@ -109,7 +109,6 @@ if(!setting('simple_logins_v1')){
   db.exec('COMMIT')
  }catch(error){db.exec('ROLLBACK');throw error}
 }
-const code=()=>setting('code')||JOIN_CODE
 async function send(u,kind,origin){
  const token=issue(u.id,kind,kind==='activate'?day:hour)
  const title=kind==='activate'?'Activate your account':'Reset your password'
@@ -392,7 +391,7 @@ const server=http.createServer(async(req,res)=>{
   }
   if(req.method==='GET'&&path==='/'){
    if(new URL(req.url,'http://localhost').searchParams.get('account')==='1'||!admin&&!active)return reply(authPage,200,true)
-   const info=admin?{admin:true,owner,adminName:teacher?.name||'Admin',adminTeacherId:teacher?.id||0,groups:visibleGroups(),roster:report(true),ready:mailReady,...(owner?{code:code(),backup:backups.status()}:{})}:{name:user.name,band:Math.floor((user.year-3)/2),uid:user.id,state:JSON.parse(user.state),rev:user.revision,lastSaveId:sql('SELECT save_id FROM save_receipts WHERE student=? AND revision=?').get(user.id,user.revision)?.save_id||null}
+   const info=admin?{admin:true,owner,adminName:teacher?.name||'Admin',adminTeacherId:teacher?.id||0,groups:visibleGroups(),roster:report(true),ready:mailReady,...(owner?{backup:backups.status()}:{})}:{name:user.name,band:Math.floor((user.year-3)/2),uid:user.id,state:JSON.parse(user.state),rev:user.revision,lastSaveId:sql('SELECT save_id FROM save_receipts WHERE student=? AND revision=?').get(user.id,user.revision)?.save_id||null}
    info.packs=JSON.parse(setting('packs')||'[]')
    return reply(app.replace('<script>',()=>'<script>window.LAB='+safe(info)+';'),200,true)
   }
@@ -453,7 +452,7 @@ const server=http.createServer(async(req,res)=>{
   if(path==='/api/admin-groups'){
    check(admin,'Teacher access required',403)
    check(owner||b.action==='assign','Owner access required',403)
-   const result=groups.change(b,session.user,code())
+   const result=groups.change(b,session.user)
    if(result.inviteId){
     // One-time password setup link; only the authenticated admin receives it.
     const uid=-result.inviteId;sql("DELETE FROM tokens WHERE user=? AND kind='reset'").run(uid)
@@ -573,12 +572,12 @@ const server=http.createServer(async(req,res)=>{
    check(admin,'Teacher access required',403)
    if(b.code!==undefined){
     check(owner,'Owner access required',403)
-    check(typeof b.code==='string'&&/^[a-zA-Z0-9-]{6,32}$/.test(b.code)&&!groups.anyCode(b.code),'Use a unique code of 6–32 letters, numbers or hyphens.')
-    sql("INSERT OR REPLACE INTO settings VALUES('code',?)").run(b.code)
+    check(false,'Registration codes are managed in Classes.',410)
    }else if(b.packs){
     check(Array.isArray(b.packs)&&!/[<>]/.test(JSON.stringify(b.packs)))
     sql("INSERT OR REPLACE INTO settings VALUES('packs',?)").run(JSON.stringify(b.packs))
    }else{
+    check(owner,'Owner access required',403)
     check(validNumber(b.uid)&&b.uid>0&&!!getUser(b.uid)&&typeof b.paused==='boolean')
     sql('UPDATE students SET paused=? WHERE id=?').run(Number(b.paused),b.uid)
     sql('DELETE FROM tokens WHERE user=? AND kind=?').run(b.uid,'session')
@@ -629,15 +628,17 @@ const server=http.createServer(async(req,res)=>{
   if(path==='/api/join'){
    const registration=typeof b.code==='string'?b.code.trim():''
    const group=groups.classForCode(registration)
-   check(registration&&(group||equal(registration,code())),'Check your registration code.')
+   check(registration&&group,'Check your class registration code.')
    check(isName(b.first)&&isName(b.last)&&Number.isInteger(+b.year)&&+b.year>=3&&+b.year<=12,'Check your name and school year.')
    check(strong(p),'Use 8–128 characters.')
    const name=b.first.trim()+' '+b.last.trim()
    const pass=await password(p)
+   // Recheck class after the asynchronous password hash, then register synchronously.
+   check(groups.classForCode(registration)?.id===group.id,'Check your class registration code.')
    // Allocate and insert synchronously so concurrent joins cannot pick the same name.
    const uname=availableLogin(b.first)
    const id=sql('INSERT INTO students(username,name,email,year,password,created) VALUES(?,?,?,?,?,?)').run(uname,name,email,+b.year,pass,now()).lastInsertRowid
-   if(group)groups.assign(Number(id),group.id)
+   groups.assign(Number(id),group.id)
    try{await send(getUser(id),'activate',origin)}catch(e){sql('DELETE FROM student_classes WHERE student=?').run(id);sql('DELETE FROM students WHERE id=?').run(id);throw e}
    return reply({message:'Your username is '+uname+'. Check your email to activate your account.'})
   }

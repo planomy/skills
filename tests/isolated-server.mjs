@@ -3,6 +3,7 @@ import {mkdtempSync,rmSync,writeFileSync,readFileSync,existsSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {createServer} from 'node:net'
+import {DatabaseSync} from 'node:sqlite'
 export async function isolatedServer(label,{now}={}){
  const listener=createServer();await new Promise(resolve=>listener.listen(0,'127.0.0.1',resolve));const port=listener.address().port;await new Promise(resolve=>listener.close(resolve))
  const dir=mkdtempSync(join(tmpdir(),'skills-'+label+'-')),dbPath=join(dir,'test.sqlite'),capture=join(dir,'mail.json'),mock=join(dir,'mail-mock.mjs'),clockFile=join(dir,'clock.txt'),historyFile=join(dir,'mail-history.jsonl'),origin='http://127.0.0.1:'+port
@@ -27,5 +28,5 @@ export async function isolatedServer(label,{now}={}){
  const mail=()=>existsSync(capture)?JSON.parse(readFileSync(capture,'utf8')):null
  const mailHistory=()=>existsSync(historyFile)?readFileSync(historyFile,'utf8').trim().split('\n').filter(Boolean).map(JSON.parse):[]
  const setNow=t=>{if(now===undefined)throw Error('Test clock is disabled');writeFileSync(clockFile,String(t))}
- try{await start();return {dir,dbPath,origin,post,mail,mailHistory,setNow,start,stop,close}}catch(e){await close();throw e}
+ try{await start();const db=new DatabaseSync(dbPath);const joinCode=db.prepare("SELECT code FROM class_groups WHERE name='TV1'").get().code;db.close();return {dir,dbPath,origin,post,mail,mailHistory,setNow,start,stop,close,joinCode}}catch(e){await close();throw e}
 }

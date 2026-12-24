@@ -46,7 +46,7 @@ export function createAdminGroups(db,{clock=Date.now}={}){
   require((!existing||existing.id===id)&&!sql('SELECT 1 FROM students WHERE username=? UNION ALL SELECT 1 FROM login_aliases WHERE username=?').get(key,key),'That username is already in use.')
   return username
  }
- function change(b,currentAdmin,globalCode){
+ function change(b,currentAdmin){
   require(currentAdmin===0||b.action==='assign','Owner access required',403)
   switch(b.action){
    case 'view':break
@@ -64,7 +64,7 @@ export function createAdminGroups(db,{clock=Date.now}={}){
     require(validId(b.id)&&sql('SELECT 1 FROM class_groups WHERE id=?').get(b.id),'Class not found.',404)
     const code=b.code===undefined?newCode():typeof b.code==='string'?b.code.trim():''
     require(/^[a-zA-Z0-9-]{6,32}$/.test(code),'Use 6–32 letters, numbers or hyphens.')
-    require(code!==globalCode&&!sql('SELECT 1 FROM class_groups WHERE code=? AND id<>?').get(code,b.id),'That registration code is already in use.')
+    require(!sql('SELECT 1 FROM class_groups WHERE code=? AND id<>?').get(code,b.id),'That registration code is already in use.')
     sql('UPDATE class_groups SET code=? WHERE id=?').run(code,b.id);break
    }
    case 'assign':assign(b.uid,b.classId);break
