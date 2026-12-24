@@ -123,7 +123,7 @@ function hubHero(current){
  const title=current?current.title:'Ready to write, '+live.name.split(' ')[0]+'?';
  const details=current?current.spec.instructions.trim().replace(/\s+/g,' '):'Your next writing challenge is on its way. Build your confidence by practising your favourite skills.';
  const teaser=details.length>175?details.slice(0,172).replace(/\s+\S*$/,'')+'…':details;
- const image=current?.spec?.image;
+ const image=current?current.spec?.image:'/assets/challenge-fallback-v1.webp';
  return '<section class="hub-hero'+(image?' has-stimulus':'')+'">'+(image?'<img class=hub-stimulus alt="" src="'+cwE(image)+'">':'<div class=hub-default-art aria-hidden=true></div>')+'<div class=hub-hero-shade></div><div class=hub-hero-content><div class=hub-kicker>'+ (current?'THIS WEEK’S CHALLENGE':'WEEKLY CHALLENGE')+'</div><h1>'+cwE(title)+'</h1><p>'+cwE(teaser)+'</p>'+(current?'<small class=hub-hero-detail>'+cwE(current.genre)+' · '+current.spec.min+'–'+current.spec.max+' words · '+current.spec.skills.length+' skills · Closes '+cwDate(current.close)+'</small>':'')+'<div class=hub-hero-actions><button class=hub-hero-button onclick="'+(current?'openWeeklyChallenge()':'draw(0)')+'">'+(current?(current.work?.submitted?'View submission':current.work?.body?'Continue challenge':'Start challenge'):'Explore skills')+' <span>→</span></button>'+(current?'<span class=hub-hero-points>+200 points for submission</span>':'<span class=hub-hero-points>Earn points as you practise</span>')+'</div></div></section>';
 }
 function hubRecognition(writers){

@@ -77,10 +77,14 @@ function avatarDraw(canvas,config){
   // Backing fabric fills the open collar without showing the background through it.
   const lining=['#203d71','#e9e9ed','#263944','#4b3859','#315b8e','#e9e9ed'][a.artOutfit]
   path('M99 211Q130 197 159 211L183 256H77Z',lining,null)
-  const [ox,oy,ow]=[[-18,166,292],[-20,159,296],[-18,164,292],[-22,162,300],[-18,158,292],[-18,160,292]][a.artOutfit]
-  // The garment wraps the base of the neck while loose hair drapes over the collar.
+  const [ox,oy,ow]=[[-18,174,292],[-20,164,296],[-18,178,292],[-22,174,300],[-18,164,292],[-18,167,292]][a.artOutfit]
+  // Place the outfit behind the complete illustrated head. Only the chest panel
+  // is layered back over the very bottom of the neck to seat it inside the outfit.
+  const oh=ow*outfit.naturalHeight/outfit.naturalWidth
+  c.drawImage(outfit,ox,oy,ow,oh)
   c.drawImage(head.portrait,13,0,230,230)
-  c.drawImage(outfit,ox,oy,ow,ow*outfit.naturalHeight/outfit.naturalWidth)
+  const seam=['M0 210L95 210Q123 234 149 214L256 212V256H0Z','M0 207L96 207Q124 230 152 208L256 207V256H0Z','M0 214L96 214Q127 238 155 214L256 214V256H0Z','M0 211L96 211Q127 234 155 211L256 211V256H0Z','M0 208L96 208Q124 232 153 209L256 208V256H0Z','M0 209L96 209Q124 230 154 210L256 209V256H0Z'][a.artOutfit]
+  c.save();c.clip(new Path2D(seam));c.drawImage(outfit,ox,oy,ow,oh);c.restore()
   if(head.frontHair)c.drawImage(head.frontHair,13,0,230,230)
  }else{
  c.save();headFrame()
