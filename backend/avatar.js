@@ -37,10 +37,8 @@ function avatarArtHead(a){
   // Warm flesh colours vs the cool-coloured source hair. Smooth the boundary.
   const w=Math.max(0,Math.min(1,(r-b-8)/24,(r-g-1)/13))
   // Preserve the painted silhouette. Extract loose hair for the foreground collar layer.
-  const x=13+230*((i/4)%canvas.width)/canvas.width,y=230*Math.floor(i/4/canvas.width)/canvas.height
+  const y=230*Math.floor(i/4/canvas.width)/canvas.height
   if(fringe&&y>156)fringe[i/4]=Math.round(px[i+3]*Math.max(0,Math.min(1,(.45-w)/.4)))
-  // Crop only the excess painted shoulder under the real collar, never the hair.
-  if(y>190&&w>.25){const left=75+(y-190)*.9,right=169-(y-190)*.12;const edge=Math.min(x-left,right-x);if(edge<1.5)px[i+3]*=Math.max(0,Math.min(1,(edge+1)/2.5))}
   for(let k=0;k<3;k++){
    const v=px[i+k],skinValue=a.skin===2?v:v*target[k]/src[k]
    const hairValue=hair?hair[k]*(.2+1.1*l/style.light):v
@@ -88,15 +86,23 @@ function avatarDraw(canvas,config){
  const covered=[11,12,13,16].includes(a.hat),hc=a.hatColor?avatarColors.hatColor[a.hatColor]:shirt,hd=mix(hc,-.24),hl=mix(hc,.28)
  if(illustrated){
   const head=avatarArtHead(a),outfit=avatarArtImage('outfit',a.artOutfit);if(!head||!outfit){c.restore();return}
-  // Backing fabric fills the open collar without showing the background through it.
+  // The raised garment and its standing collar are behind the portrait. Each
+  // neckline clips the lower painted shoulders so the skin meets the front rim.
+  const fittings=[
+   {pos:[-18,162,292],neck:'M0 174H67L78 186L96 205Q117 220 137 221Q152 222 167 207L184 188H256'},
+   {pos:[-20,146,296],neck:'M0 169H76L90 191L105 200Q131 208 147 218Q157 224 166 203L181 184H256'},
+   {pos:[-18,164,292],neck:'M0 176H70L82 191L101 211Q123 220 140 219Q156 220 169 204L184 187H256'},
+   {pos:[-22,161,300],neck:'M0 174H73L86 191L101 213Q126 224 146 222Q160 220 173 206L188 187H256'},
+   {pos:[-18,145,292],neck:'M0 166H77L90 188L107 199Q134 207 148 219Q158 221 166 201L181 183H256'},
+   {pos:[-18,148,292],neck:'M0 166H78L92 188L108 198Q130 206 148 213L165 199L180 181H256'}
+  ]
+  const {pos:[ox,oy,ow],neck}=fittings[a.artOutfit]
   const lining=['#203d71','#e9e9ed','#263944','#4b3859','#315b8e','#e9e9ed'][a.artOutfit]
   path('M94 207Q130 194 170 208L194 256H70Z',lining,null)
-  const [ox,oy,ow]=[[-18,168,292],[-20,152,296],[-18,170,292],[-22,167,300],[-18,151,292],[-18,154,292]][a.artOutfit]
-  // Lay the actual painted collar over the neck, then restore long hair in front.
-  // Using the outfit's own transparency avoids cutting across the collar or lapels.
   const oh=ow*outfit.naturalHeight/outfit.naturalWidth
-  c.drawImage(head.portrait,13,0,230,230)
   c.drawImage(outfit,ox,oy,ow,oh)
+  const headClip=new Path2D(neck+'V0H0Z')
+  c.save();c.clip(headClip);c.drawImage(head.portrait,13,0,230,230);c.restore()
   if(head.frontHair)c.drawImage(head.frontHair,13,0,230,230)
  }else{
  c.save();headFrame()
