@@ -1,6 +1,8 @@
 import {randomBytes} from 'node:crypto'
 const require=(ok,message='Invalid request.',status=400)=>{if(!ok)throw Object.assign(Error(message),{status})}
 const validId=n=>Number.isSafeInteger(n)&&n>0
+const usernameDisplay=value=>typeof value==='string'?value.normalize('NFKC').trim().replace(/\s+/g,' '):''
+const usernameKey=value=>usernameDisplay(value).toLowerCase()
 export function createAdminGroups(db,{clock=Date.now}={}){
  const sql=q=>db.prepare(q)
  db.exec(`
@@ -19,7 +21,11 @@ export function createAdminGroups(db,{clock=Date.now}={}){
  }
  const teachers=()=>sql('SELECT id,username,name,email,paused,created,password IS NOT NULL AS activated FROM teacher_accounts ORDER BY name').all()
  const classes=()=>sql('SELECT g.*,COUNT(s.id) AS students FROM class_groups g LEFT JOIN student_classes sc ON sc.class_id=g.id LEFT JOIN students s ON s.id=sc.student GROUP BY g.id ORDER BY g.archived,g.name COLLATE NOCASE').all()
- const byLogin=username=>sql('SELECT * FROM teacher_accounts WHERE username=?').get(username)
+ const byLogin=username=>{
+  const key=usernameKey(username),match=sql('SELECT * FROM teacher_accounts WHERE username=?').get(key)
+  if(match)return match
+  if(/[^\x00-\x7f]/.test(key)){const row=sql('SELECT id,username FROM teacher_accounts').all().find(t=>usernameKey(t.username)===key);if(row)return byId(row.id)}
+ }
  const byId=id=>sql('SELECT * FROM teacher_accounts WHERE id=?').get(id)
  const classForCode=code=>sql('SELECT id FROM class_groups WHERE code=? AND archived=0').get(code)
  const anyCode=code=>!!sql('SELECT 1 FROM class_groups WHERE code=?').get(code)
@@ -33,6 +39,13 @@ export function createAdminGroups(db,{clock=Date.now}={}){
   else sql('INSERT INTO student_classes(student,class_id) VALUES(?,?) ON CONFLICT(student) DO UPDATE SET class_id=excluded.class_id').run(uid,group)
  }
  const groupName=name=>{require(typeof name==='string'&&name.trim().length>0&&name.trim().length<=60,'Enter a class name (1–60 characters).');return name.trim()}
+ function teacherUsername(value,id=null){
+  const username=usernameDisplay(value),key=usernameKey(username)
+  require(/^[\p{L}\p{N}][\p{L}\p{N} ._'’\-]{2,39}$/u.test(username)&&key!=='admin','Choose a username of 3–40 characters. Spaces, letters, numbers, dots, apostrophes, underscores and hyphens are allowed.')
+  const existing=byLogin(key)
+  require((!existing||existing.id===id)&&!sql('SELECT 1 FROM students WHERE username=? UNION ALL SELECT 1 FROM login_aliases WHERE username=?').get(key,key),'That username is already in use.')
+  return username
+ }
  function change(b,currentAdmin,globalCode){
   switch(b.action){
    case 'view':break
@@ -55,12 +68,15 @@ export function createAdminGroups(db,{clock=Date.now}={}){
    }
    case 'assign':assign(b.uid,b.classId);break
    case 'teacher-create':{
-    const username=String(b.username||'').trim().toLowerCase(),name=String(b.name||'').trim(),email=String(b.email||'').trim().toLowerCase()
-    require(/^[a-z0-9][a-z0-9._-]{2,31}$/.test(username)&&username!=='admin','Choose a unique username (3–32 letters, numbers, dots, underscores or hyphens).')
+    const username=teacherUsername(b.username),name=String(b.name||'').trim(),email=String(b.email||'').trim().toLowerCase()
     require(name.length>=1&&name.length<=80&&email.length<255&&/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(email),'Enter a name and valid email address.')
-    require(!byLogin(username)&&!sql('SELECT 1 FROM students WHERE username=? UNION ALL SELECT 1 FROM login_aliases WHERE username=?').get(username,username),'That username is already in use.')
     const id=Number(sql('INSERT INTO teacher_accounts(username,name,email,created) VALUES(?,?,?,?)').run(username,name,email,clock()).lastInsertRowid)
     return {classes:classes(),teachers:teachers(),inviteId:id}
+   }
+   case 'teacher-username':{
+    require(validId(b.id)&&byId(b.id),'Teacher not found.',404)
+    const username=teacherUsername(b.username,b.id)
+    sql('UPDATE teacher_accounts SET username=? WHERE id=?').run(username,b.id);break
    }
    case 'teacher-invite':require(validId(b.id)&&byId(b.id)&&!byId(b.id).paused,'Active teacher not found.',404);return {classes:classes(),teachers:teachers(),inviteId:b.id}
    case 'teacher-pause':{

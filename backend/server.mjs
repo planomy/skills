@@ -562,7 +562,7 @@ const server=http.createServer(async(req,res)=>{
    return reply({})
   }
   limit('ip:'+(req.headers['x-real-ip']||req.socket.remoteAddress),150)
-  const username=String(b.username||'').trim().toLowerCase()
+  const username=String(b.username||'').normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase()
   const email=String(b.email||'').trim().toLowerCase()
   const p=b.password
   if(path==='/api/login'){
