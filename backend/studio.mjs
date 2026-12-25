@@ -20,6 +20,13 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
   theme TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','pending','published')),
   revision INTEGER NOT NULL DEFAULT 0,updated_at INTEGER NOT NULL,published_at INTEGER,note TEXT NOT NULL DEFAULT ''
  );
+ CREATE TABLE IF NOT EXISTS studio_chapters(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, work INTEGER NOT NULL REFERENCES studio_works(id) ON DELETE CASCADE,
+  position INTEGER NOT NULL, title TEXT NOT NULL DEFAULT '',body TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','pending','published')),
+  revision INTEGER NOT NULL DEFAULT 0,updated_at INTEGER NOT NULL,published_at INTEGER,note TEXT NOT NULL DEFAULT '',
+  UNIQUE(work,position)
+ );
  CREATE TABLE IF NOT EXISTS studio_profiles(
   student INTEGER PRIMARY KEY REFERENCES students(id), draft TEXT NOT NULL DEFAULT '{}',
   approved TEXT, status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','pending','published')),
@@ -29,7 +36,25 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
  CREATE INDEX IF NOT EXISTS studio_status ON studio_works(status,published_at DESC);
  `)
  if(!db.prepare('PRAGMA table_info(studio_works)').all().some(c=>c.name==='cover'))db.exec('ALTER TABLE studio_works ADD COLUMN cover BLOB')
+ for(const column of ['chapter_title','public_chapter_title'])if(!db.prepare('PRAGMA table_info(studio_works)').all().some(c=>c.name===column))db.exec("ALTER TABLE studio_works ADD COLUMN "+column+" TEXT NOT NULL DEFAULT ''")
  const sql=q=>db.prepare(q)
+ const chapterEntry=r=>({id:r.id,position:r.position,title:r.title,body:r.body,status:r.status,revision:r.revision,updatedAt:r.updated_at,publishedAt:r.published_at,note:r.note})
+ const chapters=id=>sql('SELECT * FROM studio_chapters WHERE work=? ORDER BY position').all(id)
+ const workEntry=r=>({...privateEntry(r),chapterTitle:r.chapter_title||'',chapters:chapters(r.id).map(chapterEntry)})
+ const touch=id=>sql('UPDATE studio_works SET revision=revision+1,updated_at=? WHERE id=?').run(clock(),id)
+ function ownChapter(row,id){check(safeId(id),'Chapter not found.',404);const c=sql('SELECT * FROM studio_chapters WHERE id=? AND work=?').get(id,row.id);check(c,'Chapter not found.',404);return c}
+ function ready(row,c){return row.status==='published'&&!sql("SELECT 1 FROM studio_chapters WHERE work=? AND position<? AND status!='published'").get(row.id,c.position)}
+ function transact(fn){db.exec('BEGIN');try{const result=fn();db.exec('COMMIT');return result}catch(e){db.exec('ROLLBACK');throw e}}
+ function chapterReturn(row,c,note=''){
+  // Returning an earlier chapter also hides subsequent chapters, keeping a contiguous public story.
+  transact(()=>{sql("UPDATE studio_chapters SET status='draft',published_at=NULL,revision=revision+1,updated_at=? WHERE work=? AND position>=? AND status!='draft'").run(clock(),row.id,c.position);sql('UPDATE studio_chapters SET note=? WHERE id=?').run(note,c.id);touch(row.id)})
+ }
+ function publicChapters(id){
+  check(safeId(id),'Writing not found.',404)
+  const row=sql("SELECT w.* FROM studio_works w JOIN students s ON s.id=w.student WHERE w.id=? AND w.status='published' AND s.verified=1 AND s.paused=0").get(id)
+  check(row,'Writing not found.',404)
+  return {chapters:[{position:1,title:row.public_chapter_title,body:row.body},...chapters(id).filter(c=>c.status==='published').map(c=>({position:c.position,title:c.title,body:c.body}))]}
+ }
  function alias(uid){
   let a=sql('SELECT alias FROM studio_aliases WHERE student=?').get(uid)?.alias
   if(a)return a
@@ -69,12 +94,12 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
   const works=sql("SELECT id,title,genre,theme,published_at,cover IS NOT NULL AS has_cover FROM studio_works WHERE student=? AND status='published' ORDER BY published_at DESC,id DESC").all(r.student).map(w=>{const out=publicEntry({...w,alias:r.alias});delete out.body;return out})
   return {author:r.alias,avatar:avatar(r.student),answers:r.approved?JSON.parse(r.approved):null,works}
  }
- function list(uid){return {alias:alias(uid),works:sql('SELECT id,title,genre,theme,status,revision,updated_at,published_at,note,cover IS NOT NULL AS has_cover FROM studio_works WHERE student=? ORDER BY updated_at DESC,id DESC').all(uid).map(privateEntry)}}
+ function list(uid){return {alias:alias(uid),works:sql('SELECT id,title,genre,theme,status,revision,updated_at,published_at,note,cover IS NOT NULL AS has_cover FROM studio_works WHERE student=? ORDER BY updated_at DESC,id DESC').all(uid).map(r=>({...privateEntry(r),chapterCount:1+sql('SELECT count(*) n FROM studio_chapters WHERE work=?').get(r.id).n,pendingChapters:sql("SELECT count(*) n FROM studio_chapters WHERE work=? AND status='pending'").get(r.id).n}))}}
  function library(latest=false){
   const rows=sql(`SELECT w.student,w.id,w.title,${latest?'':'w.body,'}w.genre,w.theme,w.published_at,a.alias,w.cover IS NOT NULL AS has_cover
     FROM studio_works w JOIN studio_aliases a ON a.student=w.student JOIN students s ON s.id=w.student
     WHERE w.status='published' AND s.verified=1 AND s.paused=0 ORDER BY w.published_at DESC,w.id DESC LIMIT ${latest?4:100}`).all()
-  return {works:rows.map(r=>{const entry=publicEntry(r);if(latest)delete entry.body;else entry.avatar=avatar(r.student);return entry})}
+  return {works:rows.map(r=>{const entry=publicEntry(r);if(latest)delete entry.body;else{entry.avatar=avatar(r.student);entry.chapterCount=1+sql("SELECT count(*) n FROM studio_chapters WHERE work=? AND status='published'").get(r.id).n}return entry})}
  }
  function coverImage(id,user,admin){
   check(safeId(id),'Cover not found.',404)
@@ -120,39 +145,80 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
    case 'list':return list(uid)
    case 'library':return library()
    case 'latest':return library(true)
-   case 'get':return {work:privateEntry(own(uid,b.id))}
+   case 'get':return {work:workEntry(own(uid,b.id))}
+   case 'read-chapters':return publicChapters(b.id)
+   case 'chapter-add':{
+    const row=own(uid,b.id);current(row,b);const list=chapters(row.id)
+    check(list.length<29,'You can have up to 30 chapters.',409)
+    check(text(b.chapterTitle??'',100)&&text(b.firstTitle??'',100),'Chapter titles must be 100 characters or fewer.')
+    check(list.length||row.status!=='pending'||!(b.firstTitle||'').trim(),'Wait for Chapter 1 approval before naming it.',409)
+    const id=transact(()=>{
+     if(!list.length&&row.status!=='pending')sql('UPDATE studio_works SET chapter_title=? WHERE id=?').run((b.firstTitle??row.chapter_title).trim(),row.id)
+     const id=Number(sql('INSERT INTO studio_chapters(work,position,title,updated_at) VALUES(?,?,?,?)').run(row.id,list.length+2,(b.chapterTitle||'').trim(),clock()).lastInsertRowid)
+     touch(row.id);return id
+    })
+    return {work:workEntry(own(uid,row.id)),chapterId:id}
+   }
+   case 'chapter-save':case 'chapter-submit':{
+    const row=own(uid,b.id);current(row,b);const c=ownChapter(row,b.chapterId)
+    check(c.status==='draft','Only drafts can be edited.',409)
+    check(text(b.chapterTitle,100)&&text(b.body,20000),'Check the chapter title and writing length.')
+    const submit=b.action==='chapter-submit'
+    if(submit){check(ready(row,c),'Publish the previous chapter first.',409);check(words(b.body)>=20,'Add at least 20 words before submitting.');check(b.acknowledged===true,'Confirm there are no personal or contact details.')}
+    transact(()=>{sql('UPDATE studio_chapters SET title=?,body=?,status=?,revision=revision+1,updated_at=? WHERE id=?').run(b.chapterTitle.trim(),b.body,submit?'pending':'draft',clock(),c.id);touch(row.id)})
+    return {work:workEntry(own(uid,row.id))}
+   }
+   case 'chapter-withdraw':{
+    const row=own(uid,b.id);current(row,b);const c=ownChapter(row,b.chapterId)
+    check(c.status!=='draft','This chapter is already a draft.',409);chapterReturn(row,c)
+    return {work:workEntry(own(uid,row.id))}
+   }
+   case 'chapter-delete':{
+    const row=own(uid,b.id);current(row,b);const c=ownChapter(row,b.chapterId)
+    check(c.status==='draft','Withdraw this chapter before deleting it.',409)
+    check(!sql("SELECT 1 FROM studio_chapters WHERE work=? AND position>? AND status!='draft'").get(row.id,c.position),'Withdraw later chapters first.',409)
+    transact(()=>{sql('DELETE FROM studio_chapters WHERE id=?').run(c.id);for(const x of chapters(row.id).filter(x=>x.position>c.position))sql('UPDATE studio_chapters SET position=?,revision=revision+1 WHERE id=?').run(x.position-1,x.id);touch(row.id)})
+    return {work:workEntry(own(uid,row.id))}
+   }
+   case 'chapter-reorder':{
+    const row=own(uid,b.id);current(row,b);const drafts=chapters(row.id).filter(c=>c.status==='draft')
+    check(Array.isArray(b.order)&&b.order.length===drafts.length&&new Set(b.order).size===drafts.length&&b.order.every(id=>drafts.some(c=>c.id===id)),'Invalid chapter order.')
+    transact(()=>{for(const c of drafts)sql('UPDATE studio_chapters SET position=-position WHERE id=?').run(c.id);for(let i=0;i<drafts.length;i++)sql('UPDATE studio_chapters SET position=?,revision=revision+1 WHERE id=?').run(drafts[i].position,b.order[i]);touch(row.id)})
+    return {work:workEntry(own(uid,row.id))}
+   }
    case 'new':{
     check(sql('SELECT count(*) n FROM studio_works WHERE student=?').get(uid).n<30,'You have reached the 30-piece Studio limit.',409)
     alias(uid)
     const id=Number(sql('INSERT INTO studio_works(student,genre,theme,updated_at) VALUES(?,?,?,?)').run(uid,'Adventure','midnight',clock()).lastInsertRowid)
-    return {work:privateEntry(own(uid,id))}
+    return {work:workEntry(own(uid,id))}
    }
    case 'cover':{
     const row=own(uid,b.id);current(row,b);check(row.status==='draft','Only drafts can be edited.',409)
     const cover=b.image===null?null:cleanCover(b.image)
     sql('UPDATE studio_works SET cover=?,updated_at=?,revision=revision+1 WHERE id=?').run(cover,clock(),row.id)
-    return {work:privateEntry(own(uid,row.id))}
+    return {work:workEntry(own(uid,row.id))}
    }
    case 'save':case 'submit':{
     const row=own(uid,b.id);current(row,b);check(row.status==='draft','Only drafts can be edited.',409)
     check(text(b.title,100)&&text(b.body,20000)&&studioGenres.includes(b.genre)&&studioThemes.includes(b.theme),'Check the title, genre, cover and writing length.')
     const title=b.title.trim(),body=b.body
+    check(text(b.chapterTitle??row.chapter_title,100),'Chapter titles must be 100 characters or fewer.')
     if(b.action==='submit'){
      check(title.length>=1&&words(body)>=20,'Add a title and at least 20 words before submitting.')
      check(b.acknowledged===true,'Confirm that your writing does not contain personal or contact information.')
     }
     const status=b.action==='submit'?'pending':'draft'
-    sql('UPDATE studio_works SET title=?,body=?,genre=?,theme=?,status=?,updated_at=?,revision=revision+1 WHERE id=?').run(title,body,b.genre,b.theme,status,clock(),row.id)
-    return {work:privateEntry(own(uid,row.id))}
+    sql('UPDATE studio_works SET title=?,body=?,genre=?,theme=?,chapter_title=?,status=?,updated_at=?,revision=revision+1 WHERE id=?').run(title,body,b.genre,b.theme,(b.chapterTitle??row.chapter_title).trim(),status,clock(),row.id)
+    return {work:workEntry(own(uid,row.id))}
    }
    case 'withdraw':{
     const row=own(uid,b.id);current(row,b);check(row.status!=='draft','This piece is already a draft.',409)
     sql("UPDATE studio_works SET status='draft',published_at=NULL,updated_at=?,revision=revision+1 WHERE id=?").run(clock(),row.id)
-    return {work:privateEntry(own(uid,row.id))}
+    return {work:workEntry(own(uid,row.id))}
    }
    case 'delete':{
     const row=own(uid,b.id);current(row,b);check(row.status==='draft','Withdraw this piece before deleting it.',409)
-    sql('DELETE FROM studio_works WHERE id=?').run(row.id);return {}
+    transact(()=>{sql('DELETE FROM studio_chapters WHERE work=?').run(row.id);sql('DELETE FROM studio_works WHERE id=?').run(row.id)});return {}
    }
    default:check(false,'Unknown Studio action.')
   }
@@ -179,17 +245,31 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
    return {ok:true}
   }
   if(b.action==='queue'){
-   return {works:sql(`SELECT w.*,a.alias,s.name student_name FROM studio_works w JOIN studio_aliases a ON a.student=w.student JOIN students s ON s.id=w.student
-   WHERE w.status IN ('pending','published') ORDER BY CASE w.status WHEN 'pending' THEN 0 ELSE 1 END,w.updated_at DESC LIMIT 200`).all().map(r=>({...privateEntry(r),author:r.alias,studentName:r.student_name}))}
+   const roots=sql(`SELECT w.*,a.alias,s.name student_name FROM studio_works w JOIN studio_aliases a ON a.student=w.student JOIN students s ON s.id=w.student
+   WHERE w.status IN ('pending','published') ORDER BY CASE w.status WHEN 'pending' THEN 0 ELSE 1 END,w.updated_at DESC LIMIT 200`).all().map(r=>({...privateEntry(r),chapterTitle:r.status==='published'?r.public_chapter_title:r.chapter_title,author:r.alias,studentName:r.student_name,reviewKey:'w'+r.id}))
+   const later=sql("SELECT c.*,w.title book_title,w.genre,w.theme,w.chapter_title first_title,w.public_chapter_title published_first_title,a.alias,s.name student_name FROM studio_chapters c JOIN studio_works w ON w.id=c.work JOIN studio_aliases a ON a.student=w.student JOIN students s ON s.id=w.student WHERE w.status='published' AND c.status IN ('pending','published') ORDER BY CASE c.status WHEN 'pending' THEN 0 ELSE 1 END,c.updated_at DESC LIMIT 200").all().map(c=>({...chapterEntry(c),id:c.work,chapterId:c.id,chapterNumber:c.position,chapterTitle:c.title,title:c.book_title,firstTitle:c.position===2&&c.first_title!==c.published_first_title?c.first_title:null,genre:c.genre,theme:c.theme,hasCover:false,author:c.alias,studentName:c.student_name,reviewKey:'c'+c.id}))
+   return {works:[...roots,...later].sort((a,b)=>(a.status==='pending'?0:1)-(b.status==='pending'?0:1)||b.updatedAt-a.updatedAt)}
+
   }
   check(['approve','return'].includes(b.action)&&safeId(b.id),'Unknown review action.')
   const row=sql('SELECT w.*,s.verified,s.paused FROM studio_works w JOIN students s ON s.id=w.student WHERE w.id=?').get(b.id)
-  check(row,'Writing not found.',404);current(row,b)
+  check(row,'Writing not found.',404)
+  if(b.chapterId!==undefined){
+   const c=ownChapter(row,b.chapterId);current(c,b)
+   check(row.status==='published'&&c.status!=='draft','This chapter is no longer available for review.',409)
+   if(b.action==='approve'){
+    check(c.status==='pending'&&row.verified&&!row.paused&&ready(row,c),'Publish the previous chapter first.',409)
+    check(b.reviewed===true,'Confirm you reviewed the chapter and its titles.')
+    transact(()=>{sql("UPDATE studio_chapters SET status='published',published_at=?,updated_at=?,note='',revision=revision+1 WHERE id=?").run(clock(),clock(),c.id);if(c.position===2)sql('UPDATE studio_works SET public_chapter_title=chapter_title WHERE id=?').run(row.id);touch(row.id)})
+   }else{check(text(b.note,1000),'Review note must be 1,000 characters or fewer.');chapterReturn(row,c,b.note.trim())}
+   return {ok:true}
+  }
+  current(row,b)
   check(row.status==='pending'||row.status==='published','This work has already been returned.',409)
   if(b.action==='approve'){
    check(row.status==='pending'&&row.verified&&!row.paused,'Only pending work from an active student can be published.',409)
    check(b.reviewed===true&&(!hasCover(row)||b.reviewedCover===true),'Confirm that you have reviewed the writing and cover and checked them for personal information.')
-   sql("UPDATE studio_works SET status='published',published_at=?,updated_at=?,note='',revision=revision+1 WHERE id=?").run(clock(),clock(),row.id)
+   sql("UPDATE studio_works SET status='published',public_chapter_title=chapter_title,published_at=?,updated_at=?,note='',revision=revision+1 WHERE id=?").run(clock(),clock(),row.id)
   }else{
    check(text(b.note,1000),'Review note must be 1,000 characters or fewer.')
    sql("UPDATE studio_works SET status='draft',published_at=NULL,note=?,updated_at=?,revision=revision+1 WHERE id=?").run(b.note.trim(),clock(),row.id)
