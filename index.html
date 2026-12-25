@@ -81,7 +81,7 @@ body:has(.dashboard){max-width:1660px}
 .teacher button,.teacher input,.teacher select{font-weight:600;font-family:inherit;font-size:14px;padding:9px 12px;border-radius:10px;max-width:100%}
 .teacher select{color:inherit;border:1px solid #bfd4fb;background:white}
 .teacher .box{padding:17px;border:1px solid #d8e4fa;border-radius:17px;min-width:0;overflow-wrap:anywhere}
-.teacher .cards,.teacher .split{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:16px 0}
+.teacher .cards,.teacher .split{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:16px 0}.teacher .overview-cards{grid-template-columns:repeat(3,minmax(0,1fr))}
 .teacher .split{grid-template-columns:1.22fr 1fr}
 .teacher .cards .box:first-child{background:#104ed2;color:white}
 .teacher .cards .box:first-child small{color:#edf6ff}
@@ -114,7 +114,7 @@ body:has(.dashboard){max-width:1660px}
 .teacher details{margin:12px 0;padding:12px;border:1px solid #d9e6fc;border-radius:12px}
 .teacher summary{cursor:pointer;font-weight:700}
 @media(max-width:1080px){.teacher{grid-template-columns:minmax(0,1fr);gap:12px}.teacher nav{display:flex;flex-wrap:wrap;padding:5px}.teacher nav button{width:auto;gap:6px}.teacher nav small{display:none}}
-@media(max-width:800px){.teacher .cards{grid-template-columns:repeat(2,1fr)}.teacher .split{grid-template-columns:minmax(0,1fr)}.teacher .ring{display:none}.teacher .box{padding:11px}.teacher .cards{gap:8px}.teacher nav button{font-size:13px;padding:7px}.teacher nav svg{display:none}.teacher h1{font-size:24px}}
+@media(max-width:800px){.teacher .cards,.teacher .overview-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.teacher .split{grid-template-columns:minmax(0,1fr)}.teacher .ring{display:none}.teacher .box{padding:11px}.teacher .cards{gap:8px}.teacher nav button{font-size:13px;padding:7px}.teacher nav svg{display:none}.teacher h1{font-size:24px}}
 .choices.stack{flex-direction:column;align-items:stretch}.choices.stack button{padding:10px}
 .choices .word{display:flex;gap:7px;padding:0}.word input{min-width:0;flex:1;cursor:text}.word button{flex:none}
 .teacher li{padding:8px}.meter span{width:clamp(12px,2vw,26px)}
@@ -1643,15 +1643,18 @@ const filters={
 }
 function overview(people,rows){
  const t=totals(rows),active=people.filter(filters.Practised).length,online=people.filter(filters['Online now']),skills=skillData(rows)
+ const challenges=people.reduce((n,x)=>n+x.challengesCompleted,0),published=people.reduce((n,x)=>n+(x.publicationDays||[]).filter(day=>day>=0&&day<period).length,0),pending=people.reduce((n,x)=>n+(x.pendingPublications||0),0)
  const records=people.flatMap(p=>p.paragraphs||[]),p=paragraphStats(records,paragraphRange()),events=records.flatMap(r=>r.events||[]),plan=chartPlan([...rows,...events])
  const mostActive=people.map(student=>({student,count:student.n+student.paragraph.total})).filter(x=>x.count>0).sort((a,b)=>b.count-a.count||a.student.name.localeCompare(b.student.name)).slice(0,3)
  const groups=dashboardGroups.map(([name],i)=>({name,...totals(rows.filter(r=>Math.floor(r.skill/7)===i))}))
  const genres=genreNames.map((name,i)=>{const r=records.filter(r=>r.genre===i);return {name,...paragraphStats(r,paragraphRange())}})
  const bar=g=>'<div class=entry><span>'+g.name+'</span><span class=track><i style="width:'+(g.rate||0)+'%"></i></span><b>'+g.accuracy+'</b></div>'
- return `<div class=cards>
+ return `<div class="cards overview-cards">
  ${shortcutCard(period===Infinity?'Participation · All time':'Participation in the last '+period+' days',active+' / '+people.length,'','View participating students',"navigate(1,'Practised')")}
  ${shortcutCard('Skill questions',t.n.toLocaleString('en-AU'),t.accuracy+' accuracy','View skill results',"resultsTab='skills';navigate(2)")}
  ${shortcutCard('Paragraphs completed',p.completed,p.rate===null?'No accuracy data':p.accuracy+' accuracy','View paragraph results',"resultsTab='paragraphs';paragraphScope='period';paragraphReportBand='All levels';navigate(2)")}
+ ${shortcutCard('Weekly challenges submitted',challenges,'','View weekly challenges',"navigate(8)")}
+ ${shortcutCard('Student publications',published,'Published · '+pending+' awaiting review','Review publications',"navigate(8);studioReviewOpen()")}
  ${onlineCard(online.length)}
  </div>
  <div class=split><section class=box><div class=bar><h2>Skill questions answered</h2><small>${plan.caption}</small></div>${plot(rows,live?1:5,plan)}</section>
