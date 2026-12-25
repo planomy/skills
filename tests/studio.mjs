@@ -53,12 +53,47 @@ assert.equal(pub.body,data.body)
 assert.equal(pub.hasCover,true)
 const latest=user(b,'latest').works[0];assert.equal(latest.title,pub.title);assert.equal(latest.hasCover,true);assert.equal(latest.author,original);assert(!Object.hasOwn(latest,'body'))
 assert.equal(PNG.sync.read(studio.coverImage(id,b,false)).width,2)
-assert.deepEqual(Object.keys(pub).sort(),['author','body','genre','hasCover','id','publishedAt','theme','title'])
+assert.deepEqual(Object.keys(pub).sort(),['author','avatar','body','genre','hasCover','id','publishedAt','theme','title'])
+// Author profiles: drafts and unapproved edits never reach readers.
+const profileAnswers={genre:'Fantasy',favourite:'A favourite book',bio:'I enjoy writing about dragons.'}
+assert.equal(user(b,'author-profile',{id}).answers,null)
+const initial=user(a,'profile-get').profile
+assert.equal(initial.status,'draft')
+fails(()=>user(a,'profile-submit',{revision:0,answers:{bio:'word '.repeat(101)},acknowledged:true}),400)
+fails(()=>user(a,'profile-submit',{revision:0,answers:profileAnswers}),400)
+let profile=user(a,'profile-save',{revision:0,answers:profileAnswers}).profile
+assert.equal(user(b,'author-profile',{id}).answers,null)
+assert.equal(teacher('profile-queue').profiles.length,0)
+profile=user(a,'profile-submit',{revision:profile.revision,answers:profileAnswers,acknowledged:true}).profile
+assert.equal(teacher('profile-queue').profiles[0].studentName,'Sample Author')
+assert.equal(user(b,'author-profile',{id}).answers,null)
+fails(()=>teacher('profile-approve',{id:1,revision:profile.revision}),400)
+fails(()=>user(b,'profile-approve',{id:1,revision:profile.revision,reviewed:true}),400)
+teacher('profile-approve',{id:1,revision:profile.revision,reviewed:true})
+const author=user(b,'author-profile',{id})
+assert.deepEqual(Object.keys(author).sort(),['answers','author','avatar','works'])
+assert.equal(author.author,original);assert.equal(author.answers.bio,profileAnswers.bio)
+assert.equal(author.works[0].title,'The Lantern');assert(!Object.hasOwn(author.works[0],'body'))
+assert(!JSON.stringify(author).includes('Sample Author'))
+profile=user(a,'profile-get').profile
+profile=user(a,'profile-submit',{revision:profile.revision,answers:{bio:'New private draft.'},acknowledged:true}).profile
+assert.equal(user(b,'author-profile',{id}).answers.bio,profileAnswers.bio)
+fails(()=>teacher('profile-approve',{id:1,revision:profile.revision-1,reviewed:true}),409)
+teacher('profile-return',{id:1,revision:profile.revision,note:'Please revise.'})
+profile=user(a,'profile-get').profile
+assert.equal(profile.note,'Please revise.')
+profile=user(a,'profile-submit',{revision:profile.revision,answers:{bio:'A new approved bio.'},acknowledged:true}).profile
+teacher('profile-approve',{id:1,revision:profile.revision,reviewed:true})
+assert.equal(user(b,'author-profile',{id}).answers.bio,'A new approved bio.')
+profile=user(a,'profile-get').profile
+teacher('profile-remove',{id:1,revision:profile.revision})
+assert.equal(user(b,'author-profile',{id}).answers,null)
 work=user(a,'get',{id}).work
 assert.equal(work.status,'published')
 db.exec('UPDATE students SET paused=1 WHERE id=1')
 assert.equal(user(b,'library').works.length,0)
 assert.equal(user(b,'latest').works.length,0)
+fails(()=>user(b,'author-profile',{id}),404)
 fails(()=>studio.coverImage(id,b,false),404)
 db.exec('UPDATE students SET paused=0 WHERE id=1')
 teacher('return',{id,revision:work.revision,note:'Revise your ending.'})
