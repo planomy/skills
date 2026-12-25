@@ -32,6 +32,21 @@ db.prepare("INSERT INTO studio_chapters(work,position,status,updated_at) VALUES(
 db.prepare("INSERT INTO studio_chapters(work,position,status,updated_at) VALUES(4,2,'pending',?)").run(now)
 assert.equal(vm.runInContext('report(true,1)[0].pendingPublications',serverCtx),2)
 assert.deepEqual(JSON.parse(JSON.stringify(vm.runInContext('report(true,1)[0].publicationDays',serverCtx))),[2,11])
+// Navigation badges count actionable queues, never drafts, returned or archived work.
+db.exec("ALTER TABLE challenge_work ADD COLUMN returned_at INTEGER; ALTER TABLE challenge_work ADD COLUMN archived INTEGER NOT NULL DEFAULT 0; CREATE TABLE challenges(id INTEGER PRIMARY KEY); INSERT INTO challenges VALUES(10),(11),(12),(13); UPDATE challenge_work SET returned_at=1;")
+const pendingChallenge=db.prepare('INSERT INTO challenge_work(student,challenge,submitted,writer,returned_at,archived) VALUES(1,?,?,0,?,?)')
+pendingChallenge.run(10,now,null,0)
+pendingChallenge.run(11,now,now,0)
+pendingChallenge.run(12,now,null,1)
+pendingChallenge.run(13,null,null,0)
+pendingChallenge.run(14,now,null,0) // archived challenge (not in active challenges)
+db.prepare("INSERT INTO studio_profiles(student,status,updated_at) VALUES(1,'pending',?)").run(now)
+vm.runInContext(cut(server,'function adminWaitingCounts','function report'),serverCtx)
+const waiting=JSON.parse(JSON.stringify(vm.runInContext('adminWaitingCounts()',serverCtx)))
+assert.deepEqual(waiting,{at:now,menu:{8:5},challenges:1,publications:3,profiles:1})
+db.exec("UPDATE challenge_work SET returned_at=1 WHERE challenge=10; UPDATE studio_profiles SET status='published'; UPDATE studio_works SET status='draft' WHERE status='pending'; UPDATE studio_chapters SET status='draft';")
+assert.equal(vm.runInContext('adminWaitingCounts().menu[8]',serverCtx),0)
+
 
 const esc=s=>String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')
 const ctx=vm.createContext({live:{admin:true},period:7,escapeStop:esc,page:1,selected:null,filterBy:'All students',filters:{'All students':()=>true},reportingFilters:()=>['All students'],selectMenu:()=>'',studentLink:p=>p.name,classAssignment:p=>String(p.classId||0),bands:['3–4','5–6','7–8','9–10','11–12'],activityLabel:()=> '—',badge:(s)=>s,link:()=>'',records})
