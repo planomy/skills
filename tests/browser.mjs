@@ -129,9 +129,11 @@ try{
  assert.equal(await student.locator('.genre-tile').count(),4)
  assert.equal(await student.locator('nav[aria-label="Student menu"] button').count(),8)
  assert.equal(await student.locator('.ss-profile-points').count(),1)
- assert.equal(await student.locator('img.ss-menu-art').count(),6)
- await poll(student,()=>Array.from(document.querySelectorAll('img.ss-menu-art')).every(img=>img.complete&&img.naturalWidth>0))
- assert.equal(await evalPage(student,()=>new Set(Array.from(document.querySelectorAll('img.ss-menu-art'),img=>img.getAttribute('src'))).size),6)
+ assert.equal(await student.locator('nav[aria-label="Student menu"] svg.ss-menu-outline').count(),8)
+ assert.equal(await student.locator('nav[aria-label="Student menu"] img.ss-menu-art').count(),0)
+ assert.equal(await evalPage(student,()=>new Set(Array.from(document.querySelectorAll('nav[aria-label="Student menu"] svg.ss-menu-outline path'),p=>p.getAttribute('d'))).size),8)
+ assert.equal(await evalPage(student,()=>Array.from(document.querySelectorAll('nav[aria-label="Student menu"] svg.ss-menu-outline')).every(svg=>getComputedStyle(svg).color==='rgb(255, 255, 255)'&&svg.getAttribute('fill')==='none'&&svg.getAttribute('stroke')==='currentColor')),true)
+ assert.equal(await evalPage(student,()=>Array.from(document.querySelectorAll('nav[aria-label="Student menu"] .ss-menu-label')).every(el=>Number(getComputedStyle(el).fontWeight)<=600)),true)
 
  // Discover is a local preview: existing student navigation and learning data remain intact.
  await student.getByRole('button',{name:'Discover',exact:true}).click()
