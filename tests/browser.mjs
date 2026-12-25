@@ -174,7 +174,7 @@ try{
  await student.getByRole('button',{name:'Discover',exact:true}).click()
  await poll(student,()=>discoverState.libraryStatus==='')
  assert.equal(await student.locator('.dc-book').filter({hasText:'The Lantern'}).count(),0)
- await student.getByRole('button',{name:'Avatar Studio',exact:true}).click()
+ await student.getByRole('button',{name:'My Avatar',exact:true}).click()
  await student.getByRole('img',{name:'Your avatar preview',exact:true}).waitFor()
  assert.equal(await evalPage(student,()=>document.querySelector('#avatar-preview').getContext('2d').getImageData(128,128,1,1).data[3]),255)
  assert.equal(await student.locator('input[type=file]').count(),0)
@@ -190,7 +190,7 @@ try{
  await student.reload()
  await student.getByRole('button',{name:'Edit my avatar',exact:true}).waitFor()
  assert.equal(await evalPage(student,()=>LAB.avatar.hair),14)
- await student.getByRole('button',{name:'Avatar Studio',exact:true}).click()
+ await student.getByRole('button',{name:'My Avatar',exact:true}).click()
  assert.equal(await student.locator('input[type=file]').count(),0)
  await student.getByRole('button',{name:/Randomise/}).click()
  await student.getByRole('button',{name:'Reset',exact:true}).click()
@@ -221,7 +221,7 @@ try{
  assert.deepEqual(await evalPage(student,()=>[LAB.avatar.skin,LAB.avatar.eyes,LAB.avatar.lipShape,LAB.avatar.hair,LAB.avatar.hat,LAB.avatar.hatColor,LAB.avatar.pose]),[16,8,3,20,11,5,1])
 
 
- await student.getByRole('button',{name:'Avatar Studio',exact:true}).click()
+ await student.getByRole('button',{name:'My Avatar',exact:true}).click()
  await student.getByRole('button',{name:'Face',exact:true}).click()
  await student.getByRole('button',{name:'Head template: Spiky anime',exact:true}).click()
  await student.getByRole('button',{name:'Skin tone: Golden',exact:true}).click()
