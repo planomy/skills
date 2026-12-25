@@ -53,7 +53,7 @@ assert.equal(pub.body,data.body)
 assert.equal(pub.hasCover,true)
 const latest=user(b,'latest').works[0];assert.equal(latest.title,pub.title);assert.equal(latest.hasCover,true);assert.equal(latest.author,original);assert(!Object.hasOwn(latest,'body'))
 assert.equal(PNG.sync.read(studio.coverImage(id,b,false)).width,2)
-assert.deepEqual(Object.keys(pub).sort(),['author','avatar','body','genre','hasCover','id','publishedAt','theme','title'])
+assert.deepEqual(Object.keys(pub).sort(),['author','avatar','body','chapterCount','genre','hasCover','id','publishedAt','theme','title'])
 // Author profiles: drafts and unapproved edits never reach readers.
 const profileAnswers={genre:'Fantasy',favourite:'A favourite book',bio:'I enjoy writing about dragons.'}
 assert.equal(user(b,'author-profile',{id}).answers,null)
@@ -112,5 +112,53 @@ fails(()=>teacher('approve',{id,revision:work.revision-1,reviewed:true}),409)
 user(a,'delete',{id,revision:work.revision})
 assert.equal(user(a,'list').works.length,0)
 assert.equal(user(a,'list').alias,original)
+// Chapter 1 is the existing story; only approved titles and chapters are public.
+let book=user(a,'new').work
+const bookId=book.id,body=data.body
+const rootData={id:bookId,title:'The Series',body,genre:'Adventure',theme:'forest'}
+book=user(a,'submit',{...rootData,revision:book.revision,acknowledged:true}).work
+teacher('approve',{id:bookId,revision:book.revision,reviewed:true,reviewedCover:true})
+book=user(a,'get',{id:bookId}).work
+assert.equal(user(b,'read-chapters',{id:bookId}).chapters.length,1)
+const first=user(a,'chapter-add',{id:bookId,revision:book.revision,firstTitle:'Private beginning',chapterTitle:'A second chapter'})
+book=first.work;const second=first.chapterId
+assert.equal(book.body,body)
+assert.equal(book.chapterTitle,'Private beginning')
+assert.equal(user(b,'read-chapters',{id:bookId}).chapters[0].title,'')
+assert.equal(user(b,'library').works.find(w=>w.id===bookId).chapterCount,1)
+fails(()=>user(b,'chapter-save',{id:bookId,chapterId:second,revision:book.revision,chapterTitle:'Bad',body}),404)
+fails(()=>user(a,'chapter-save',{id:bookId,chapterId:second,revision:book.revision-1,chapterTitle:'Bad',body}),409)
+book=user(a,'chapter-save',{id:bookId,chapterId:second,revision:book.revision,chapterTitle:'The discovery',body}).work
+const thirdResult=user(a,'chapter-add',{id:bookId,revision:book.revision});book=thirdResult.work;const third=thirdResult.chapterId
+fails(()=>user(a,'chapter-submit',{id:bookId,chapterId:third,revision:book.revision,chapterTitle:'Too soon',body,acknowledged:true}),409)
+book=user(a,'chapter-reorder',{id:bookId,revision:book.revision,order:[third,second]}).work
+assert.deepEqual(book.chapters.map(c=>c.id),[third,second])
+book=user(a,'chapter-reorder',{id:bookId,revision:book.revision,order:[second,third]}).work
+book=user(a,'chapter-submit',{id:bookId,chapterId:second,revision:book.revision,chapterTitle:'The discovery',body,acknowledged:true}).work
+assert.equal(user(b,'read-chapters',{id:bookId}).chapters.length,1)
+const review=teacher('queue').works.find(w=>w.chapterId===second)
+assert.equal(review.firstTitle,'Private beginning')
+assert.equal(review.chapterTitle,'The discovery')
+fails(()=>teacher('approve',{id:bookId,chapterId:second,revision:review.revision,reviewed:false}),400)
+teacher('approve',{id:bookId,chapterId:second,revision:review.revision,reviewed:true})
+let reader=user(b,'read-chapters',{id:bookId})
+assert.deepEqual(reader.chapters.map(c=>c.title),['Private beginning','The discovery'])
+assert.deepEqual(Object.keys(reader.chapters[1]).sort(),['body','position','title'])
+assert.equal(user(b,'library').works.find(w=>w.id===bookId).chapterCount,2)
+book=user(a,'get',{id:bookId}).work
+book=user(a,'chapter-submit',{id:bookId,chapterId:third,revision:book.revision,chapterTitle:'Third',body,acknowledged:true}).work
+const review3=teacher('queue').works.find(w=>w.chapterId===third)
+teacher('approve',{id:bookId,chapterId:third,revision:review3.revision,reviewed:true})
+assert.equal(user(b,'read-chapters',{id:bookId}).chapters.length,3)
+book=user(a,'get',{id:bookId}).work
+book=user(a,'chapter-withdraw',{id:bookId,chapterId:second,revision:book.revision}).work
+assert.equal(user(b,'read-chapters',{id:bookId}).chapters.length,1)
+assert(book.chapters.every(c=>c.status==='draft'))
+book=user(a,'chapter-delete',{id:bookId,chapterId:second,revision:book.revision}).work
+assert.equal(book.chapters[0].position,2)
+book=user(a,'withdraw',{id:bookId,revision:book.revision}).work
+fails(()=>user(b,'read-chapters',{id:bookId}),404)
+user(a,'delete',{id:bookId,revision:book.revision})
+assert.equal(db.prepare('SELECT count(*) n FROM studio_chapters WHERE work=?').get(bookId).n,0)
 db.close()
 console.log('Studio tests passed: private ownership, revision conflicts, moderation, publishing, withdrawal, alias privacy and paused students.')
