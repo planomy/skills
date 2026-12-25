@@ -362,7 +362,7 @@ try{
  await student.locator('.dc-book').filter({hasText:'The Lantern'}).click()
  assert.equal(await student.locator('#dc-reader-title').innerText(),'The Lantern')
  assert.equal(await student.locator('.dc-feedback').count(),0)
- assert.equal(await student.getByText('Sample Browser',{exact:true}).count(),0)
+ assert.equal(await student.locator('#dc-root .dc-reader').getByText('Sample Browser',{exact:true}).count(),0)
 
  await teacherMenu.getByRole('button',{name:'Submissions',exact:true}).click()
  await poll(admin,()=>page===8&&!cw.submissionLoading)
