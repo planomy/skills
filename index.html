@@ -714,6 +714,7 @@ async function request(action,data={}){
   const response=await fetch('/api/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),...(controller?{signal:controller.signal}:{})})
   const out=await response.json().catch(()=>null)
   if(!response.ok||!out)throw Object.assign(Error(out?.error||'Connection interrupted.'),{status:response.ok?0:response.status,code:out?.code})
+  if(live?.admin&&out.waiting)applyAdminWaiting(out.waiting)
   return out
  }finally{if(timer)clearTimeout(timer)}
 }
@@ -1948,10 +1949,11 @@ function teacherView(){
   const sortFocus=document.activeElement?.closest?.('button[data-sort-col]'),focusKey=sortFocus?.closest('table')?.dataset.sortKey,focusCol=sortFocus?.dataset.sortCol
   const people=roster.filter(classMatches).map(studentData),allowed=new Set(people.map(p=>p.id)),rows=allRounds.filter(r=>r.day<period&&allowed.has(r.student))
   const view=[overview,students,resultsView,activities,accounts,paragraphsView,engagementView,cwAdminHub,cwSubmissionsView,classGroupsView,teacherAccountsView][page]
-  const nav=(live?.admin&&live.owner?[0,1,2,3,7,8,6,9,10,4]:live?.admin?[0,1,2,3,7,8,6]:[0,1,2,3,7,8,6,4]).map(i=>btn('<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons[i]+'"/></svg>'+sections[i],'navigate('+i+')',i===page?'selected':'')).join('')
+  const nav=(live?.admin&&live.owner?[0,1,2,3,7,8,6,9,10,4]:live?.admin?[0,1,2,3,7,8,6]:[0,1,2,3,7,8,6,4]).map(i=>btn('<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons[i]+'"/></svg><span class=teacher-nav-label>'+sections[i]+'</span>'+adminWaitingBadge('menu:'+i),'navigate('+i+')',i===page?'selected':'')).join('')
   m.innerHTML=`<div class="teacher${page===0?' teacher-overview':''}"><nav aria-label="Teacher menu">${nav}</nav><div style="min-width:0">
   <div class=bar>${page===0?'<span style="margin-right:auto" aria-hidden="true"></span>':'<h1>'+sections[page]+'</h1>'}${page===3||page===5||selected===-1?(live?badge('Shared question bank'):badge('Local data')):live?badge(people.length+' accounts · Live updates'):badge('Demo · 30 fictional students')}${live?.admin&&[0,1,2,4,6,8].includes(page)&&!(page===6&&mailMode==='custom')?classFilterMenu():''}${page<3&&selected!==-1?selectMenu('Reporting period',reportingPeriods.map(periodLabel),periodLabel(period),'setReportingPeriod(this.selectedIndex)'):''}</div>
   <div class=teacher-content>${view(people,rows)}</div></div></div>`
+  if(live?.admin&&live.waiting)applyAdminWaiting(live.waiting)
   for(const el of m.querySelectorAll('[data-sort-scroll]')){const pos=scrollPositions.get(el.dataset.sortScroll);if(pos){el.scrollLeft=pos.left;el.scrollTop=pos.top}}
   if(focusKey!==undefined&&focusCol!==undefined){const target=Array.from(m.querySelectorAll('button[data-sort-col]')).find(b=>b.dataset.sortCol===focusCol&&b.closest('table')?.dataset.sortKey===focusKey);target?.focus({preventScroll:true})}
   if(page===3&&document.getElementById('imports'))panel()
@@ -2005,8 +2007,14 @@ async function refreshRoster(){
   if(next){next.value=value;searchRows(value);if(focused)next.focus({preventScroll:true})}
  }catch{}finally{rosterBusy=false}
 }
+let adminWaitingBusy=false
+async function refreshAdminWaiting(){
+ if(!live?.admin||mode!=='admin'||document.hidden||adminWaitingBusy)return
+ adminWaitingBusy=true
+ try{await request('admin-waiting')}catch{}finally{adminWaitingBusy=false}
+}
 if(live){
- if(live.admin)setInterval(refreshRoster,10000)
+ if(live.admin){setInterval(()=>{if(page<3&&selected===null)refreshRoster();else refreshAdminWaiting()},10000);document.addEventListener('visibilitychange',refreshAdminWaiting)}
  else{setInterval(sendPresence,10000);document.addEventListener('visibilitychange',sendPresence)}
 }
 const render=draw;draw=v=>render(['home','play','admin'][v]||v);if(live?.admin&&live.owner&&location.search==='?accounts')page=4;if(live&&!live.admin)openHub();else draw(live?.admin?2:0)
