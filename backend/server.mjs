@@ -234,9 +234,14 @@ function reportParagraphs(state,registered,at=now(),mail=false){
 function report(summary=false,uid=null,at=now(),mail=false){
  const extra=JSON.parse(setting("packs")||"[]")
  // Count submitted weekly challenges once per roster request using the same Brisbane calendar days.
- const challengeDays=new Map(),writerCounts=new Map()
+ const challengeDays=new Map(),writerCounts=new Map(),publicationDays=new Map(),pendingPublications=new Map()
  const classIds=new Map(sql('SELECT student,class_id FROM student_classes').all().map(x=>[x.student,x.class_id]))
  if(!mail){
+  const publications=uid===null?sql("SELECT student,status,published_at FROM studio_works WHERE status IN ('published','pending')").all():sql("SELECT student,status,published_at FROM studio_works WHERE student=? AND status IN ('published','pending')").all(uid)
+  for(const x of publications){
+   if(x.status==='pending')pendingPublications.set(x.student,(pendingPublications.get(x.student)||0)+1)
+   else if(x.published_at!==null&&x.published_at<=at){if(!publicationDays.has(x.student))publicationDays.set(x.student,[]);publicationDays.get(x.student).push(brisbaneDay(at)-brisbaneDay(x.published_at))}
+  }
   const submitted=uid===null?sql('SELECT student,submitted,writer FROM challenge_work WHERE submitted IS NOT NULL AND submitted<=?').all(at):sql('SELECT student,submitted,writer FROM challenge_work WHERE student=? AND submitted IS NOT NULL AND submitted<=?').all(uid,at)
   for(const x of submitted){
    if(!challengeDays.has(x.student))challengeDays.set(x.student,[])
@@ -266,7 +271,7 @@ function report(summary=false,uid=null,at=now(),mail=false){
   }
   if(summary)for(const item of daily.values())rounds.push(item)
   const paragraphs=reportParagraphs(state,registered,at,mail),days=[...(log.length?[date(at)-date(log.at(-1).time)]:[]),...paragraphs.flatMap(r=>r.events.map(e=>e.day))]
-  return {lastDay:days.length?Math.min(...days):null,id,uid:p.id,name:p.name,username:p.username,classId:classIds.get(p.id)||0,band:Math.floor((p.year-3)/2),verified:p.verified,paused:p.paused,online:!!currentPresence(p.id),activity:currentPresence(p.id),rounds,paragraphs,challengeDays:challengeDays.get(p.id)||[],writerOfWeekCount:writerCounts.get(p.id)||0}
+  return {lastDay:days.length?Math.min(...days):null,id,uid:p.id,name:p.name,username:p.username,classId:classIds.get(p.id)||0,band:Math.floor((p.year-3)/2),verified:p.verified,paused:p.paused,online:!!currentPresence(p.id),activity:currentPresence(p.id),rounds,paragraphs,challengeDays:challengeDays.get(p.id)||[],writerOfWeekCount:writerCounts.get(p.id)||0,publicationDays:publicationDays.get(p.id)||[],pendingPublications:pendingPublications.get(p.id)||0}
  })
 }
 
