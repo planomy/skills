@@ -238,6 +238,8 @@ function report(summary=false,uid=null,at=now(),mail=false){
  const classIds=new Map(sql('SELECT student,class_id FROM student_classes').all().map(x=>[x.student,x.class_id]))
  if(!mail){
   const publications=uid===null?sql("SELECT student,status,published_at FROM studio_works WHERE status IN ('published','pending')").all():sql("SELECT student,status,published_at FROM studio_works WHERE student=? AND status IN ('published','pending')").all(uid)
+  const laterPending=uid===null?sql("SELECT w.student,count(*) n FROM studio_chapters c JOIN studio_works w ON w.id=c.work WHERE c.status='pending' AND w.status='published' GROUP BY w.student").all():sql("SELECT w.student,count(*) n FROM studio_chapters c JOIN studio_works w ON w.id=c.work WHERE c.status='pending' AND w.status='published' AND w.student=? GROUP BY w.student").all(uid)
+  for(const x of laterPending)pendingPublications.set(x.student,x.n)
   for(const x of publications){
    if(x.status==='pending')pendingPublications.set(x.student,(pendingPublications.get(x.student)||0)+1)
    else if(x.published_at!==null&&x.published_at<=at){if(!publicationDays.has(x.student))publicationDays.set(x.student,[]);publicationDays.get(x.student).push(brisbaneDay(at)-brisbaneDay(x.published_at))}
