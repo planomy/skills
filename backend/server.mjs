@@ -90,7 +90,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS login_aliases(
 )`)
 const groups=createAdminGroups(db,{clock:now})
 const avatars=createAvatars(db)
-const studio=createStudio(db,{clock:now})
+const studio=createStudio(db,{clock:now,avatar:avatars.get})
 function studentByLogin(login){
  return sql('SELECT * FROM students WHERE username=? OR id=(SELECT student FROM login_aliases WHERE username=?)').get(login,login)
 }
