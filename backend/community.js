@@ -76,7 +76,15 @@ async function cwLoad(view){
  catch(e){if(seq===cw.seq)cw.error=e.message}
  finally{if(seq===cw.seq){cw.loading=false;if(mode===view)draw(view)}}
 }
-function openHub(){cwLoad('hub')}
+const hubLibrary={works:[],loading:false,error:false,seq:0};
+async function hubLoadPublications(){
+ const seq=++hubLibrary.seq;hubLibrary.works=[];hubLibrary.loading=true;hubLibrary.error=false;
+ try{const data=await studioApi('latest');if(seq!==hubLibrary.seq)return;
+  hubLibrary.works=data.works.filter(w=>Number.isSafeInteger(w.id)&&w.id>0&&studioGenres.includes(w.genre)&&studioThemes.some(t=>t[0]===w.theme)).slice(0,4).map(w=>({...w,symbol:studioThemes.find(t=>t[0]===w.theme)?.[2]||'✦'}))
+ }catch{if(seq===hubLibrary.seq)hubLibrary.error=true}
+ finally{if(seq===hubLibrary.seq){hubLibrary.loading=false;if(mode==='hub'){const shelf=document.getElementById('hub-publications');if(shelf)shelf.outerHTML=hubPublications()}}}
+}
+function openHub(){hubLoadPublications();cwLoad('hub')}
 function openWeeklyChallenge(){cw.original=null;cwLoad('challenge').then(cwAcknowledgeFeedback)}
 async function cwOpenReturned(id){cw.selected=id;cw.original=null;await cwLoad('challenge');await cwAcknowledgeFeedback()}
 async function cwAcknowledgeFeedback(){const t=cwTask(),r=t?.work?.returned;if(mode!=='challenge'||!r?.unread)return;try{const result=await cwApi('feedback-seen',{id:t.id,returnedAt:r.at});t.work=result.work;if(mode==='challenge'&&cw.selected===t.id)draw('challenge')}catch{}}
@@ -202,33 +210,39 @@ function cwTrifecta(p){
 }
 function hubStreak(p){
  const n=Number(p?.streak||0),best=Number(p?.best||0),next=[2,4,8,10].find(x=>x>n);
- return '<section class="hub-panel hub-streak-panel"><div class=hub-stat-title><span class="hub-art hub-flame" aria-hidden=true></span><div><h3>Current streak</h3><small>Keep it going!</small></div></div><div class=hub-streak-main><div class=hub-number>'+n+' <span>'+ (n===1?'week':'weeks')+'</span></div><div class=hub-next><small>Personal best</small><b>'+best+' '+(best===1?'week':'weeks')+'</b></div></div><div class=hub-milestones>'+[2,4,8,10].map(x=>'<span class="'+(n>=x?'earned':'')+'">'+x+'w</span>').join('')+'</div><small class=hub-stat-foot>'+(next?'Next bonus at '+next+' weeks':'All streak milestones achieved!')+' · Breaks don’t count</small></section>';
+ return '<section class="hub-panel hub-streak-panel"><div class=hub-stat-title><span class="hub-art hub-flame" aria-hidden=true></span><div><h3>Current streak</h3></div></div><div class=hub-streak-main><div class=hub-number>'+n+' <span>'+ (n===1?'week':'weeks')+'</span></div><div class=hub-next><small>Personal best</small><b>'+best+' '+(best===1?'week':'weeks')+'</b></div></div><div class=hub-milestones>'+[2,4,8,10].map(x=>'<span class="'+(n>=x?'earned':'')+'">'+x+'w</span>').join('')+'</div><small class=hub-stat-foot>'+(next?'Next bonus at '+next+' weeks':'All streak milestones achieved!')+' · Breaks don’t count</small></section>';
 }
 function hubPoints(){
- return '<section class="hub-panel hub-points-panel"><div class=hub-stat-title><span class="hub-art hub-star" aria-hidden=true></span><div><h3>All-time points</h3><small>Every skill counts</small></div></div><div class=hub-number>'+ (stats(allLog())[2]+lifetimeParagraphPoints()+cw.total).toLocaleString('en-AU')+'</div><button class=hub-text-button onclick="openMyAchievements()">View certificates <span>›</span></button></section>';
+ return '<section class="hub-panel hub-points-panel"><div class=hub-stat-title><span class="hub-art hub-star" aria-hidden=true></span><div><h3>All-time points</h3></div></div><div class=hub-number>'+ (stats(allLog())[2]+lifetimeParagraphPoints()+cw.total).toLocaleString('en-AU')+'</div><button class=hub-text-button onclick="openMyAchievements()">View certificates <span>›</span></button></section>';
 }
-function hubHero(current){
- const title=current?current.title:'Ready to write, '+live.name.split(' ')[0]+'?';
- const details=current?current.spec.instructions.trim().replace(/\s+/g,' '):'Your next writing challenge is on its way. Build your confidence by practising your favourite skills.';
- const teaser=details.length>175?details.slice(0,172).replace(/\s+\S*$/,'')+'…':details;
- const image=current?current.spec?.image:'/assets/challenge-fallback-v1.webp';
- return '<section class="hub-hero'+(image?' has-stimulus':'')+'">'+(image?'<img class=hub-stimulus alt="" src="'+cwE(image)+'">':'<div class=hub-default-art aria-hidden=true></div>')+'<div class=hub-hero-shade></div><div class=hub-hero-content><div class=hub-kicker>'+ (current?'THIS WEEK’S CHALLENGE':'WEEKLY CHALLENGE')+'</div><h1>'+cwE(title)+'</h1><p>'+cwE(teaser)+'</p>'+(current?'<small class=hub-hero-detail>'+cwE(current.genre)+' · '+current.spec.min+'–'+current.spec.max+' words · '+current.spec.skills.length+' skills · Closes '+cwDate(current.close)+'</small>':'')+'<div class=hub-hero-actions><button class=hub-hero-button onclick="'+(current?'openWeeklyChallenge()':'draw(0)')+'">'+(current?(current.work?.submitted?'View submission':current.work?.body?'Continue challenge':'Start challenge'):'Explore skills')+' <span>→</span></button>'+(current?'<span class=hub-hero-points>+200 points for submission</span>':'<span class=hub-hero-points>Earn points as you practise</span>')+'</div></div></section>';
+function hubHero(){
+ const first=String(live.name||'').trim().split(/\s+/)[0]||'writer';
+ return '<section class="hub-hero hub-welcome has-stimulus"><img class=hub-stimulus alt="" src="/assets/challenge-fallback-v1.webp"><div class=hub-hero-shade></div><div class=hub-hero-content><h1>Welcome back, '+cwE(first)+'.</h1><p>Let your imagination run wild.</p><div class=hub-hero-actions><button class=hub-hero-button onclick="hubNewWriting()">'+ssIcon('challenge')+' New writing</button><button class=hub-hero-secondary onclick="openDiscover()">Explore publications <span>→</span></button></div></div></section>';
+}
+async function hubNewWriting(){await openStudio();if(mode==='studio'&&!studioState.work&&!studioState.error&&!studioState.loading)await studioNew()}
+function hubPublications(){
+ const books=hubLibrary.works;
+ return '<section id=hub-publications class=hub-publications><div class=hub-section-head><h2>Latest publications</h2><button class=hub-text-button onclick="openDiscover()">View all <span>→</span></button></div>'+(hubLibrary.loading?'<p class=hub-shelf-empty role=status>Loading publications…</p>':hubLibrary.error?'<p class=hub-shelf-empty role=status>Publications unavailable.</p>':books.length?'<div class=hub-books>'+books.map(w=>'<button class=hub-book type=button onclick="openDiscover('+w.id+')">'+discoverCover(w)+'<span class=hub-book-caption><b>'+cwE(w.title)+'</b><small>'+cwE(w.author)+'</small></span></button>').join('')+'</div>':'<div class=hub-shelf-empty>'+ssIcon('book')+'<span>No publications yet</span></div>')+'</section>';
+}
+function hubChallenge(current){
+ const details=current?.spec?.instructions?.trim().replace(/\s+/g,' ')||'',teaser=details.length>95?details.slice(0,92).replace(/\s+\S*$/,'')+'…':details;
+ return '<section class="hub-panel hub-feature-challenge"><div class=hub-card-title>'+hubIcon('target')+'<h3>Weekly Challenge</h3></div>'+(current?'<div class=hub-challenge-body>'+(current.spec?.image?'<img src="'+cwE(current.spec.image)+'" alt="" loading="lazy">':'')+'<div><h4>'+cwE(current.title)+'</h4>'+(teaser?'<p>'+cwE(teaser)+'</p>':'')+'<small>'+cwE(current.genre)+' · '+current.spec.min+'–'+current.spec.max+' words · Closes '+cwDate(current.close)+'</small></div></div><div class=hub-challenge-actions><button class=blue onclick="openWeeklyChallenge()">'+(current.work?.submitted?'View submission':current.work?.body?'Continue challenge':'Start challenge')+'</button><small>+200 points</small></div>':'<div class=hub-empty><p>No challenge this week.</p><button class=hub-text-button onclick="draw(0)">Explore skills <span>→</span></button></div>')+'</section>';
 }
 function hubRecognition(writers){
- return '<section class="hub-panel hub-writer"><h3>Writer of the Week</h3><div class=hub-writer-body><span class=hub-trophy aria-hidden=true></span><div>'+(writers.length?writers.map(w=>'<div class=hub-winner><b class=hub-ribbon>'+(w.avatar&&typeof avatarCanvas==='function'?avatarCanvas(w.avatar,'hub-winner-avatar'):'')+cwE(w.first)+'</b><small>Year '+w.year+'</small><p>'+cwE(w.note||'Congratulations on your writing!')+'</p></div>').join(''):'<div class=hub-winner><b>Our next featured writer</b><p>Exceptional writing will be celebrated here.</p></div>')+'</div></div></section>';
+ return '<section class="hub-panel hub-writer"><h3>Writer of the Week</h3><div class=hub-writer-body><span class=hub-trophy aria-hidden=true>'+ssIcon('achievements')+'</span><div>'+(writers.length?writers.map(w=>'<div class=hub-winner><b class=hub-ribbon>'+(w.avatar&&typeof avatarCanvas==='function'?avatarCanvas(w.avatar,'hub-winner-avatar'):'')+cwE(w.first)+'</b><small>Year '+w.year+'</small><p>'+cwE(w.note||'Congratulations on your writing!')+'</p></div>').join(''):'<div class=hub-winner><b>Our next featured writer</b></div>')+'</div></div></section>';
 }
 function hubEvents(events){
- return '<section class="hub-panel hub-notice"><div class=hub-card-title>'+hubIcon('calendar')+'<h3>Upcoming Events</h3></div>'+(events.length?events.map(e=>'<article class=hub-event><div class=hub-event-date><small>'+new Date(e.date+'T00:00:00Z').toLocaleString('en-AU',{month:'short',timeZone:'UTC'})+'</small><b>'+Number(e.date.slice(-2))+'</b></div><div><h4>'+cwE(e.title)+'</h4><small>'+cwE(e.time)+'</small>'+(e.body?'<p class=cw-pre>'+cwE(e.body)+'</p>':'')+(e.link?'<a class=hub-ticket href="'+cwE(e.link)+'" target="_blank" rel="noopener noreferrer">Book tickets ↗</a><small class=hub-parent>Ask a parent or carer to book.</small>':'')+'</div></article>').join(''):'<div class=hub-empty><p>No upcoming events.</p><small>Workshops and competitions will appear here.</small></div>')+'</section>';
+ return '<section class="hub-panel hub-notice"><div class=hub-card-title>'+hubIcon('calendar')+'<h3>Upcoming Events</h3></div>'+(events.length?events.map(e=>'<article class=hub-event><div class=hub-event-date><small>'+new Date(e.date+'T00:00:00Z').toLocaleString('en-AU',{month:'short',timeZone:'UTC'})+'</small><b>'+Number(e.date.slice(-2))+'</b></div><div><h4>'+cwE(e.title)+'</h4><small>'+cwE(e.time)+'</small>'+(e.body?'<p class=cw-pre>'+cwE(e.body)+'</p>':'')+(e.link?'<a class=hub-ticket href="'+cwE(e.link)+'" target="_blank" rel="noopener noreferrer">Book tickets ↗</a><small class=hub-parent>Ask a parent or carer to book.</small>':'')+'</div></article>').join(''):'<div class=hub-empty><p>No upcoming events.</p></div>')+'</section>';
 }
 function hubAnnouncements(ann){
- return '<section class="hub-panel hub-notice"><div class=hub-card-title>'+hubIcon('megaphone')+'<h3>Announcements</h3></div>'+(ann.length?ann.map(a=>'<article class=hub-announcement>'+(a.pinned?'<small>PINNED</small>':'')+'<h4>'+cwE(a.title)+'</h4><p class=cw-pre>'+cwE(a.body)+'</p></article>').join(''):'<div class=hub-empty><p>You’re all caught up.</p><small>News and important messages will appear here.</small></div>')+'</section>';
+ return '<section class="hub-panel hub-notice"><div class=hub-card-title>'+hubIcon('megaphone')+'<h3>Announcements</h3></div>'+(ann.length?ann.map(a=>'<article class=hub-announcement>'+(a.pinned?'<small>PINNED</small>':'')+'<h4>'+cwE(a.title)+'</h4><p class=cw-pre>'+cwE(a.body)+'</p></article>').join(''):'<div class=hub-empty><p>You’re all caught up.</p></div>')+'</section>';
 }
 function hubShowcase(show){
- return '<section class=hub-showcase><div class=hub-showcase-head>'+ssIcon('book')+'<h2>Writing Showcase</h2><span>Great writing from our students</span>'+(show.length?'<small>'+show.length+' '+(show.length===1?'piece':'pieces')+'</small>':'')+'</div>'+(show.length?show.map(w=>'<article class=hub-show-piece><div class=hub-show-main><div class=hub-show-author><span class=hub-author-avatar aria-hidden=true>'+(w.avatar&&typeof avatarCanvas==='function'?avatarCanvas(w.avatar):cwE(ssInitials(w.first)))+'</span><h3>'+cwE(w.first)+'</h3><small>Year '+w.year+'</small><span class=hub-show-tag>'+cwE(w.title)+'</span></div><div class=hub-show-writing>'+cwMarked(w.body,w.marks,w.skills,w.reactions||[])+'</div><div class=hub-show-skills><h4>Writing skills used</h4>'+cwLegend(w.skills)+'</div></div>'+(w.note?'<div class=hub-feedback>'+ssIcon('chat')+'<b>Feedback:</b><span class=cw-pre>'+cwE(w.note)+'</span></div>':'')+'</article>').join(''):'<div class=hub-show-empty>'+ssIcon('book')+'<div><h3>Our students’ writing belongs here.</h3><p>Selected paragraphs, highlighted skills and teacher feedback will appear when work is published.</p></div></div>')+'</section>';
+ return '<section class=hub-showcase><div class=hub-showcase-head>'+ssIcon('book')+'<h2>Writing Showcase</h2>'+(show.length?'<small>'+show.length+' '+(show.length===1?'piece':'pieces')+'</small>':'')+'</div>'+(show.length?show.map(w=>'<article class=hub-show-piece><div class=hub-show-main><div class=hub-show-author><span class=hub-author-avatar aria-hidden=true>'+(w.avatar&&typeof avatarCanvas==='function'?avatarCanvas(w.avatar):cwE(ssInitials(w.first)))+'</span><h3>'+cwE(w.first)+'</h3><small>Year '+w.year+'</small><span class=hub-show-tag>'+cwE(w.title)+'</span></div><div class=hub-show-writing>'+cwMarked(w.body,w.marks,w.skills,w.reactions||[])+'</div><div class=hub-show-skills><h4>Writing skills used</h4>'+cwLegend(w.skills)+'</div></div>'+(w.note?'<div class=hub-feedback>'+ssIcon('chat')+'<b>Feedback:</b><span class=cw-pre>'+cwE(w.note)+'</span></div>':'')+'</article>').join(''):'<div class=hub-show-empty>'+ssIcon('book')+'<div><h3>No featured writing yet.</h3></div></div>')+'</section>';
 }
 function cwHub(){
  const data=cw.data,p=data?.progress,current=data?.tasks.find(t=>t.current),posts=data?.posts||[],show=data?.showcased||[],ann=posts.filter(x=>x.kind==='announcement'),events=posts.filter(x=>x.kind==='event'),writers=show.filter(x=>x.writer);
- return '<div class=hub-layout>'+cwStatus()+(data?.tasks.filter(t=>t.work?.returned?.unread).map(t=>'<section class=cw-return-notice><div><b>Your writing has been marked!</b><small>'+cwE(t.title)+'</small></div>'+btn('View feedback','cwOpenReturned('+t.id+')','blue')+'</section>').join('')||'')+hubHero(current)+'<div class=hub-stat-grid>'+cwTrifecta(p)+hubStreak(p)+hubPoints()+'</div><div class=hub-community-grid>'+hubRecognition(writers)+hubEvents(events)+hubAnnouncements(ann)+'</div>'+hubShowcase(show.filter(w=>w.showcase))+'</div>';
+ return '<div class=hub-layout>'+cwStatus()+(data?.tasks.filter(t=>t.work?.returned?.unread).map(t=>'<section class=cw-return-notice><div><b>Your writing has been marked!</b><small>'+cwE(t.title)+'</small></div>'+btn('View feedback','cwOpenReturned('+t.id+')','blue')+'</section>').join('')||'')+hubHero()+hubPublications()+'<div class=hub-feature-grid>'+hubRecognition(writers)+hubChallenge(current)+'</div><div class=hub-section-head><h2>My progress</h2></div><div class=hub-stat-grid>'+cwTrifecta(p)+hubStreak(p)+hubPoints()+'</div><div class=hub-community-grid>'+hubEvents(events)+hubAnnouncements(ann)+'</div>'+hubShowcase(show.filter(w=>w.showcase))+'</div>';
 }
 function cwKey(id){return 'skillsChallenge:'+live.uid+':'+id}
 function cwPersist(draft){try{localStorage.setItem(cwKey(draft.id),JSON.stringify({revision:draft.revision,body:draft.body,marks:draft.marks}))}catch{}}
@@ -734,16 +748,18 @@ const discoverMessages=['Your ending was brilliant!','I could really picture the
 const discoverState={genre:'All',query:'',book:null,feedback:new Map()};
 function discoverInstallStyle(){
  if(document.getElementById('discover-style'))return;
- const style=document.createElement('style');style.id='discover-style';style.textContent=DISCOVER_CSS;document.head.append(style);
+ const style=document.createElement('style');style.id='discover-style';style.textContent=DISCOVER_CSS+'\n'+DISCOVER_CSS.split('\n').filter(line=>/^#dc-root \.dc-[a-z]+\{--dc-accent:/.test(line)).map(line=>line.replace('#dc-root','.hub-books')).join('\n');document.head.append(style);
 }
-async function openDiscover(){
+async function openDiscover(publicationId=null){
  if(!live||live.admin)return;
  const seq=discoverState.seq=(discoverState.seq||0)+1;
+ if(publicationId!==null){discoverState.genre='All';discoverState.query=''}
  discoverState.book=null;discoverBooks.splice(discoverSampleCount);discoverState.libraryStatus='Loading student publications…';draw('discover');window.scrollTo(0,0);
  try{
   const result=await studioApi('library');if(seq!==discoverState.seq)return;
   for(const w of result.works){if(!studioGenres.includes(w.genre)||!studioThemes.some(t=>t[0]===w.theme))continue;discoverBooks.push({...w,real:true,symbol:studioThemes.find(t=>t[0]===w.theme)?.[2]||'✦'})}
   discoverState.libraryStatus='';
+  if(publicationId!==null&&mode==='discover'){const idx=discoverBooks.findIndex(w=>w.real&&w.id===publicationId);if(idx>=0)discoverRead(idx);else discoverState.libraryStatus='This publication is no longer available.'}
  }catch(e){if(seq===discoverState.seq)discoverState.libraryStatus='Student publications unavailable: '+e.message}
  finally{if(seq===discoverState.seq&&mode==='discover'&&discoverState.book===null){discoverRefreshResults();const status=document.getElementById('dc-library-status');if(status)status.textContent=discoverState.libraryStatus}}
 }
