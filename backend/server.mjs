@@ -231,6 +231,13 @@ function reportParagraphs(state,registered,at=now(),mail=false){
   return [{band:b,genre:k%4,set:Math.floor(k/4),total,done,checked,first,points,events}]
  }))
 }
+// An actionable queue count, not a count of accounts awaiting email activation.
+function adminWaitingCounts(){
+ const challenges=sql("SELECT count(*) n FROM challenge_work w JOIN challenges c ON c.id=w.challenge WHERE w.submitted IS NOT NULL AND w.returned_at IS NULL AND w.archived=0").get().n
+ const publications=sql("SELECT count(*) n FROM studio_works WHERE status='pending'").get().n+sql("SELECT count(*) n FROM studio_chapters c JOIN studio_works w ON w.id=c.work WHERE c.status='pending' AND w.status='published'").get().n
+ const profiles=sql("SELECT count(*) n FROM studio_profiles WHERE status='pending'").get().n
+ return {at:now(),menu:{8:challenges+publications+profiles},challenges,publications,profiles}
+}
 function report(summary=false,uid=null,at=now(),mail=false){
  const extra=JSON.parse(setting("packs")||"[]")
  // Count submitted weekly challenges once per roster request using the same Brisbane calendar days.
@@ -414,7 +421,7 @@ const server=http.createServer(async(req,res)=>{
   }
   if(req.method==='GET'&&path==='/'){
    if(new URL(req.url,'http://localhost').searchParams.get('account')==='1'||!admin&&!active)return reply(authPage,200,true)
-   const info=admin?{admin:true,owner,adminName:teacher?.name||'Admin',adminTeacherId:teacher?.id||0,groups:visibleGroups(),roster:report(true),ready:mailReady,...(owner?{backup:backups.status()}:{})}:{name:user.name,band:Math.floor((user.year-3)/2),uid:user.id,avatar:avatars.get(user.id),state:JSON.parse(user.state),rev:user.revision,lastSaveId:sql('SELECT save_id FROM save_receipts WHERE student=? AND revision=?').get(user.id,user.revision)?.save_id||null}
+   const info=admin?{admin:true,owner,adminName:teacher?.name||'Admin',adminTeacherId:teacher?.id||0,groups:visibleGroups(),roster:report(true),waiting:adminWaitingCounts(),ready:mailReady,...(owner?{backup:backups.status()}:{})}:{name:user.name,band:Math.floor((user.year-3)/2),uid:user.id,avatar:avatars.get(user.id),state:JSON.parse(user.state),rev:user.revision,lastSaveId:sql('SELECT save_id FROM save_receipts WHERE student=? AND revision=?').get(user.id,user.revision)?.save_id||null}
    info.packs=JSON.parse(setting('packs')||'[]')
    return reply(app.replace('<script>',()=>'<script>window.LAB='+safe(info)+';'),200,true)
   }
@@ -432,16 +439,20 @@ const server=http.createServer(async(req,res)=>{
    sql('DELETE FROM tokens WHERE hash=?').run(sid)
    res.setHeader('Set-Cookie',cookieValue('',0));return reply({})
   }
+  if(path==='/api/admin-waiting'){
+   check(admin,'Teacher access required',403)
+   return reply({waiting:adminWaitingCounts()})
+  }
   if(path==='/api/studio'){
    check(admin||active,'Sign in to scribblab.',403)
-   return reply(admin?studio.adminAction(b):studio.studentAction(b,user))
+   return reply(admin?{...studio.adminAction(b),waiting:adminWaitingCounts()}:studio.studentAction(b,user))
   }
   if(path==='/api/community'){
    check(admin||active,'Sign in to scribblab.',403)
    if(admin&&(b.action==='purge-archived'||b.action==='delete-tasks'&&b.mode==='purge'))check(owner,'Only the owner can permanently delete student writing and rewards.',403)
    const result=admin?community.adminAction(b):community.studentAction(b,user)
-   if(admin&&b.action==='submissions')return reply({...result,groups:visibleGroups(),rows:result.rows.map(w=>({...w,classId:groups.classForStudent(w.student)}))})
-   return reply(result)
+   if(admin&&b.action==='submissions')return reply({...result,waiting:adminWaitingCounts(),groups:visibleGroups(),rows:result.rows.map(w=>({...w,classId:groups.classForStudent(w.student)}))})
+   return reply(admin?{...result,waiting:adminWaitingCounts()}:result)
   }
   if(path==='/api/presence'){
    check(active,'Student access required',403)
@@ -490,7 +501,7 @@ const server=http.createServer(async(req,res)=>{
   }
   if(path==='/api/roster'){
    check(admin,'Teacher access required',403)
-   return reply({roster:report(b.summary===true),groups:visibleGroups()})
+   return reply({roster:report(b.summary===true),groups:visibleGroups(),waiting:adminWaitingCounts()})
   }
   if(path==='/api/avatar'){
    check(active,'Student access required',403)
