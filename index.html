@@ -1095,7 +1095,7 @@ function completionBar(run) {
   const nextLabel = nextSet2(run)?'Next set: '+bank[run.i].name+' · Set 2':unseenSkillSet(run) >= 0 ? 'Next set: ' + bank[unseenSkillSet(run)].name : 'Next set: Mixed practice'
   return '<section class=completion aria-label="Set complete"><p><strong>Set complete</strong><br>'+
     first+' of '+run.rows.length+' right first try · '+points+' points earned'+(run.retryOutcome?'<br>Round '+run.retry+' · '+(run.retryOutcome.after>run.retryOutcome.before?'Improved from '+run.retryOutcome.before+'% to '+run.retryOutcome.after+'%':'Best result remains '+run.retryOutcome.before+'%'):'')+'</p>'+
-    '<div class=completion-actions>'+btn('Home','draw(0);focusScreen()')+
+    '<div class=completion-actions>'+btn('Back to skills','draw(0);focusScreen()')+
     '<button class=blue title="'+nextLabel+'" onclick="nextPractice()">Move on →</button></div></section>'
 }
 d.rounds ??= {}
