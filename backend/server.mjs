@@ -367,6 +367,12 @@ const server=http.createServer(async(req,res)=>{
   const visibleGroups=()=>groups.classes().map(g=>owner?g:(({code,...rest})=>rest)(g))
   const user=session?.user>0?getUser(session.user):null
   const active=user?.verified&&!user.paused
+  if(req.method==='GET'&&/^\/api\/studio-cover\/[1-9]\d*\.png$/.test(path)){
+   check(admin||active,'Sign in to view covers.',403)
+   const id=Number(path.split('/').at(-1).split('.')[0]),image=studio.coverImage(id,active?user:null,admin)
+   res.writeHead(200,{'Content-Type':'image/png','Content-Length':image.length,'Cache-Control':'no-store'})
+   return res.end(image)
+  }
   if(req.method==='GET'&&/^\/api\/weekly-certificate\/[1-9]\d*\/[0-9]+\.pdf$/.test(path)){
    check(admin,'Teacher access required',403)
    const [, , ,uid,index]=path.split('/')
