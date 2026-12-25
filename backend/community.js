@@ -1081,7 +1081,24 @@ async function authorReviewDecision(action){
 }
 
 const studioReview={works:[],busy:false,error:'',selected:null}
-function studioReviewEntry(){return '<section class=cw-card><div class=cw-actions><h3>Student publications</h3>'+btn('Review publications','studioReviewOpen()','blue')+btn('Review author profiles','authorReviewOpen()','')+'</div></section>'}
+function adminWaitingNumber(key){
+ const v=key.startsWith('menu:')?live?.waiting?.menu?.[key.slice(5)]:live?.waiting?.[key];
+ return Number.isSafeInteger(v)&&v>0?v:0
+}
+function adminWaitingBadge(key){
+ const n=adminWaitingNumber(key);
+ return '<span class=admin-waiting-count data-admin-waiting="'+key+'" aria-hidden=true '+(n?'':'hidden')+'>'+(n||'')+'</span>'
+}
+function applyAdminWaiting(waiting){
+ if(!live?.admin||!waiting||!Number.isFinite(waiting.at)||waiting.at<(live.waiting?.at||0))return;
+ live.waiting=waiting;
+ // Update just the counters; never replace an open teacher review editor.
+ document.querySelectorAll('[data-admin-waiting]').forEach(el=>{
+  const n=adminWaitingNumber(el.dataset.adminWaiting);el.textContent=String(n||'');el.hidden=!n;
+  const button=el.closest('button');if(button){if(n)button.setAttribute('aria-description',n+' awaiting review');else button.removeAttribute('aria-description')}
+ })
+}
+function studioReviewEntry(){return '<section class=cw-card><div class=cw-actions><h3>Student publications</h3>'+btn('Review publications'+adminWaitingBadge('publications'),'studioReviewOpen()','blue')+btn('Review author profiles'+adminWaitingBadge('profiles'),'authorReviewOpen()','')+'</div></section>'}
 async function studioReviewOpen(){
  if(!live?.admin||studioReview.busy)return;
  studioInstallStyle();studioReview.error='';studioReview.selected=null;studioReview.busy=true;studioReviewRender(true);
