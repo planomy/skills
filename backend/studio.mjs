@@ -10,7 +10,8 @@ const words=s=>(s.trim().match(/\S+/gu)||[]).length
 const hasCover=r=>!!(r.has_cover||r.cover)
 const publicEntry=r=>({hasCover:hasCover(r),id:r.id,title:r.title,body:r.body,genre:r.genre,theme:r.theme,author:r.alias,publishedAt:r.published_at})
 const privateEntry=r=>({hasCover:hasCover(r),id:r.id,title:r.title,body:r.body,genre:r.genre,theme:r.theme,status:r.status,revision:r.revision,updatedAt:r.updated_at,publishedAt:r.published_at,note:r.note})
-export function createStudio(db,{clock=Date.now}={}){
+export const profileFields=['genre','favourite','superpower','inspiration','world','project','threeWords','bio']
+export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
  db.exec(`
  CREATE TABLE IF NOT EXISTS studio_aliases(student INTEGER PRIMARY KEY REFERENCES students(id), alias TEXT NOT NULL UNIQUE);
  CREATE TABLE IF NOT EXISTS studio_works(
@@ -18,6 +19,11 @@ export function createStudio(db,{clock=Date.now}={}){
   title TEXT NOT NULL DEFAULT '',body TEXT NOT NULL DEFAULT '',genre TEXT NOT NULL,
   theme TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','pending','published')),
   revision INTEGER NOT NULL DEFAULT 0,updated_at INTEGER NOT NULL,published_at INTEGER,note TEXT NOT NULL DEFAULT ''
+ );
+ CREATE TABLE IF NOT EXISTS studio_profiles(
+  student INTEGER PRIMARY KEY REFERENCES students(id), draft TEXT NOT NULL DEFAULT '{}',
+  approved TEXT, status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','pending','published')),
+  revision INTEGER NOT NULL DEFAULT 0, note TEXT NOT NULL DEFAULT '', updated_at INTEGER NOT NULL
  );
  CREATE INDEX IF NOT EXISTS studio_student ON studio_works(student,updated_at DESC);
  CREATE INDEX IF NOT EXISTS studio_status ON studio_works(status,published_at DESC);
@@ -41,12 +47,34 @@ export function createStudio(db,{clock=Date.now}={}){
  function current(row,b){
   check(validRevision(b.revision)&&row.revision===b.revision,'This piece has changed elsewhere. Copy any unsaved writing before reloading.',409)
  }
+ function profile(uid){
+  const r=sql('SELECT * FROM studio_profiles WHERE student=?').get(uid)
+  return {answers:r?JSON.parse(r.draft):{},status:r?.status||'draft',revision:r?.revision||0,note:r?.note||'',hasApproved:!!r?.approved}
+ }
+ function cleanProfile(b){
+  check(b.answers&&typeof b.answers==='object'&&!Array.isArray(b.answers),'Invalid profile.')
+  const answers={}
+  for(const key of profileFields){
+   const value=b.answers[key]??''
+   check(text(value,key==='bio'?1500:120),'Check the length of your answers.')
+   answers[key]=value.trim()
+  }
+  check(words(answers.bio)<=100,'About me must be 100 words or fewer.')
+  return answers
+ }
+ function publicProfile(id){
+  check(safeId(id),'Author not found.',404)
+  const r=sql("SELECT w.student,a.alias,p.approved FROM studio_works w JOIN students s ON s.id=w.student JOIN studio_aliases a ON a.student=w.student LEFT JOIN studio_profiles p ON p.student=w.student WHERE w.id=? AND w.status='published' AND s.verified=1 AND s.paused=0").get(id)
+  check(r,'Author not found.',404)
+  const works=sql("SELECT id,title,genre,theme,published_at,cover IS NOT NULL AS has_cover FROM studio_works WHERE student=? AND status='published' ORDER BY published_at DESC,id DESC").all(r.student).map(w=>{const out=publicEntry({...w,alias:r.alias});delete out.body;return out})
+  return {author:r.alias,avatar:avatar(r.student),answers:r.approved?JSON.parse(r.approved):null,works}
+ }
  function list(uid){return {alias:alias(uid),works:sql('SELECT id,title,genre,theme,status,revision,updated_at,published_at,note,cover IS NOT NULL AS has_cover FROM studio_works WHERE student=? ORDER BY updated_at DESC,id DESC').all(uid).map(privateEntry)}}
  function library(latest=false){
-  const rows=sql(`SELECT w.id,w.title,${latest?'':'w.body,'}w.genre,w.theme,w.published_at,a.alias,w.cover IS NOT NULL AS has_cover
+  const rows=sql(`SELECT w.student,w.id,w.title,${latest?'':'w.body,'}w.genre,w.theme,w.published_at,a.alias,w.cover IS NOT NULL AS has_cover
     FROM studio_works w JOIN studio_aliases a ON a.student=w.student JOIN students s ON s.id=w.student
     WHERE w.status='published' AND s.verified=1 AND s.paused=0 ORDER BY w.published_at DESC,w.id DESC LIMIT ${latest?4:100}`).all()
-  return {works:rows.map(r=>{const entry=publicEntry(r);if(latest)delete entry.body;return entry})}
+  return {works:rows.map(r=>{const entry=publicEntry(r);if(latest)delete entry.body;else entry.avatar=avatar(r.student);return entry})}
  }
  function coverImage(id,user,admin){
   check(safeId(id),'Cover not found.',404)
@@ -68,6 +96,27 @@ export function createStudio(db,{clock=Date.now}={}){
  function studentAction(b,user){
   const uid=user.id
   switch(b.action){
+   case 'profile-get':return {profile:profile(uid)}
+   case 'author-profile':return publicProfile(b.id)
+   case 'profile-save':case 'profile-submit':{
+    const p=profile(uid);current(p,b)
+    check(p.status!=='pending','Withdraw your profile before editing.',409)
+    const answers=cleanProfile(b),submit=b.action==='profile-submit'
+    if(submit){check(Object.values(answers).some(Boolean),'Answer at least one question.');check(b.acknowledged===true,'Confirm there are no personal or contact details.')}
+    alias(uid)
+    sql("INSERT INTO studio_profiles(student,draft,status,revision,updated_at) VALUES(?,?,?,1,?) ON CONFLICT(student) DO UPDATE SET draft=excluded.draft,status=excluded.status,revision=studio_profiles.revision+1,updated_at=excluded.updated_at").run(uid,JSON.stringify(answers),submit?'pending':'draft',clock())
+    return {profile:profile(uid)}
+   }
+   case 'profile-withdraw':{
+    const p=profile(uid);current(p,b);check(p.status==='pending','Profile is not awaiting review.',409)
+    sql("UPDATE studio_profiles SET status='draft',revision=revision+1,updated_at=? WHERE student=?").run(clock(),uid)
+    return {profile:profile(uid)}
+   }
+   case 'profile-hide':{
+    const p=profile(uid);current(p,b);check(p.hasApproved,'No published profile.',409)
+    sql("UPDATE studio_profiles SET approved=NULL,status='draft',revision=revision+1,updated_at=? WHERE student=?").run(clock(),uid)
+    return {profile:profile(uid)}
+   }
    case 'list':return list(uid)
    case 'library':return library()
    case 'latest':return library(true)
@@ -109,6 +158,26 @@ export function createStudio(db,{clock=Date.now}={}){
   }
  }
  function adminAction(b){
+  if(b.action==='profile-queue'){
+   return {profiles:sql("SELECT p.student,p.draft,p.approved,p.status,p.revision,p.note,a.alias,s.name student_name FROM studio_profiles p JOIN studio_aliases a ON a.student=p.student JOIN students s ON s.id=p.student WHERE p.status='pending' OR p.approved IS NOT NULL ORDER BY CASE p.status WHEN 'pending' THEN 0 ELSE 1 END,p.updated_at DESC").all().map(r=>({id:r.student,answers:JSON.parse(r.draft),approved:r.approved?JSON.parse(r.approved):null,status:r.status,revision:r.revision,studentName:r.student_name,author:r.alias,note:r.note}))}
+  }
+  if(['profile-approve','profile-return','profile-remove'].includes(b.action)){
+   check(safeId(b.id),'Profile not found.',404)
+   const r=sql('SELECT p.*,s.verified,s.paused FROM studio_profiles p JOIN students s ON s.id=p.student WHERE p.student=?').get(b.id)
+   check(r,'Profile not found.',404);current(r,b)
+   if(b.action==='profile-approve'){
+    check(r.status==='pending'&&r.verified&&!r.paused,'Only pending profiles from active students can be approved.',409)
+    check(b.reviewed===true,'Confirm that you have reviewed the profile for personal information.')
+    sql("UPDATE studio_profiles SET approved=draft,status='published',note='',revision=revision+1,updated_at=? WHERE student=?").run(clock(),b.id)
+   }else if(b.action==='profile-return'){
+    check(r.status==='pending','Profile is not awaiting review.',409);check(text(b.note,1000),'Feedback is too long.')
+    sql("UPDATE studio_profiles SET status='draft',note=?,revision=revision+1,updated_at=? WHERE student=?").run(b.note.trim(),clock(),b.id)
+   }else{
+    check(r.approved!==null,'No published profile.',409)
+    sql("UPDATE studio_profiles SET approved=NULL,status=CASE WHEN status='published' THEN 'draft' ELSE status END,revision=revision+1,updated_at=? WHERE student=?").run(clock(),b.id)
+   }
+   return {ok:true}
+  }
   if(b.action==='queue'){
    return {works:sql(`SELECT w.*,a.alias,s.name student_name FROM studio_works w JOIN studio_aliases a ON a.student=w.student JOIN students s ON s.id=w.student
    WHERE w.status IN ('pending','published') ORDER BY CASE w.status WHEN 'pending' THEN 0 ELSE 1 END,w.updated_at DESC LIMIT 200`).all().map(r=>({...privateEntry(r),author:r.alias,studentName:r.student_name}))}
