@@ -287,7 +287,13 @@ try{
 
  // Marking layout fixture: short/long names, selected row and internal scrollbar.
  const teacherMenu=admin.locator('nav[aria-label="Teacher menu"]')
- assert.deepEqual(await teacherMenu.locator('button').allTextContents(),['Overview','Students','Results','Activities','Home Setup','Submissions','Mailouts','Classes','Teachers','Accounts'])
+ const waitingBadge=teacherMenu.getByRole('button',{name:'Submissions',exact:true}).locator('.admin-waiting-count')
+ assert.equal(await waitingBadge.innerText(),'2')
+ assert.equal(await teacherMenu.locator('.admin-waiting-count:visible').count(),1)
+ const studentWaiting=await student.request.post(app.origin+'/api/admin-waiting',{headers:{origin:app.origin,'content-type':'application/json'},data:{}})
+ assert.equal(studentWaiting.status(),403)
+
+ assert.deepEqual(await teacherMenu.locator('.teacher-nav-label').allTextContents(),['Overview','Students','Results','Activities','Home Setup','Submissions','Mailouts','Classes','Teachers','Accounts'])
  // Create a teacher login with a one-time invitation, and assign an existing student to a class.
  const adminApi=async(body)=>{const res=await admin.request.post(app.origin+'/api/admin-groups',{headers:{origin:app.origin,'content-type':'application/json'},data:body});assert.equal(res.status(),200);return res.json()}
  let groupState=await adminApi({action:'view'})
@@ -321,7 +327,7 @@ try{
  assert.equal(await evalPage(secondBrowser,()=>LAB.adminName),'Second Teacher')
  assert.equal(await evalPage(secondBrowser,()=>LAB.owner),false)
  assert.equal(await evalPage(secondBrowser,()=>Object.hasOwn(LAB,'backup')||Object.hasOwn(LAB,'code')||LAB.groups.some(g=>Object.hasOwn(g,'code'))),false)
- assert.deepEqual(await secondBrowser.locator('nav[aria-label="Teacher menu"] button').allTextContents(),['Overview','Students','Results','Activities','Home Setup','Submissions','Mailouts'])
+ assert.deepEqual(await secondBrowser.locator('nav[aria-label="Teacher menu"] .teacher-nav-label').allTextContents(),['Overview','Students','Results','Activities','Home Setup','Submissions','Mailouts'])
  const teacherApi=async(path,data,expected=403)=>{
   const res=await secondBrowser.request.post(app.origin+'/api/'+path,{headers:{origin:app.origin,'content-type':'application/json'},data});assert.equal(res.status(),expected,path+' '+JSON.stringify(data));return res.json()
  }
@@ -392,6 +398,7 @@ try{
  await admin.locator('#author-reviewed').check()
  await admin.getByRole('button',{name:'Approve profile',exact:true}).click()
  await admin.locator('.author-review-list button').filter({hasText:'Published'}).waitFor()
+ assert.equal(await waitingBadge.innerText(),'1')
  await admin.locator('dialog').getByRole('button',{name:'Close',exact:true}).click()
  await admin.getByRole('button',{name:'Review publications',exact:true}).click()
  await admin.locator('.st-review-list button').filter({hasText:'The Lantern'}).click()
@@ -399,6 +406,7 @@ try{
  await admin.locator('#st-reviewed').check()
  await admin.getByRole('button',{name:'Approve & publish',exact:true}).click()
  await admin.locator('.st-review-list button').filter({hasText:'The Lantern'}).waitFor()
+ assert.equal(await waitingBadge.isVisible(),false)
  await admin.locator('dialog').getByRole('button',{name:'Close',exact:true}).click()
  await teacherMenu.getByRole('button',{name:'Overview',exact:true}).click()
  await poll(admin,()=>document.querySelector('.overview-cards button[onclick*="studioReviewOpen"] b')?.textContent==='1')
@@ -438,10 +446,12 @@ try{
  await teacherMenu.getByRole('button',{name:'Submissions',exact:true}).click()
  await admin.getByRole('button',{name:'Review publications',exact:true}).click()
  await admin.locator('.st-review-list button').filter({hasText:'Chapter 2 — The Discovery'}).click()
+ assert.equal(await waitingBadge.innerText(),'1')
  await admin.getByText('Proposed Chapter 1 title: The Beginning',{exact:true}).waitFor()
  await admin.locator('#st-reviewed').check()
  await admin.getByRole('button',{name:'Approve & publish',exact:true}).click()
  await admin.locator('.st-review-list button').filter({hasText:'Chapter 2 — The Discovery'}).waitFor()
+ assert.equal(await waitingBadge.isVisible(),false)
  await admin.locator('dialog').getByRole('button',{name:'Close',exact:true}).click()
  await student.getByRole('button',{name:'← Discover',exact:true}).click()
  await student.locator('.dc-book').filter({hasText:'The Lantern'}).click()
