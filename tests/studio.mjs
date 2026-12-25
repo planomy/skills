@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
+import {PNG} from 'pngjs'
 import {createStudio} from '../backend/studio.mjs'
 const db=new DatabaseSync(':memory:')
 db.exec('CREATE TABLE students(id INTEGER PRIMARY KEY,name TEXT,verified INTEGER,paused INTEGER); INSERT INTO students VALUES(1,\'Sample Author\',1,0),(2,\'Another Writer\',1,0)')
@@ -18,6 +19,17 @@ fails(()=>user(b,'save',{id,revision:0}),404)
 fails(()=>user(a,'approve',{id}),400)
 const data={id,revision:work.revision,title:'The Lantern',body:'A little light drifted across the water as the wind whispered through the trees and a brave traveller followed it home.',genre:'Adventure',theme:'forest'}
 work=user(a,'save',data).work;assert.equal(work.status,'draft')
+assert.equal(work.hasCover,false)
+const image=PNG.sync.write({width:2,height:2,data:Buffer.alloc(16,220)})
+fails(()=>user(b,'cover',{id,revision:work.revision,image:image.toString('base64')}),404)
+fails(()=>user(a,'cover',{id,revision:work.revision,image:'not-an-image'}),400)
+work=user(a,'cover',{id,revision:work.revision,image:image.toString('base64')}).work
+assert.equal(work.hasCover,true)
+assert.equal(user(a,'list').works[0].hasCover,true)
+assert.equal(PNG.sync.read(studio.coverImage(id,a,false)).width,2)
+fails(()=>studio.coverImage(id,b,false),404)
+fails(()=>studio.coverImage(id,null,true),404)
+fails(()=>user(a,'cover',{id,revision:work.revision-1,image:null}),409)
 assert.equal(user(a,'get',{id}).work.body,data.body)
 assert.equal(teacher('queue').works.length,0)
 fails(()=>user(a,'save',data),409)
@@ -25,21 +37,33 @@ fails(()=>user(a,'submit',{...data,revision:work.revision}),400)
 work=user(a,'submit',{...data,revision:work.revision,acknowledged:true}).work;assert.equal(work.status,'pending')
 assert.equal(user(b,'library').works.length,0)
 assert.equal(teacher('queue').works[0].studentName,'Sample Author')
+assert.equal(teacher('queue').works[0].hasCover,true)
+assert.equal(PNG.sync.read(studio.coverImage(id,null,true)).height,2)
+fails(()=>studio.coverImage(id,b,false),404)
+fails(()=>user(a,'cover',{id,revision:work.revision,image:null}),409)
+fails(()=>teacher('approve',{id,revision:work.revision,reviewed:true}),400)
 fails(()=>teacher('approve',{id,revision:work.revision}),400)
 fails(()=>user(a,'save',{...data,revision:work.revision}),409)
-teacher('approve',{id,revision:work.revision,reviewed:true})
+teacher('approve',{id,revision:work.revision,reviewed:true,reviewedCover:true})
 const pub=user(b,'library').works[0];assert.equal(pub.author,original)
 assert.equal(pub.title,data.title)
 assert.equal(pub.body,data.body)
-assert.deepEqual(Object.keys(pub).sort(),['author','body','genre','id','publishedAt','theme','title'])
+assert.equal(pub.hasCover,true)
+assert.equal(PNG.sync.read(studio.coverImage(id,b,false)).width,2)
+assert.deepEqual(Object.keys(pub).sort(),['author','body','genre','hasCover','id','publishedAt','theme','title'])
 work=user(a,'get',{id}).work
 assert.equal(work.status,'published')
 db.exec('UPDATE students SET paused=1 WHERE id=1')
 assert.equal(user(b,'library').works.length,0)
+fails(()=>studio.coverImage(id,b,false),404)
 db.exec('UPDATE students SET paused=0 WHERE id=1')
 teacher('return',{id,revision:work.revision,note:'Revise your ending.'})
 work=user(a,'get',{id}).work
 assert.equal(work.status,'draft');assert.equal(work.note,'Revise your ending.')
+fails(()=>studio.coverImage(id,b,false),404)
+work=user(a,'cover',{id,revision:work.revision,image:null}).work
+assert.equal(work.hasCover,false)
+fails(()=>studio.coverImage(id,a,false),404)
 assert.equal(user(b,'library').works.length,0)
 work=user(a,'submit',{...data,revision:work.revision,acknowledged:true}).work
 work=user(a,'withdraw',{id,revision:work.revision}).work
