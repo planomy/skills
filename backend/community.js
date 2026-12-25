@@ -366,14 +366,15 @@ function cwArchivedFilter(){
  return cw.admin?.archivedTasks?.length?'<label class=cw-inline><input type=checkbox onchange="cwLoadSubmissions(null,this.checked)" '+(cw.includeArchived?'checked':'')+'> Include archived challenges</label>':''
 }
 function cwSubmissionsView(){
- if(cw.submissionLoading)return '<section class=cw-card><p role=status>Loading submissions…</p></section>'
- if(cw.submissionError)return '<section class=cw-card><p role=alert>'+cwE(cw.submissionError)+'</p>'+btn('Retry','cwLoadSubmissions()')+'</section>'
- if(cw.review)return cwReviewView()
- return '<div class=cw-actions>'+btn('Refresh','cwLoadSubmissions()')+cwArchivedFilter()+'</div><section class=cw-card><h3>No submissions yet</h3><p>Published challenges will be available here when they open.</p></section>'
+ const publications=studioReviewEntry()
+ if(cw.submissionLoading)return publications+'<section class=cw-card><p role=status>Loading submissions…</p></section>'
+ if(cw.submissionError)return publications+'<section class=cw-card><p role=alert>'+cwE(cw.submissionError)+'</p>'+btn('Retry','cwLoadSubmissions()')+'</section>'
+ if(cw.review)return publications+cwReviewView()
+ return publications+'<div class=cw-actions>'+btn('Refresh','cwLoadSubmissions()')+cwArchivedFilter()+'</div><section class=cw-card><h3>No submissions yet</h3><p>Published challenges will be available here when they open.</p></section>'
 }
 function cwAdminHub(){
  const posts=cw.admin?.posts||[]
- return studioReviewEntry()+'<div class=cw-actions>'+btn('Add announcement',"cwPostEdit('announcement')",'blue')+btn('Add event',"cwPostEdit('event')",'blue')+btn('Refresh','cwAdminLoad()')+'</div>'+(cw.adminBusy&&!cw.admin?'<p>Loading…</p>':'')+'<div class="cw-grid cw-admin-hub-grid">'+['announcement','event'].map(kind=>'<section class=cw-card><h3>'+(kind==='event'?'Upcoming events':'Announcements')+'</h3>'+posts.filter(p=>p.kind===kind).map(p=>'<article class=cw-admin-post><h4>'+cwE(p.title)+(p.pinned?' · Pinned':'')+'</h4>'+(p.date?'<small>'+cwE(p.date+' · '+p.time)+'</small>':'')+'<p class=cw-pre>'+cwE(p.body)+'</p>'+(p.link?'<small>'+cwE(p.link)+'</small>':'')+'<div class=cw-actions>'+btn('Edit',"cwPostEdit('"+kind+"',"+p.id+")")+btn('Delete','cwDeletePost('+p.id+')')+'</div></article>').join('')+(!posts.some(p=>p.kind===kind)?'<p class=cw-muted>No posts yet.</p>':'')+'</section>').join('')+'</div><section class=cw-hub-planner aria-label="Weekly Challenges"><h2>Weekly Challenges</h2>'+cwAdminChallenge()+cwArchivedChallenges()+'</section>'
+ return '<div class=cw-actions>'+btn('Add announcement',"cwPostEdit('announcement')",'blue')+btn('Add event',"cwPostEdit('event')",'blue')+btn('Refresh','cwAdminLoad()')+'</div>'+(cw.adminBusy&&!cw.admin?'<p>Loading…</p>':'')+'<div class="cw-grid cw-admin-hub-grid">'+['announcement','event'].map(kind=>'<section class=cw-card><h3>'+(kind==='event'?'Upcoming events':'Announcements')+'</h3>'+posts.filter(p=>p.kind===kind).map(p=>'<article class=cw-admin-post><h4>'+cwE(p.title)+(p.pinned?' · Pinned':'')+'</h4>'+(p.date?'<small>'+cwE(p.date+' · '+p.time)+'</small>':'')+'<p class=cw-pre>'+cwE(p.body)+'</p>'+(p.link?'<small>'+cwE(p.link)+'</small>':'')+'<div class=cw-actions>'+btn('Edit',"cwPostEdit('"+kind+"',"+p.id+")")+btn('Delete','cwDeletePost('+p.id+')')+'</div></article>').join('')+(!posts.some(p=>p.kind===kind)?'<p class=cw-muted>No posts yet.</p>':'')+'</section>').join('')+'</div><section class=cw-hub-planner aria-label="Weekly Challenges"><h2>Weekly Challenges</h2>'+cwAdminChallenge()+cwArchivedChallenges()+'</section>'
 }
 function cwPostEdit(kind,id=null){
  const p=cw.admin?.posts.find(x=>x.id===id)||{}
@@ -914,7 +915,7 @@ async function studioDelete(){
 }
 if(typeof window!=='undefined'&&typeof window.addEventListener==='function')window.addEventListener('beforeunload',e=>{if(studioState.dirty||studioState.inflight){e.preventDefault();e.returnValue=''}});
 const studioReview={works:[],busy:false,error:'',selected:null}
-function studioReviewEntry(){return '<section class=cw-card><div class=cw-actions><h3>Student publications</h3>'+btn('Review publications','studioReviewOpen()','blue')+'</div><p>Review writing submitted from My Studio, approve it for Discover or return it privately to the author.</p></section>'}
+function studioReviewEntry(){return '<section class=cw-card><div class=cw-actions><h3>Student publications</h3>'+btn('Review publications','studioReviewOpen()','blue')+'</div></section>'}
 async function studioReviewOpen(){
  if(!live?.admin||studioReview.busy)return;
  studioInstallStyle();studioReview.error='';studioReview.selected=null;studioReview.busy=true;studioReviewRender(true);
