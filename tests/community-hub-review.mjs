@@ -14,7 +14,7 @@ await run('cwLoadSubmissions()');assert.equal(run('cw.review.challenge.id'),1);a
 ctx.review={challenge:{id:2,data:{title:'Past'}},rows:[]};await run('cwOpenReview(2)');assert.equal(calls.at(-1).id,2);assert(run('cwSubmissionsView()').includes('Past · 0 submissions'))
 ctx.info={at:5,tasks:[future],terms:[],posts:[]};await run('cwLoadSubmissions()');assert(run('cwSubmissionsView()').includes('No weekly challenge submissions yet'))
 const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8')
-assert(html.includes("live?.admin&&live.owner?[0,1,2,3,7,8,6,9,10,4]"));assert(html.includes('engagementView,cwAdminHub,cwSubmissionsView,classGroupsView,teacherAccountsView][page]'));assert(html.includes("'Hub Setup','Submissions'"));assert(html.includes("btn('Skill activities'"));assert(html.includes("btn('Paragraph activities'"))
+assert(html.includes("live?.admin&&live.owner?[0,1,2,3,7,8,6,9,10,4]"));assert(html.includes('engagementView,cwAdminHub,cwSubmissionsView,classGroupsView,teacherAccountsView][page]'));assert(html.includes("'Home Setup','Submissions'"));assert(html.includes("btn('Skill activities'"));assert(html.includes("btn('Paragraph activities'"))
 ctx.info={at:20,posts:[],terms:[{id:10,label:'Term 1',start:10,weeks:2}],tasks:[{...current,term:10,slot:0,data:{...current.data,title:'Haunted building',genre:'Narrative',skills:[1]},locked:false}]}
 ctx.page=7;await run('cwAdminLoad()');const hub=run('cwAdminHub()');assert(hub.indexOf('Announcements')<hub.indexOf('Weekly Challenges'));assert(hub.includes('Haunted building'));assert(hub.includes('cwTermNew()'));assert(hub.includes('cwAddChallenge()'));assert(!hub.includes('cwOpenReview('));assert(!hub.includes('Review submissions'));assert(hub.includes('cwDeleteSelected()'));assert(hub.includes('cwTaskEdit(0)'))
 ctx.page=8
@@ -36,7 +36,7 @@ ctx.document.getElementById=()=>({textContent:''});ctx.form={querySelector:()=>(
 ctx.request=async(path,b)=>{assert.equal(b.action,'review');assert.equal(b.student,2);assert.equal(b.returnToStudent,true);assert.equal(b.reviewRevision,1);assert.equal(b.feedback,'Returned note');assert(!('writer' in b));return {reviewRevision:2,returnedAt:100}}
 run('cwReviewChoose(2)');await run('cwReviewApply(form,2,true,true)');assert.equal(run('cwReviewRow(2).returned_at'),100);assert.equal(run('cw.reviewSelected'),1);assert.equal(run('cwReviewRow(2).dirty'),false)
 console.log('One-at-a-time workspace, status filters, archive restore, quick award replacement, unsaved form state and Return & open next passed.')
-console.log('Separate submissions menu: current priority, historical selection, empty state and clean Hub Setup passed.')
+console.log('Separate submissions menu: current priority, historical selection, empty state and clean Home Setup passed.')
 
 ctx.bands=['3–4','5–6','7–8','9–10','11–12'];ctx.bank=Array.from({length:35},(_,i)=>({name:'Skill '+i}))
 const existing={min:80,max:120,skills:[0,1],bands:{1:{min:60,max:90,skills:[1,2],enabled:true},3:{enabled:false}}}
