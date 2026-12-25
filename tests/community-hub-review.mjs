@@ -12,7 +12,7 @@ assert.equal(target(20,[past,current,future,draft]),1);assert.equal(target(40,[p
 ctx.info={at:20,tasks:[past,current,future,draft],terms:[],posts:[]};ctx.review={challenge:{id:1,data:{title:'Current'}},rows:[]}
 await run('cwLoadSubmissions()');assert.equal(run('cw.review.challenge.id'),1);assert.equal(calls[1].action,'submissions');assert.equal(calls[1].id,1);assert(run('cwSubmissionsView()').includes('Current · 0 submissions'));assert(run('cwSubmissionsView()').includes('Select challenge'));assert(!run('cwSubmissionsView()').includes('← Hub'))
 ctx.review={challenge:{id:2,data:{title:'Past'}},rows:[]};await run('cwOpenReview(2)');assert.equal(calls.at(-1).id,2);assert(run('cwSubmissionsView()').includes('Past · 0 submissions'))
-ctx.info={at:5,tasks:[future],terms:[],posts:[]};await run('cwLoadSubmissions()');assert(run('cwSubmissionsView()').includes('No submissions yet'))
+ctx.info={at:5,tasks:[future],terms:[],posts:[]};await run('cwLoadSubmissions()');assert(run('cwSubmissionsView()').includes('No weekly challenge submissions yet'))
 const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8')
 assert(html.includes("live?.admin&&live.owner?[0,1,2,3,7,8,6,9,10,4]"));assert(html.includes('engagementView,cwAdminHub,cwSubmissionsView,classGroupsView,teacherAccountsView][page]'));assert(html.includes("'Hub Setup','Submissions'"));assert(html.includes("btn('Skill activities'"));assert(html.includes("btn('Paragraph activities'"))
 ctx.info={at:20,posts:[],terms:[{id:10,label:'Term 1',start:10,weeks:2}],tasks:[{...current,term:10,slot:0,data:{...current.data,title:'Haunted building',genre:'Narrative',skills:[1]},locked:false}]}
