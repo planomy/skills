@@ -6,6 +6,7 @@ import { readFileSync, createReadStream } from 'node:fs'
 import { pipeline } from 'node:stream/promises'
 import { createBackupManager } from './backups.mjs'
 import { createCommunity } from './community.mjs'
+import { createStudio } from './studio.mjs'
 import { createAvatars } from './avatars.mjs'
 import avatarParts from './avatar-options.js'
 import { createAdminGroups } from './admin-groups.mjs'
@@ -268,6 +269,7 @@ function report(summary=false,uid=null,at=now(),mail=false){
  })
 }
 
+const studio=createStudio(db,{clock:now})
 const community=createCommunity(db,{clock:now,report:(uid,at)=>report(true,uid,at,true)[0],cutover:weeklyCutover,avatar:avatars.get})
 const enrichedWeeklyReport=(p,at,offset)=>community.enrich(p,weeklyReport(p,bankNames,at,offset,weeklyCutover),at)
 function achievementRows(uid,week=null){
@@ -416,6 +418,10 @@ const server=http.createServer(async(req,res)=>{
    if(user)presence.delete(user.id)
    sql('DELETE FROM tokens WHERE hash=?').run(sid)
    res.setHeader('Set-Cookie',cookieValue('',0));return reply({})
+  }
+  if(path==='/api/studio'){
+   check(admin||active,'Sign in to scribblab.',403)
+   return reply(admin?studio.adminAction(b):studio.studentAction(b,user))
   }
   if(path==='/api/community'){
    check(admin||active,'Sign in to scribblab.',403)
