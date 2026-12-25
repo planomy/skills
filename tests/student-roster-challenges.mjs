@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import vm from 'node:vm'
 import fs from 'node:fs'
 import {DatabaseSync} from 'node:sqlite'
+import {createStudio} from '../backend/studio.mjs'
 const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8'),server=fs.readFileSync(new URL('../backend/server.mjs',import.meta.url),'utf8')
 const cut=(src,start,end)=>src.slice(src.indexOf(start),src.indexOf(end,src.indexOf(start)))
 const db=new DatabaseSync(':memory:')
@@ -9,10 +10,23 @@ db.exec("CREATE TABLE students(id INTEGER PRIMARY KEY,name TEXT,username TEXT,ye
 const insert=db.prepare('INSERT INTO students VALUES(?,?,?,?,1,0,?,NULL)');insert.run(1,'Alison','a',7,'{}');insert.run(2,'Ben','b',5,'{}')
 const day=86400000,now=Date.parse('2026-12-23T02:00:00Z'),q=db.prepare('INSERT INTO challenge_work VALUES(?,?,?,?)')
 q.run(1,1,now-2*day,1);q.run(1,2,now-11*day,1);q.run(1,3,null,1);q.run(1,4,now+day,1);q.run(2,1,now-2*day,0)
+createStudio(db)
+const publication=db.prepare('INSERT INTO studio_works(student,genre,theme,status,updated_at,published_at) VALUES(?,?,?,?,?,?)')
+publication.run(1,'Adventure','forest','published',now-2*day,now-2*day)
+publication.run(1,'Adventure','forest','published',now-11*day,now-11*day)
+publication.run(1,'Adventure','forest','pending',now-20*day,null)
+publication.run(1,'Adventure','forest','draft',now,null)
+publication.run(2,'Adventure','forest','published',now+day,now+day)
+publication.run(2,'Adventure','forest','pending',now,null)
 const serverCtx=vm.createContext({sql:q=>db.prepare(q),setting:()=>null,now:()=>now,reportLog:()=>[],reportParagraphs:()=>[],currentPresence:()=>null,brisbaneDay:t=>Math.floor((t+36000000)/day),mailDay:t=>Math.floor((t+36000000)/day)})
 vm.runInContext(cut(server,'function report(summary','const community=createCommunity'),serverCtx)
 const records=JSON.parse(JSON.stringify(vm.runInContext('report(true)',serverCtx)))
 assert.equal(records[0].writerOfWeekCount,2);assert.equal(records[1].writerOfWeekCount,0);assert.equal(vm.runInContext('report(true,1)[0].writerOfWeekCount',serverCtx),2);assert.deepEqual(records[0].challengeDays,[2,11]);assert.deepEqual(records[1].challengeDays,[2]);assert.deepEqual(JSON.parse(JSON.stringify(vm.runInContext('report(true,1,now,true)[0].challengeDays',serverCtx))),[])
+assert.deepEqual(records[0].publicationDays,[2,11]);assert.deepEqual(records[1].publicationDays,[])
+assert.equal(records[0].pendingPublications,1);assert.equal(records[1].pendingPublications,1)
+assert.equal(vm.runInContext('report(true,1)[0].pendingPublications',serverCtx),1)
+assert.deepEqual(JSON.parse(JSON.stringify(vm.runInContext('report(true,1,now,true)[0].publicationDays',serverCtx))),[])
+assert.equal(vm.runInContext('report(true,1,now,true)[0].pendingPublications',serverCtx),0)
 const esc=s=>String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')
 const ctx=vm.createContext({live:{admin:true},period:7,escapeStop:esc,page:1,selected:null,filterBy:'All students',filters:{'All students':()=>true},reportingFilters:()=>['All students'],selectMenu:()=>'',studentLink:p=>p.name,classAssignment:p=>String(p.classId||0),bands:['3–4','5–6','7–8','9–10','11–12'],activityLabel:()=> '—',badge:(s)=>s,link:()=>'',records})
 vm.runInContext(cut(html,'const paragraphRange=','function setReportingPeriod')+cut(html,'function paragraphStats(records','function paragraphResultTable')+cut(html,'function totals(rows)','function skillData(rows)')+cut(html,'const adminSortState=new Map()','function sortAdminTable(button)')+cut(html,'function students(people)','function searchRows(value)'),ctx)
