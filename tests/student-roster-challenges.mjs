@@ -27,6 +27,12 @@ assert.equal(records[0].pendingPublications,1);assert.equal(records[1].pendingPu
 assert.equal(vm.runInContext('report(true,1)[0].pendingPublications',serverCtx),1)
 assert.deepEqual(JSON.parse(JSON.stringify(vm.runInContext('report(true,1,now,true)[0].publicationDays',serverCtx))),[])
 assert.equal(vm.runInContext('report(true,1,now,true)[0].pendingPublications',serverCtx),0)
+// A pending chapter adds a review item, not a second published book.
+db.prepare("INSERT INTO studio_chapters(work,position,status,updated_at) VALUES(1,2,'pending',?)").run(now)
+db.prepare("INSERT INTO studio_chapters(work,position,status,updated_at) VALUES(4,2,'pending',?)").run(now)
+assert.equal(vm.runInContext('report(true,1)[0].pendingPublications',serverCtx),2)
+assert.deepEqual(JSON.parse(JSON.stringify(vm.runInContext('report(true,1)[0].publicationDays',serverCtx))),[2,11])
+
 const esc=s=>String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')
 const ctx=vm.createContext({live:{admin:true},period:7,escapeStop:esc,page:1,selected:null,filterBy:'All students',filters:{'All students':()=>true},reportingFilters:()=>['All students'],selectMenu:()=>'',studentLink:p=>p.name,classAssignment:p=>String(p.classId||0),bands:['3–4','5–6','7–8','9–10','11–12'],activityLabel:()=> '—',badge:(s)=>s,link:()=>'',records})
 vm.runInContext(cut(html,'const paragraphRange=','function setReportingPeriod')+cut(html,'function paragraphStats(records','function paragraphResultTable')+cut(html,'function totals(rows)','function skillData(rows)')+cut(html,'const adminSortState=new Map()','function sortAdminTable(button)')+cut(html,'function students(people)','function searchRows(value)'),ctx)
