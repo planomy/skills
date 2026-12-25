@@ -267,6 +267,11 @@ try{
  await admin.locator('header .app-brand .brand-wordmark').waitFor()
  await poll(admin,()=>document.querySelector('header .app-brand .brand-wordmark')?.naturalWidth===768)
  assert.equal(await evalPage(admin,()=>getComputedStyle(document.querySelector('header')).backgroundColor),'rgb(8, 43, 100)')
+ const weeklyCard=admin.locator('.overview-cards button').filter({hasText:'Weekly challenges submitted'})
+ const publicationCard=admin.locator('.overview-cards button').filter({hasText:'Student publications'})
+ assert.equal(await weeklyCard.locator('b').innerText(),String(await evalPage(admin,()=>roster.filter(classMatches).map(studentData).reduce((n,p)=>n+p.challengesCompleted,0))))
+ assert.equal(await publicationCard.locator('b').innerText(),'0')
+ assert.match(await publicationCard.locator('small').innerText(),/1 awaiting review/)
 
  // Marking layout fixture: short/long names, selected row and internal scrollbar.
  const teacherMenu=admin.locator('nav[aria-label="Teacher menu"]')
@@ -377,6 +382,9 @@ try{
  await admin.getByRole('button',{name:'Approve & publish',exact:true}).click()
  await admin.locator('.st-review-list button').filter({hasText:'The Lantern'}).waitFor()
  await admin.locator('dialog').getByRole('button',{name:'Close',exact:true}).click()
+ await teacherMenu.getByRole('button',{name:'Overview',exact:true}).click()
+ await poll(admin,()=>document.querySelector('.overview-cards button[onclick*="studioReviewOpen"] b')?.textContent==='1')
+ assert.match(await publicationCard.locator('small').innerText(),/0 awaiting review/)
  await student.getByRole('button',{name:'Discover',exact:true}).click()
  await student.locator('.dc-book').filter({hasText:'The Lantern'}).click()
  assert.equal(await student.locator('#dc-reader-title').innerText(),'The Lantern')
