@@ -1,13 +1,15 @@
 import { randomBytes, randomInt } from 'node:crypto'
+import { PNG } from 'pngjs'
 export const studioGenres=['Adventure','Fantasy','Mystery','Humour','Poetry','Persuasive','Science fiction','Other']
-export const studioThemes=['midnight','forest','sun','ocean','berry','dusk','violet','ember']
+export const studioThemes=['midnight','forest','sun','ocean','berry','dusk','violet','ember','storm','rose','gold','glacier','space','desert','jungle','noir','coral','electric','lavender','crimson','teal','copper','slate','verdant']
 const check=(ok,message='Invalid request',status=400)=>{if(!ok)throw Object.assign(Error(message),{status})}
 const safeId=x=>Number.isSafeInteger(x)&&x>0
 const validRevision=x=>Number.isSafeInteger(x)&&x>=0
 const text=(x,max)=>typeof x==='string'&&x.length<=max
 const words=s=>(s.trim().match(/\S+/gu)||[]).length
-const publicEntry=r=>({id:r.id,title:r.title,body:r.body,genre:r.genre,theme:r.theme,author:r.alias,publishedAt:r.published_at})
-const privateEntry=r=>({id:r.id,title:r.title,body:r.body,genre:r.genre,theme:r.theme,status:r.status,revision:r.revision,updatedAt:r.updated_at,publishedAt:r.published_at,note:r.note})
+const hasCover=r=>!!(r.has_cover||r.cover)
+const publicEntry=r=>({hasCover:hasCover(r),id:r.id,title:r.title,body:r.body,genre:r.genre,theme:r.theme,author:r.alias,publishedAt:r.published_at})
+const privateEntry=r=>({hasCover:hasCover(r),id:r.id,title:r.title,body:r.body,genre:r.genre,theme:r.theme,status:r.status,revision:r.revision,updatedAt:r.updated_at,publishedAt:r.published_at,note:r.note})
 export function createStudio(db,{clock=Date.now}={}){
  db.exec(`
  CREATE TABLE IF NOT EXISTS studio_aliases(student INTEGER PRIMARY KEY REFERENCES students(id), alias TEXT NOT NULL UNIQUE);
@@ -20,6 +22,7 @@ export function createStudio(db,{clock=Date.now}={}){
  CREATE INDEX IF NOT EXISTS studio_student ON studio_works(student,updated_at DESC);
  CREATE INDEX IF NOT EXISTS studio_status ON studio_works(status,published_at DESC);
  `)
+ if(!db.prepare('PRAGMA table_info(studio_works)').all().some(c=>c.name==='cover'))db.exec('ALTER TABLE studio_works ADD COLUMN cover BLOB')
  const sql=q=>db.prepare(q)
  function alias(uid){
   let a=sql('SELECT alias FROM studio_aliases WHERE student=?').get(uid)?.alias
@@ -38,11 +41,28 @@ export function createStudio(db,{clock=Date.now}={}){
  function current(row,b){
   check(validRevision(b.revision)&&row.revision===b.revision,'This piece has changed elsewhere. Copy any unsaved writing before reloading.',409)
  }
- function list(uid){return {alias:alias(uid),works:sql('SELECT id,title,genre,theme,status,revision,updated_at,published_at,note FROM studio_works WHERE student=? ORDER BY updated_at DESC,id DESC').all(uid).map(privateEntry)}}
+ function list(uid){return {alias:alias(uid),works:sql('SELECT id,title,genre,theme,status,revision,updated_at,published_at,note,cover IS NOT NULL AS has_cover FROM studio_works WHERE student=? ORDER BY updated_at DESC,id DESC').all(uid).map(privateEntry)}}
  function library(){
-  return {works:sql(`SELECT w.id,w.title,w.body,w.genre,w.theme,w.published_at,a.alias
+  return {works:sql(`SELECT w.id,w.title,w.body,w.genre,w.theme,w.published_at,a.alias,w.cover IS NOT NULL AS has_cover
     FROM studio_works w JOIN studio_aliases a ON a.student=w.student JOIN students s ON s.id=w.student
     WHERE w.status='published' AND s.verified=1 AND s.paused=0 ORDER BY w.published_at DESC,w.id DESC LIMIT 100`).all().map(publicEntry)}
+ }
+ function coverImage(id,user,admin){
+  check(safeId(id),'Cover not found.',404)
+  const row=sql('SELECT w.student,w.status,w.cover,s.verified,s.paused FROM studio_works w JOIN students s ON s.id=w.student WHERE w.id=?').get(id)
+  check(row?.cover&&(user?.id===row.student||admin&&row.status!=='draft'||user&&row.status==='published'&&row.verified&&!row.paused),'Cover not found.',404)
+  return Buffer.from(row.cover)
+ }
+ function cleanCover(value){
+  check(typeof value==='string'&&value.length<=Math.ceil(350*1024/3)*4&&/^[A-Za-z0-9+/]+={0,2}$/.test(value),'Cover must be a PNG under 350 KB.')
+  const bytes=Buffer.from(value,'base64')
+  check(bytes.length>=33&&bytes.length<=350*1024&&bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))&&bytes.toString('ascii',12,16)==='IHDR','Invalid cover image.')
+  const width=bytes.readUInt32BE(16),height=bytes.readUInt32BE(20)
+  check(width>0&&width<=320&&height>0&&height<=400&&bytes[24]===8&&[2,6].includes(bytes[25])&&bytes[28]===0,'Invalid cover dimensions or format.')
+  let cleaned
+  try{const png=PNG.sync.read(bytes);cleaned=PNG.sync.write(png,{colorType:2,bgColor:{red:255,green:255,blue:255}})}catch{check(false,'Invalid cover image.')}
+  check(cleaned.length<=350*1024,'Cover is too large.')
+  return cleaned
  }
  function studentAction(b,user){
   const uid=user.id
@@ -55,6 +75,12 @@ export function createStudio(db,{clock=Date.now}={}){
     alias(uid)
     const id=Number(sql('INSERT INTO studio_works(student,genre,theme,updated_at) VALUES(?,?,?,?)').run(uid,'Adventure','midnight',clock()).lastInsertRowid)
     return {work:privateEntry(own(uid,id))}
+   }
+   case 'cover':{
+    const row=own(uid,b.id);current(row,b);check(row.status==='draft','Only drafts can be edited.',409)
+    const cover=b.image===null?null:cleanCover(b.image)
+    sql('UPDATE studio_works SET cover=?,updated_at=?,revision=revision+1 WHERE id=?').run(cover,clock(),row.id)
+    return {work:privateEntry(own(uid,row.id))}
    }
    case 'save':case 'submit':{
     const row=own(uid,b.id);current(row,b);check(row.status==='draft','Only drafts can be edited.',409)
@@ -91,7 +117,7 @@ export function createStudio(db,{clock=Date.now}={}){
   check(row.status==='pending'||row.status==='published','This work has already been returned.',409)
   if(b.action==='approve'){
    check(row.status==='pending'&&row.verified&&!row.paused,'Only pending work from an active student can be published.',409)
-   check(b.reviewed===true,'Confirm that you have reviewed the whole piece and checked it for personal information.')
+   check(b.reviewed===true&&(!hasCover(row)||b.reviewedCover===true),'Confirm that you have reviewed the writing and cover and checked them for personal information.')
    sql("UPDATE studio_works SET status='published',published_at=?,updated_at=?,note='',revision=revision+1 WHERE id=?").run(clock(),clock(),row.id)
   }else{
    check(text(b.note,1000),'Review note must be 1,000 characters or fewer.')
@@ -99,5 +125,5 @@ export function createStudio(db,{clock=Date.now}={}){
   }
   return {ok:true}
  }
- return {studentAction,adminAction}
+ return {studentAction,adminAction,coverImage}
 }
