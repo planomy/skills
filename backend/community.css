@@ -390,3 +390,10 @@ dialog:has(.author-dialog){width:min(760px,94vw);max-width:94vw;max-height:88vh;
 #dc-root .dc-story h2{font:600 24px/1.25 Georgia,serif;margin-top:18px}
 #dc-root .dc-next-chapter{display:block;margin-left:auto}
 @media(max-width:570px){#studio-root .st-chapter-list button{max-width:100%;flex:1 1 42%}#dc-root .dc-chapter-nav label{order:-1;flex-basis:100%}}
+
+/* Live admin approval counters. No badge for an empty queue. */
+.admin-waiting-count{display:inline-grid;place-items:center;flex:0 0 auto;min-width:21px;height:21px;border-radius:999px;padding:0 5px;background:#e33e50;color:#fff;font-size:12px;font-weight:750;line-height:1;vertical-align:middle;box-sizing:border-box}
+.admin-waiting-count[hidden]{display:none!important}
+.teacher nav .admin-waiting-count{margin-left:auto}
+.teacher nav .teacher-nav-label{min-width:0}
+.cw-actions button .admin-waiting-count{margin-left:8px}
