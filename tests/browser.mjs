@@ -157,6 +157,11 @@ try{
  assert.equal(await evalPage(student,()=>document.documentElement.scrollWidth<=innerWidth),true)
  // My Studio saves a private draft and submits it only after student confirmation.
  await student.getByRole('button',{name:'My Studio',exact:true}).click()
+ await student.locator('#studio-root .st-empty').waitFor()
+ assert.equal(await student.locator('#studio-root .st-empty h2').innerText(),'No writing yet')
+ assert.match(await student.locator('#studio-root .st-hero .st-alias').innerText(),/^Pen name: /)
+ assert.equal(await student.locator('#studio-root button[onclick="studioNew()"]').count(),1)
+ assert.equal(await student.getByRole('button',{name:'Start writing',exact:true}).count(),0)
  await student.getByRole('button',{name:'+ New writing',exact:true}).click()
  await student.locator('#st-title').fill('The Lantern')
  await student.locator('#st-body').fill('A little light drifted across the water as the wind whispered through the trees and a brave traveller followed it home.')
