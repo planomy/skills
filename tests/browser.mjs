@@ -280,7 +280,7 @@ try{
 
  // Marking layout fixture: short/long names, selected row and internal scrollbar.
  const teacherMenu=admin.locator('nav[aria-label="Teacher menu"]')
- assert.deepEqual(await teacherMenu.locator('button').allTextContents(),['Overview','Students','Results','Activities','Hub Setup','Submissions','Mailouts','Classes','Teachers','Accounts'])
+ assert.deepEqual(await teacherMenu.locator('button').allTextContents(),['Overview','Students','Results','Activities','Home Setup','Submissions','Mailouts','Classes','Teachers','Accounts'])
  // Create a teacher login with a one-time invitation, and assign an existing student to a class.
  const adminApi=async(body)=>{const res=await admin.request.post(app.origin+'/api/admin-groups',{headers:{origin:app.origin,'content-type':'application/json'},data:body});assert.equal(res.status(),200);return res.json()}
  let groupState=await adminApi({action:'view'})
@@ -314,7 +314,7 @@ try{
  assert.equal(await evalPage(secondBrowser,()=>LAB.adminName),'Second Teacher')
  assert.equal(await evalPage(secondBrowser,()=>LAB.owner),false)
  assert.equal(await evalPage(secondBrowser,()=>Object.hasOwn(LAB,'backup')||Object.hasOwn(LAB,'code')||LAB.groups.some(g=>Object.hasOwn(g,'code'))),false)
- assert.deepEqual(await secondBrowser.locator('nav[aria-label="Teacher menu"] button').allTextContents(),['Overview','Students','Results','Activities','Hub Setup','Submissions','Mailouts'])
+ assert.deepEqual(await secondBrowser.locator('nav[aria-label="Teacher menu"] button').allTextContents(),['Overview','Students','Results','Activities','Home Setup','Submissions','Mailouts'])
  const teacherApi=async(path,data,expected=403)=>{
   const res=await secondBrowser.request.post(app.origin+'/api/'+path,{headers:{origin:app.origin,'content-type':'application/json'},data});assert.equal(res.status(),expected,path+' '+JSON.stringify(data));return res.json()
  }
@@ -374,7 +374,7 @@ try{
  assert.equal(await teacherMenu.locator('button.selected').innerText(),'Activities')
  await admin.getByRole('button',{name:'Skill activities',exact:true}).click()
  await admin.getByLabel('Preview set').waitFor()
- await teacherMenu.getByRole('button',{name:'Hub Setup',exact:true}).click()
+ await teacherMenu.getByRole('button',{name:'Home Setup',exact:true}).click()
  await poll(admin,()=>!!cw.admin&&!cw.adminBusy)
  assert.equal(await admin.getByRole('button',{name:/Review submissions|^Submissions \(/}).count(),0)
  assert.equal(await admin.getByRole('button',{name:'Review publications',exact:true}).count(),0)
@@ -477,7 +477,7 @@ try{
  assert(['ascending','descending'].includes(direction))
  await sort.click()
  assert.notEqual(await sort.locator('xpath=..').getAttribute('aria-sort'),direction)
- for(const name of ['Results','Activities','Hub Setup','Submissions','Accounts','Overview']){
+ for(const name of ['Results','Activities','Home Setup','Submissions','Accounts','Overview']){
   await admin.getByRole('button',{name,exact:true}).click()
   await admin.locator('.teacher-content').waitFor()
   assert((await admin.locator('.teacher-content').innerText()).length>0,name+' rendered empty')
