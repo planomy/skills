@@ -90,6 +90,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS login_aliases(
 )`)
 const groups=createAdminGroups(db,{clock:now})
 const avatars=createAvatars(db)
+const studio=createStudio(db,{clock:now})
 function studentByLogin(login){
  return sql('SELECT * FROM students WHERE username=? OR id=(SELECT student FROM login_aliases WHERE username=?)').get(login,login)
 }
@@ -269,7 +270,6 @@ function report(summary=false,uid=null,at=now(),mail=false){
  })
 }
 
-const studio=createStudio(db,{clock:now})
 const community=createCommunity(db,{clock:now,report:(uid,at)=>report(true,uid,at,true)[0],cutover:weeklyCutover,avatar:avatars.get})
 const enrichedWeeklyReport=(p,at,offset)=>community.enrich(p,weeklyReport(p,bankNames,at,offset,weeklyCutover),at)
 function achievementRows(uid,week=null){
