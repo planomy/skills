@@ -42,10 +42,11 @@ export function createStudio(db,{clock=Date.now}={}){
   check(validRevision(b.revision)&&row.revision===b.revision,'This piece has changed elsewhere. Copy any unsaved writing before reloading.',409)
  }
  function list(uid){return {alias:alias(uid),works:sql('SELECT id,title,genre,theme,status,revision,updated_at,published_at,note,cover IS NOT NULL AS has_cover FROM studio_works WHERE student=? ORDER BY updated_at DESC,id DESC').all(uid).map(privateEntry)}}
- function library(){
-  return {works:sql(`SELECT w.id,w.title,w.body,w.genre,w.theme,w.published_at,a.alias,w.cover IS NOT NULL AS has_cover
+ function library(latest=false){
+  const rows=sql(`SELECT w.id,w.title,${latest?'':'w.body,'}w.genre,w.theme,w.published_at,a.alias,w.cover IS NOT NULL AS has_cover
     FROM studio_works w JOIN studio_aliases a ON a.student=w.student JOIN students s ON s.id=w.student
-    WHERE w.status='published' AND s.verified=1 AND s.paused=0 ORDER BY w.published_at DESC,w.id DESC LIMIT 100`).all().map(publicEntry)}
+    WHERE w.status='published' AND s.verified=1 AND s.paused=0 ORDER BY w.published_at DESC,w.id DESC LIMIT ${latest?4:100}`).all()
+  return {works:rows.map(r=>{const entry=publicEntry(r);if(latest)delete entry.body;return entry})}
  }
  function coverImage(id,user,admin){
   check(safeId(id),'Cover not found.',404)
@@ -69,6 +70,7 @@ export function createStudio(db,{clock=Date.now}={}){
   switch(b.action){
    case 'list':return list(uid)
    case 'library':return library()
+   case 'latest':return library(true)
    case 'get':return {work:privateEntry(own(uid,b.id))}
    case 'new':{
     check(sql('SELECT count(*) n FROM studio_works WHERE student=?').get(uid).n<30,'You have reached the 30-piece Studio limit.',409)
