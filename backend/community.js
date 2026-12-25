@@ -370,7 +370,7 @@ function cwSubmissionsView(){
  if(cw.submissionLoading)return publications+'<section class=cw-card><p role=status>Loading submissions…</p></section>'
  if(cw.submissionError)return publications+'<section class=cw-card><p role=alert>'+cwE(cw.submissionError)+'</p>'+btn('Retry','cwLoadSubmissions()')+'</section>'
  if(cw.review)return publications+cwReviewView()
- return publications+'<div class=cw-actions>'+btn('Refresh','cwLoadSubmissions()')+cwArchivedFilter()+'</div><section class=cw-card><h3>No submissions yet</h3><p>Published challenges will be available here when they open.</p></section>'
+ return publications+'<div class=cw-actions>'+btn('Refresh','cwLoadSubmissions()')+cwArchivedFilter()+'</div><section class=cw-card><h3>No weekly challenge submissions yet</h3></section>'
 }
 function cwAdminHub(){
  const posts=cw.admin?.posts||[]
@@ -686,7 +686,7 @@ function cwReviewView(){
  const pager='<div class=cw-mark-pager><button type=button onclick="cwReviewStep(-1)" '+(i<=0?'disabled':'')+'>← Previous</button><small>'+(i+1)+' of '+rows.length+'</small><button type=button onclick="cwReviewStep(1)" '+(i>=rows.length-1?'disabled':'')+'>Next →</button></div>'
  const tasks=cwSubmissionTasks(cw.admin),options=tasks.some(t=>t.id===r.challenge.id)?tasks:[{id:r.challenge.id,data:r.challenge.data,submissions:r.rows.length},...tasks]
  const chooser='<label>Challenge <select aria-label="Select challenge" onchange="cwOpenReview(Number(this.value))">'+options.map(t=>'<option value="'+t.id+'" '+(t.id===r.challenge.id?'selected':'')+'>'+cwE(t.data.title||'Untitled challenge')+(t.release?' · '+cwDay(t.release):'')+(t.archived_at?' · Archived':'')+' · '+t.submissions+' submissions</option>').join('')+'</select></label>'
- return '<div class=cw-actions>'+chooser+btn('Refresh','cwOpenReview('+r.challenge.id+')')+cwArchivedFilter()+'</div><div class=cw-mark-title><h3>'+cwE(r.challenge.data.title)+' · '+r.rows.length+' submissions</h3><small>'+returned+' of '+active.length+' active returned</small></div>'+(r.rows.filter(w=>w.writer).length>1?'<p class=cw-mark-warning>Multiple legacy winners are selected. Uncheck the extras or select a new winner to keep only one.</p>':'')+(!r.rows.length?'<p>No submissions yet.</p>':'<div class=cw-mark-workspace><aside class=cw-mark-sidebar aria-label="Student submissions"><div class=cw-mark-filters>'+filter+'</div>'+cwReviewList(rows)+'</aside><div class=cw-mark-main>'+(w?pager+cwReviewArticle(w):'<section class=cw-card><p>No submissions in this filter.</p></section>')+'</div></div>')
+ return '<div class=cw-actions>'+chooser+btn('Refresh','cwOpenReview('+r.challenge.id+')')+cwArchivedFilter()+'</div><div class=cw-mark-title><h3>'+cwE(r.challenge.data.title)+' · '+r.rows.length+' submissions</h3><small>'+returned+' of '+active.length+' active returned</small></div>'+(r.rows.filter(w=>w.writer).length>1?'<p class=cw-mark-warning>Multiple legacy winners are selected. Uncheck the extras or select a new winner to keep only one.</p>':'')+(!r.rows.length?'<p>No weekly challenge submissions yet.</p>':'<div class=cw-mark-workspace><aside class=cw-mark-sidebar aria-label="Student submissions"><div class=cw-mark-filters>'+filter+'</div>'+cwReviewList(rows)+'</aside><div class=cw-mark-main>'+(w?pager+cwReviewArticle(w):'<section class=cw-card><p>No submissions in this filter.</p></section>')+'</div></div>')
 }
 function cwReviewArticle(w){
  const key=w.student,skills=cwReviewSkills(w),e=cwReviewEdit(w),fields=cwReviewFields(w)
