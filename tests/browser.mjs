@@ -90,6 +90,27 @@ try{
  assert.equal(await studentMenu.getByRole('group',{name:'Write',exact:true}).getByRole('button',{name:'My Studio',exact:true}).count(),1)
  assert.equal(await studentMenu.getByRole('group',{name:'Read',exact:true}).getByRole('button',{name:'My Bookshelf',exact:true}).count(),1)
  assert.equal(await studentMenu.getByRole('group',{name:'Practise',exact:true}).getByRole('button',{name:'Paragraphs',exact:true}).count(),1)
+ // The desktop news controls sit after the main navigation and retain the full content.
+ const sidebarNews=student.locator('#student-shell-nav .ss-news')
+ assert.equal(await sidebarNews.isVisible(),true)
+ assert.equal(await student.locator('.hub-news-home').isVisible(),false)
+ for(const [kind,title] of [['event','Upcoming events'],['announcement','Announcements']]){
+  await sidebarNews.locator('button[data-kind="'+kind+'"]').click()
+  await student.locator('dialog[open]').getByRole('heading',{name:title,exact:true}).waitFor()
+  assert.equal(await student.locator('dialog .ss-news-detail').isVisible(),true)
+  await student.locator('dialog').getByRole('button',{name:'Close',exact:true}).click()
+ }
+ for(const [width,height] of [[1366,768],[1280,720]]){
+  await student.setViewportSize({width,height})
+  assert.equal(await sidebarNews.isVisible(),true)
+  assert.equal(await student.locator('.hub-news-home').isVisible(),false)
+  assert.ok(await evalPage(student,()=>parseFloat(getComputedStyle(document.querySelector('.ss-nav-button')).minHeight)<44))
+  assert.equal(await evalPage(student,()=>document.documentElement.scrollWidth<=innerWidth),true)
+ }
+ await student.setViewportSize({width:390,height:844})
+ assert.equal(await sidebarNews.isVisible(),false)
+ assert.equal(await student.locator('.hub-news-home').isVisible(),true)
+ await student.setViewportSize({width:1366,height:850})
  assert.equal(await evalPage(student,()=>!!(document.querySelector('#hub-publications').compareDocumentPosition(document.querySelector('.hub-stat-grid'))&Node.DOCUMENT_POSITION_FOLLOWING)),true)
  await student.getByRole('button',{name:/Go to Skills/}).click()
  await poll(student,()=>mode==='home')
