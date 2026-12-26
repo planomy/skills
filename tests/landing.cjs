@@ -47,6 +47,25 @@ for(const kind of ['activate','reset']){
  vm.runInNewContext(legacy,{location:{hash,replace:u=>{target=u}}})
  assert.equal(target,'/?account=1'+hash)
 }
+// All public/account/dashboard brand surfaces share the same transparent logo.
+for(const name of ['backend/landing.html','backend/login.html','backend/community.js','index.html']){
+ const source=fs.readFileSync(path.join(root,name),'utf8')
+ assert.ok(source.includes('/assets/scribblab-brand-v2.png'),name)
+ assert.ok(source.includes('alt="scribblab — Imaginations running wild."'),name)
+ assert.ok(!source.includes('/assets/scribblab-brand-v1.png'),name)
+ assert.ok(!source.includes('ss-brand-tagline'),name)
+}
+assert.doesNotMatch(landing,/<span>Imaginations running wild\.<\/span>/)
+for(const [name,w,h] of [['brand',768,256],['icon',64,64]]){
+ const png=fs.readFileSync(path.join(root,'backend/scribblab-'+name+'-v2.png'))
+ assert.equal(png.toString('ascii',1,4),'PNG')
+ assert.equal(png.readUInt32BE(16),w);assert.equal(png.readUInt32BE(20),h)
+ assert.ok(png.length<350000)
+ assert.equal(png[25],6,'Transparent PNG must have an alpha channel')
+}
+const favicon=fs.readFileSync(path.join(root,'backend/scribblab-favicon-v2.ico'))
+assert.equal(favicon.readUInt16LE(2),1)
+assert.equal(favicon.readUInt16LE(4),4)
 const asset=fs.readFileSync(path.join(root,'backend/landing-lab-v1.webp'))
 assert.ok(asset.length<350000);assert.equal(asset.toString('ascii',8,12),'WEBP')
 console.log('Landing: independent animation, pointer disruption and recovery, lamp flicker, scurrying roach, rising bubbles, swirling lights, thicker smoke and moving rain, static reduced-motion fallback, legacy account links and image size passed.')

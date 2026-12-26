@@ -154,7 +154,9 @@ const brandingAssets=new Map([
  ...['hub','skills','paragraphs','challenge','achievements','avatar'].map(key=>['/assets/student-menu-'+key+'-v1.webp',{type:'image/webp',bytes:readFileSync('backend/student-menu-'+key+'-v1.webp')}]),
  ['/assets/scribblab-brand-v1.png',{type:'image/png',bytes:readFileSync('backend/scribblab-brand-v1.png')}],
  ['/assets/scribblab-icon-v1.png',{type:'image/png',bytes:readFileSync('backend/scribblab-icon-v1.png')}],
- ['/favicon.ico',{type:'image/x-icon',bytes:readFileSync('backend/scribblab-favicon-v1.ico')}]
+ ['/assets/scribblab-brand-v2.png',{type:'image/png',bytes:readFileSync('backend/scribblab-brand-v2.png')}],
+ ['/assets/scribblab-icon-v2.png',{type:'image/png',bytes:readFileSync('backend/scribblab-icon-v2.png')}],
+ ['/favicon.ico',{type:'image/x-icon',bytes:readFileSync('backend/scribblab-favicon-v2.ico')}]
 ])
 
 const safe=o=>JSON.stringify(o).replaceAll('<','\\u003c')
