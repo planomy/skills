@@ -868,13 +868,65 @@ const DISCOVER_CSS="#student-shell-nav .dc-menu-icon{display:grid;place-items:ce
 // My Studio. Writing and publication state are stored by the authenticated Studio API.
 const studioGenres=['Adventure','Fantasy','Mystery','Humour','Poetry','Persuasive','Science fiction','Other'];
 const studioThemes=[['midnight','Midnight','☾'],['forest','Forest','✦'],['sun','Golden','!'],['ocean','Ocean','◇'],['berry','Berry','⚙'],['dusk','Dusk','❋'],['violet','Violet','Ⅶ'],['ember','Ember','✺'],["storm","Storm","ϟ"],["rose","Rose","✿"],["gold","Gilded","♛"],["glacier","Glacier","❄"],["space","Galaxy","✧"],["desert","Desert","△"],["jungle","Jungle","❋"],["noir","Noir","◐"],["coral","Coral","≈"],["electric","Electric","↯"],["lavender","Lavender","✾"],["crimson","Crimson","◆"],["teal","Lagoon","◈"],["copper","Copper","✦"],["slate","Slate","○"],["verdant","Meadow","✳"]];
-const studioState={works:[],alias:'',work:null,loading:false,error:'',status:'',dirty:false,conflict:false,timer:null,inflight:null,seq:0,acting:false,chapter:0};
+const studioState={works:[],alias:'',work:null,loading:false,error:'',status:'',dirty:false,conflict:false,timer:null,inflight:null,seq:0,acting:false,chapter:0,attempt:null,key:null,local:false,started:0,retries:0};
 const studioApi=(action,data={})=>request('studio',{action,...data});
 const studioWords=s=>(s.trim().match(/\S+/gu)||[]).length;
 const studioLabel=s=>({draft:'Private draft',pending:'Awaiting review',published:'Published'}[s]||s);
 const studioBook=w=>({id:w.id,revision:w.revision,hasCover:w.hasCover,title:w.title||'Untitled',author:studioState.alias,theme:w.theme,symbol:studioThemes.find(x=>x[0]===w.theme)?.[2]||'✦'});
 function studioDraw(){if(mode==='studio')draw('studio')}
 function studioStatus(message){studioState.status=message;const el=document.getElementById('studio-status');if(el)el.textContent=message}
+const studioRecoveryPrefix=()=>live?.uid&&!live.admin?'scribblab-studio-v1:'+live.uid+':':'';
+const studioUnique=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
+function studioResetRecovery(){studioState.key=null;studioState.attempt=null;studioState.local=false;studioState.started=0;studioState.retries=0;clearTimeout(studioState.timer)}
+function studioCurrentPayload(){const w=studioState.work,c=studioChapter();return c?{id:w.id,revision:w.revision,chapterId:c.id,chapterTitle:c.title,body:c.body}:studioPayload(w)}
+function studioJournal(){
+ const w=studioState.work,prefix=studioRecoveryPrefix();if(!w||!prefix||!studioState.dirty)return false;
+ try{if(!studioState.key)studioState.key=prefix+studioUnique();
+ localStorage.setItem(studioState.key,JSON.stringify({payload:studioCurrentPayload(),attempt:studioState.attempt,title:w.title||'Untitled',savedAt:Date.now(),genre:w.genre,theme:w.theme}));return studioState.local=true}catch{return studioState.local=false}
+}
+function studioClearJournal(){try{if(studioState.key)localStorage.removeItem(studioState.key)}catch{}studioResetRecovery()}
+function studioRecoveryItems(){
+ const prefix=studioRecoveryPrefix(),items=[];if(!prefix)return items;
+ try{for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(!key?.startsWith(prefix))continue;try{const data=JSON.parse(localStorage.getItem(key));if(data?.payload&&typeof data.payload.body==='string'&&Number.isSafeInteger(data.payload.id))items.push({...data,key})}catch{}}}catch{}
+ return items.sort((a,b)=>b.savedAt-a.savedAt)
+}
+let studioRecoveryShown=[];
+function studioRecoveryPanel(){
+ const items=studioRecoveryShown=studioRecoveryItems();
+ return items.length?'<section class=st-recovery><h2>Writing to recover</h2><p>These copies are saved on this device, not necessarily on the server.</p>'+items.map((r,i)=>'<div class=st-recovery-row><div><b>'+cwE(r.title)+(r.payload.chapterId?' — '+cwE(r.payload.chapterTitle||'Chapter'):'')+'</b><small>'+new Date(r.savedAt).toLocaleString()+' · '+studioWords(r.payload.body)+' words</small></div><button onclick="studioRecover('+i+')">Recover</button><button onclick="studioDownloadRecovery('+i+')">Download</button><button onclick="studioDiscardRecovery('+i+')">Discard</button></div>').join('')+'</section>':''
+}
+function studioShownItem(i){const old=studioRecoveryShown[i],item=studioRecoveryItems().find(r=>r.key===old?.key);if(item&&item.savedAt!==old.savedAt){alert('This recovery copy has changed in another tab. Refresh My Studio before continuing.');studioDraw();return null}return item}
+function studioDiscardRecovery(i){const item=studioShownItem(i);if(!item||!confirm('Discard this device recovery copy? Only the server-saved version, if any, will remain.'))return;try{localStorage.removeItem(item.key);studioDraw()}catch{alert('Could not remove the copy.')}}
+function studioDownloadRecovery(i){const item=studioShownItem(i);if(item)studioDownloadText(item.title,[{title:item.payload.chapterTitle||'',body:item.payload.body}])}
+async function studioRecover(i){
+ const item=studioShownItem(i);if(!item||studioState.acting)return;const p=item.payload;studioState.acting=true;
+ try{
+  let w;try{w=(await studioApi('get',{id:p.id})).work}catch(e){if(e.status!==404)throw e}
+  // If a response was lost, replay the identical save receipt before deciding whether a conflict exists.
+  if(w&&item.attempt&&w.revision===p.revision+1){
+   try{w=(await studioApi(p.chapterId?'chapter-save':'save',item.attempt)).work;p.revision=w.revision;item.attempt=null}catch(e){if(e.status!==409)throw e}
+  }
+  const c=p.chapterId?w?.chapters?.find(x=>x.id===p.chapterId):null;
+  if(w&&w.revision===p.revision&&(!p.chapterId||c)&&(c||w).status==='draft'){
+   studioResetRecovery();studioState.work=w;studioState.chapter=c?.id||0;
+   if(c){c.title=p.chapterTitle;c.body=p.body}else Object.assign(w,{title:p.title,body:p.body,genre:p.genre,theme:p.theme,chapterTitle:p.chapterTitle});
+   studioState.key=item.key;studioState.attempt=item.attempt||null;studioState.dirty=true;studioState.conflict=false;studioJournal();studioStatus('Device copy restored. Saving…');await studioSave();
+  }else{
+   if(!confirm('The server copy has changed or was deleted. Recover this writing as a separate private draft so neither version is overwritten?'))return;
+   const fresh=(await studioApi('new')).work;
+   const data={id:fresh.id,revision:fresh.revision,title:((p.chapterId?item.title+' — '+(p.chapterTitle||'Chapter'):p.title||item.title)+' (recovered)').slice(0,100),body:p.body,genre:p.genre||item.genre||'Adventure',theme:p.theme||item.theme||'midnight',chapterTitle:p.chapterTitle||''};
+   const result=await studioApi('save',{...data,saveId:studioUnique()});
+   localStorage.removeItem(item.key);studioResetRecovery();studioState.work=result.work;studioState.chapter=0;studioState.dirty=false;studioState.conflict=false;studioStatus('Recovered as a separate private draft.');
+  }
+ }catch(e){alert(e.message+' Your device copy has not been discarded.')}finally{studioState.acting=false;studioDraw()}
+}
+function studioSchedule(delay=1800){clearTimeout(studioState.timer);if(!studioState.conflict&&studioState.dirty)studioState.timer=setTimeout(()=>studioSave(),delay)}
+async function studioCanLeave(){
+ if(!studioState.dirty&&!studioState.inflight)return true;
+ studioLock();if(await studioFlush())return true;
+ if(studioJournal()&&confirm('Your latest writing has not reached the server. Leave it in Writing to recover on this device?'))return true;
+ studioStatus('Your writing has not reached the server. Download a copy before leaving.');studioDraw();return false
+}
 function studioInstallStyle(){
  if(document.getElementById('studio-style'))return;
  const el=document.createElement('style');el.id='studio-style';el.textContent=STUDIO_CSS+DISCOVER_CSS.replaceAll('#dc-root','#studio-root');document.head.append(el);
@@ -883,7 +935,7 @@ async function openStudio(){
  if(!live||live.admin)return;
  studioInstallStyle();
  if(studioState.work&&(studioState.dirty||studioState.inflight||studioState.acting)){draw('studio');return}
- studioState.work=null;studioState.chapter=0;studioState.error='';studioState.loading=true;draw('studio');window.scrollTo(0,0);
+ studioResetRecovery();studioState.work=null;studioState.chapter=0;studioState.error='';studioState.loading=true;draw('studio');window.scrollTo(0,0);
  try{const r=await studioApi('list');studioState.works=r.works;studioState.alias=r.alias}
  catch(e){studioState.error=e.message}
  finally{studioState.loading=false;studioDraw()}
@@ -891,20 +943,20 @@ async function openStudio(){
 function studioCard(w){return '<button type=button class=st-card onclick="studioOpen('+w.id+')">'+discoverCover(studioBook(w))+'<span class=st-card-info><b>'+cwE(w.title||'Untitled')+'</b><small>'+cwE(w.genre)+' · '+studioLabel(w.status)+((w.chapterCount||1)>1?' · '+w.chapterCount+' chapters':'')+(w.pendingChapters?' · '+w.pendingChapters+' awaiting review':'')+'</small></span></button>'}
 function studioView(){
  if(studioState.work)return studioEditor();
- return '<div id="studio-root"><section class=st-hero><div><h1>My Studio</h1><p>Let your imagination run wild.</p>'+(studioState.alias?'<p class=st-alias>Pen name: <b>'+cwE(studioState.alias)+'</b></p>':'')+'</div><div class=author-hero-actions><button type=button class=st-new onclick="authorEditOpen()" '+(studioState.loading?'disabled':'')+'>My author profile</button><button class=st-new onclick="studioNew()" '+(studioState.loading?'disabled':'')+'>+ New writing</button></div></section>'+
- (studioState.loading?'<p role=status>Loading your writing…</p>':studioState.error?'<p role=alert>'+cwE(studioState.error)+'</p><button onclick="openStudio()">Retry</button>':studioState.works.length?['draft','pending','published'].map(status=>{const list=studioState.works.filter(w=>w.status===status);return list.length?'<section><h2>'+({draft:'My drafts',pending:'Awaiting review',published:'My publications'}[status])+'</h2><div class=st-grid>'+list.map(studioCard).join('')+'</div></section>':''}).join(''):'<section class=st-empty><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7C9 4 5 4 2 5v15c4-1 7-1 10 2 3-3 6-3 10-2V5c-3-1-7-1-10 2z M12 7v15"/></svg><h2>No writing yet</h2><p>Create your first piece using + New writing.</p></section>')+'</div>'
+ return '<div id="studio-root"><section class=st-hero><div><h1>My Studio</h1><p>Let your imagination run wild.</p>'+(studioState.alias?'<p class=st-alias>Pen name: <b>'+cwE(studioState.alias)+'</b></p>':'')+'</div><div class=author-hero-actions><button type=button class=st-new onclick="authorEditOpen()" '+(studioState.loading?'disabled':'')+'>My author profile</button><button type=button class=st-new onclick="studioTrashOpen()">Recycle bin</button><button class=st-new onclick="studioNew()" '+(studioState.loading?'disabled':'')+'>+ New writing</button></div></section>'+
+ studioRecoveryPanel()+(studioState.loading?'<p role=status>Loading your writing…</p>':studioState.error?'<p role=alert>'+cwE(studioState.error)+'</p><button onclick="openStudio()">Retry</button>':studioState.works.length?['draft','pending','published'].map(status=>{const list=studioState.works.filter(w=>w.status===status);return list.length?'<section><h2>'+({draft:'My drafts',pending:'Awaiting review',published:'My publications'}[status])+'</h2><div class=st-grid>'+list.map(studioCard).join('')+'</div></section>':''}).join(''):'<section class=st-empty><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7C9 4 5 4 2 5v15c4-1 7-1 10 2 3-3 6-3 10-2V5c-3-1-7-1-10 2z M12 7v15"/></svg><h2>No writing yet</h2><p>Create your first piece using + New writing.</p></section>')+'</div>'
 }
 async function studioNew(){
  if(studioState.loading||studioState.acting)return;
  studioState.acting=true;studioState.error='';studioState.loading=true;studioDraw();
- try{const r=await studioApi('new');studioState.work=r.work;studioState.chapter=0;studioState.status='Private draft created.';studioState.conflict=false;studioState.dirty=false}
+ try{const r=await studioApi('new');studioResetRecovery();studioState.work=r.work;studioState.chapter=0;studioState.status='Private draft created.';studioState.conflict=false;studioState.dirty=false}
  catch(e){studioState.error=e.message}
  finally{studioState.loading=false;studioState.acting=false;studioDraw()}
 }
 async function studioOpen(id){
  if(studioState.loading||studioState.acting)return;
  studioState.loading=true;studioState.error='';studioDraw();
- try{const r=await studioApi('get',{id});studioState.work=r.work;studioState.chapter=0;studioState.dirty=false;studioState.conflict=false;studioState.status=''}
+ try{const r=await studioApi('get',{id});studioResetRecovery();studioState.work=r.work;studioState.chapter=0;studioState.dirty=false;studioState.conflict=false;studioState.status=''}
  catch(e){studioState.error=e.message}
  finally{studioState.loading=false;studioDraw()}
 }
@@ -917,7 +969,10 @@ function studioChapterStrip(w){
 function studioLock(){document.querySelectorAll('#studio-root input,#studio-root textarea,#studio-root select,#studio-root button').forEach(el=>el.disabled=true)}
 async function studioFlush(){
  clearTimeout(studioState.timer);if(studioState.inflight)await studioState.inflight;
- return !studioState.conflict&&(!studioState.dirty||await studioSave())
+ if(studioState.conflict)return false;
+ if(studioState.dirty)await studioSave();
+ if(studioState.dirty&&!studioState.conflict&&studioState.retries===0)await studioSave();
+ return !studioState.dirty&&!studioState.conflict
 }
 async function studioSelectChapter(id){
  const w=studioState.work;if(!w||studioState.acting||studioState.chapter===id||id&&!w.chapters?.some(c=>c.id===id))return;
@@ -941,7 +996,7 @@ async function studioChapterAction(action,extra={}){
  try{
   if(!await studioFlush())return;
   const r=await studioApi(action,{id:w.id,revision:w.revision,...(c?{chapterId:c.id}:{}),...extra});
-  studioState.work=r.work;studioState.dirty=false;studioState.status=action==='chapter-submit'?'Submitted for teacher review.':'Saved privately.';
+  studioState.work=r.work;studioState.dirty=false;studioState.status=action==='chapter-submit'?'Submitted for teacher review.':action==='version-restore'?'Version restored and saved privately.':action==='chapter-delete'?'Chapter moved to recycle bin.':'Saved privately.';
   if(action==='chapter-add')studioState.chapter=r.chapterId;if(action==='chapter-delete')studioState.chapter=0;
  }catch(e){studioState.conflict=e.status===409;studioStatus(e.message)}
  finally{studioState.acting=false;studioDraw()}
@@ -958,16 +1013,61 @@ function studioReorderChapter(id,target){
  if(a<0||b<0||a===b)return;list.splice(a,1);list.splice(b,0,id);studioChapterAction('chapter-reorder',{order:list})
 }
 function studioChapterMove(step){const c=studioChapter(),list=(studioState.work?.chapters||[]).filter(x=>x.status==='draft'),i=list.findIndex(x=>x.id===c?.id);if(i>=0&&list[i+step])studioReorderChapter(c.id,list[i+step].id)}
+function studioDownloadText(title,parts){
+ const esc=s=>String(s||'').replace(/[\s\S]/g,ch=>{const n=ch.charCodeAt(0);return ch==='\\'||ch==='{'||ch==='}'?'\\'+ch:ch==='\n'?'\\par\n':ch==='\r'?'':ch==='\t'?'\\tab ':n<32||n>126?'\\u'+(n>32767?n-65536:n)+'?':ch});
+ const content='{\\rtf1\\ansi\\uc1\\deff0{\\fonttbl{\\f0 Calibri;}}\\fs24\\b\\fs36 '+esc(title)+'\\b0\\fs24\\par\\par '+parts.map(p=>(p.title?'\\b '+esc(p.title)+'\\b0\\par ':'')+esc(p.body)+'\\par\\par ').join('')+'}';
+ const url=URL.createObjectURL(new Blob([content],{type:'application/rtf'})),a=document.createElement('a');
+ a.href=url;a.download=(String(title||'My writing').replace(/[\\/:*?"<>|]/g,'_').slice(0,90)||'My writing')+'.rtf';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)
+}
+function studioManuscriptParts(w){const multi=w.chapters?.length;return [{title:multi?chapterLabel(1,w.chapterTitle):w.chapterTitle||'',body:w.body},...(w.chapters||[]).map(c=>({title:chapterLabel(c.position,c.title),body:c.body}))]}
+function studioDownload(){const w=studioState.work;if(w)studioDownloadText(w.title||'Untitled',studioManuscriptParts(w))}
+function studioPrint(){
+ const w=studioState.work;if(!w)return;
+ const page=window.open('','_blank');if(!page){alert('Allow pop-ups to print or save a PDF. You can still download the Word-compatible copy.');return}
+ page.opener=null;page.document.write('<!doctype html><html><head><meta charset=utf-8><title>'+cwE(w.title||'Untitled')+'</title><style>body{font:12pt Georgia,serif;line-height:1.65;max-width:760px;margin:2cm auto;padding:0 1cm}h1,h2{line-height:1.25;break-after:avoid}p{white-space:pre-wrap;overflow-wrap:anywhere}section+section{break-before:page}@media print{body{margin:0;padding:0}button{display:none}} </style></head><body><button onclick="window.print()">Print / Save as PDF</button><h1>'+cwE(w.title||'Untitled')+'</h1>'+studioManuscriptParts(w).map(p=>'<section>'+(p.title?'<h2>'+cwE(p.title)+'</h2>':'')+'<p>'+cwE(p.body)+'</p></section>').join('')+'</body></html>');page.document.close();page.focus();
+}
+const studioTools=editable=>'<div class=st-recovery-tools>'+(editable?'<button onclick="studioHistoryOpen()">Version history</button>':'')+'<button onclick="studioDownload()">Download for Word</button><button onclick="studioPrint()">Print / Save PDF</button></div>';
+async function studioHistoryOpen(){
+ if(studioState.acting)return;const w=studioState.work,c=studioChapter();if(!w)return;studioState.acting=true;
+ try{
+  studioLock();if(!await studioFlush())return;
+  const d=cwModal('Version history','<p>Loading…</p>');
+  const data=await studioApi('history',{id:w.id,chapterId:c?.id||0});
+  if(!d.open)return;
+  cwModal('Version history','<p>Up to 100 saved versions of this chapter. Restoring a version keeps your current writing in the history too.</p>'+(data.versions.length?data.versions.map((v,i)=>'<div class=st-recovery-row><div><b>'+new Date(v.savedAt).toLocaleString()+'</b><small>'+v.words+' words'+(i===0?' · Latest saved version':'')+'</small></div><button onclick="studioVersionPreview('+v.id+')">View</button></div>').join(''):'<p>No saved versions yet. Write something and save it first.</p>'));
+ }catch(e){alert(e.message)}finally{studioState.acting=false;studioDraw()}
+}
+async function studioVersionPreview(id){
+ const w=studioState.work;if(!w)return;try{
+ const r=await studioApi('version-preview',{id:w.id,chapterId:studioState.chapter,versionId:id});
+ cwModal('Saved version','<h3>'+cwE(r.content.chapterTitle||r.content.title||'Untitled')+'</h3><div class=st-version-text>'+cwE(r.content.body)+'</div><div class=st-recovery-tools><button onclick="studioHistoryOpen()">Back to versions</button><button class=blue onclick="studioVersionRestore('+id+')">Restore this version</button></div>');
+ }catch(e){alert(e.message)}
+}
+async function studioVersionRestore(id){
+ if(!confirm('Restore this version? Your current writing will remain in version history.')||studioState.acting)return;
+ document.querySelector('dialog')?.close();await studioChapterAction('version-restore',{chapterId:studioState.chapter,versionId:id})
+}
+async function studioTrashOpen(){
+ if(studioState.acting)return;const d=cwModal('Recycle bin','<p>Loading…</p>');try{
+ const r=await studioApi('trash-list');if(!d.open)return;
+ cwModal('Recycle bin','<p>Deleted writing can be recovered for 30 days. If a book was also deleted, restore the book before its individual chapters.</p>'+(r.items.length?r.items.map(t=>'<div class=st-recovery-row><div><b>'+cwE(t.title)+'</b><small>Recover until '+new Date(t.expiresAt).toLocaleDateString()+'</small></div><button onclick="studioTrashRestore('+t.id+')">Restore</button></div>').join(''):'<p>Your recycle bin is empty.</p>'))
+ }catch(e){if(d.open)cwModal('Recycle bin','<p role=alert>'+cwE(e.message)+'</p>')}
+}
+async function studioTrashRestore(id){
+ if(studioState.acting)return;studioState.acting=true;try{
+ const r=await studioApi('trash-restore',{trashId:id});document.querySelector('dialog')?.close();studioResetRecovery();studioState.work=r.work;studioState.chapter=r.chapterId||0;studioState.dirty=false;studioState.conflict=false;studioStatus('Restored as a private draft.');
+ }catch(e){alert(e.message)}finally{studioState.acting=false;studioDraw()}
+}
 function studioChapterEditor(w,c){
  const editable=c.status==='draft',locked=editable?'':' disabled',ready=w.status==='published'&&(w.chapters||[]).filter(x=>x.position<c.position).every(x=>x.status==='published');
  const drafts=(w.chapters||[]).filter(x=>x.status==='draft'),idx=drafts.findIndex(x=>x.id===c.id);
- return '<div id=studio-root><div class=st-editor-bar><button onclick="studioBack()">← My Studio</button><span class="st-pill st-'+c.status+'">'+studioLabel(c.status)+'</span><span id=studio-status role=status>'+cwE(studioState.status)+'</span></div><h2>'+cwE(w.title||'Untitled')+'</h2>'+studioChapterStrip(w)+(c.note?'<section class=st-note><b>Teacher feedback</b><p>'+cwE(c.note)+'</p></section>':'')+'<div class=st-layout><section class=st-paper><label for=st-chapter-title>Chapter '+c.position+' title (optional)</label><input id=st-chapter-title maxlength=100 value="'+cwE(c.title)+'" placeholder="Chapter '+c.position+'" oninput="studioEdit(\'chapterTitle\',this.value)"'+locked+'><label for=st-body>Your writing <span id=st-count>'+studioWords(c.body)+' words</span></label><textarea id=st-body maxlength=20000 rows=16 placeholder="Start writing here…" oninput="studioEdit(\'body\',this.value)"'+locked+'>'+cwE(c.body)+'</textarea><div class=st-actions>'+(editable?'<button onclick="studioSaveManual()">Save draft</button><button class=blue onclick="studioSubmitChapter()" '+(ready?'':'disabled')+'>Submit for review</button><button onclick="studioChapterMove(-1)" aria-label="Move chapter earlier" '+(idx<=0?'disabled':'')+'>↑</button><button onclick="studioChapterMove(1)" aria-label="Move chapter later" '+(idx>=drafts.length-1?'disabled':'')+'>↓</button><button class=st-danger onclick="if(confirm(\'Delete this chapter?\'))studioChapterAction(\'chapter-delete\')">Delete chapter</button>':'<button onclick="if(confirm(\'Withdraw this chapter? Any later published chapters will also return to draft.\'))studioChapterAction(\'chapter-withdraw\')">'+(c.status==='published'?'Unpublish and edit':'Withdraw submission')+'</button>')+'</div>'+(!ready&&editable?'<small>Publish the previous chapter first.</small>':'')+'</section><section class=st-cover-panel><h2>Book cover</h2>'+discoverCover(studioBook(w))+'</section></div></div>'
+ return '<div id=studio-root><div class=st-editor-bar><button onclick="studioBack()">← My Studio</button><span class="st-pill st-'+c.status+'">'+studioLabel(c.status)+'</span><span id=studio-status role=status>'+cwE(studioState.status||(editable?'Saved privately.':''))+'</span></div>'+studioTools(editable)+'<h2>'+cwE(w.title||'Untitled')+'</h2>'+studioChapterStrip(w)+(c.note?'<section class=st-note><b>Teacher feedback</b><p>'+cwE(c.note)+'</p></section>':'')+'<div class=st-layout><section class=st-paper><label for=st-chapter-title>Chapter '+c.position+' title (optional)</label><input id=st-chapter-title maxlength=100 value="'+cwE(c.title)+'" placeholder="Chapter '+c.position+'" oninput="studioEdit(\'chapterTitle\',this.value)"'+locked+'><label for=st-body>Your writing <span id=st-count>'+studioWords(c.body)+' words</span></label><textarea id=st-body maxlength=20000 rows=16 placeholder="Start writing here…" oninput="studioEdit(\'body\',this.value)"'+locked+'>'+cwE(c.body)+'</textarea><div class=st-actions>'+(editable?'<button onclick="studioSaveManual()">Save draft</button><button class=blue onclick="studioSubmitChapter()" '+(ready?'':'disabled')+'>Submit for review</button><button onclick="studioChapterMove(-1)" aria-label="Move chapter earlier" '+(idx<=0?'disabled':'')+'>↑</button><button onclick="studioChapterMove(1)" aria-label="Move chapter later" '+(idx>=drafts.length-1?'disabled':'')+'>↓</button><button class=st-danger onclick="if(confirm(\'Move this chapter to the recycle bin for 30 days?\'))studioChapterAction(\'chapter-delete\')">Delete chapter</button>':'<button onclick="if(confirm(\'Withdraw this chapter? Any later published chapters will also return to draft.\'))studioChapterAction(\'chapter-withdraw\')">'+(c.status==='published'?'Unpublish and edit':'Withdraw submission')+'</button>')+'</div>'+(!ready&&editable?'<small>Publish the previous chapter first.</small>':'')+'</section><section class=st-cover-panel><h2>Book cover</h2>'+discoverCover(studioBook(w))+'</section></div></div>'
 }
 
 function studioEditor(){
  const w=studioState.work,c=studioChapter();if(c)return studioChapterEditor(w,c);
  const editable=w.status==='draft',locked=editable?'':' disabled',n=studioWords(w.body);
- return '<div id=studio-root><div class=st-editor-bar><button onclick="studioBack()">← My Studio</button><span class="st-pill st-'+w.status+'">'+studioLabel(w.status)+'</span><span id=studio-status role=status>'+cwE(studioState.status||(editable?'Saved privately.':''))+'</span></div>'+
+ return '<div id=studio-root><div class=st-editor-bar><button onclick="studioBack()">← My Studio</button><span class="st-pill st-'+w.status+'">'+studioLabel(w.status)+'</span><span id=studio-status role=status>'+cwE(studioState.status||(editable?'Saved privately.':''))+'</span></div>'+studioTools(editable)+
  studioChapterStrip(w)+(w.note?'<section class=st-note><b>Teacher feedback</b><p>'+cwE(w.note)+'</p></section>':'')+
  '<div class=st-layout><section class=st-paper><label for=st-title>Title</label><input id=st-title maxlength=100 placeholder="Give your writing a title" value="'+cwE(w.title)+'" oninput="studioEdit(\'title\',this.value)"'+locked+'><label for=st-genre>Genre</label><select id=st-genre onchange="studioEdit(\'genre\',this.value)"'+locked+'>'+studioGenres.map(g=>'<option'+(w.genre===g?' selected':'')+'>'+cwE(g)+'</option>').join('')+'</select>'+((w.chapters||[]).length?'<label for=st-chapter-title>Chapter 1 title (optional)</label><input id=st-chapter-title maxlength=100 value="'+cwE(w.chapterTitle||'')+'" placeholder="Chapter 1" oninput="studioEdit(\'chapterTitle\',this.value)"'+locked+'>':'')+'<label for=st-body>Your writing <span id=st-count>'+n+' words</span></label><textarea id=st-body maxlength=20000 rows=16 placeholder="Start writing here…" oninput="studioEdit(\'body\',this.value)"'+locked+'>'+cwE(w.body)+'</textarea>'+
  '<div class=st-actions>'+(editable?'<button type=button onclick="studioSaveManual()">Save draft</button><button class=blue type=button onclick="studioSubmit()">Submit for review</button><button class=st-danger type=button onclick="studioDelete()">Delete draft</button>':'<button type=button onclick="studioWithdraw()">'+(w.status==='published'?'Unpublish and edit':'Withdraw submission')+'</button>')+'</div>'+(editable?'<small>Only you can see a draft. Before submitting, remove real names, contact details, school names and other personal information.</small>':w.status==='pending'?'<small>Your teacher must approve this before it appears in Discover.</small>':'<small>This piece is visible to signed-in students under your pen name.</small>')+'</section>'+
@@ -999,17 +1099,18 @@ async function studioChangeCover(file){
   if(studioState.dirty&&!await studioSave())throw Error('Save your draft before changing the cover.');
   const image=file?await studioPrepareCover(file):null;
   const r=await studioApi('cover',{id:w.id,revision:w.revision,image});studioState.work=r.work;studioState.status=file?'Cover saved privately.':'Cover removed.';
- }catch(e){studioState.conflict=e.status===409;studioStatus(e.message)}
+ }catch(e){studioState.conflict=studioState.conflict||e.status===409;studioStatus(e.message)}
  finally{studioState.acting=false;studioDraw()}
 }
 function studioEdit(field,value){
  const w=studioState.work,c=studioChapter();if(!w||(c||w).status!=='draft'||studioState.acting)return;
- if(c){if(field==='chapterTitle')c.title=value;else if(field==='body')c.body=value;else return;studioState.dirty=true;studioStatus('Unsaved changes…');const count=document.getElementById('st-count');if(count)count.textContent=studioWords(c.body)+' words';clearTimeout(studioState.timer);if(!studioState.conflict)studioState.timer=setTimeout(()=>studioSave(),1800);return}
- if(field==='theme'&&!studioThemes.some(x=>x[0]===value)||field==='genre'&&!studioGenres.includes(value))return;
- w[field]=value;studioState.dirty=true;studioStatus('Unsaved changes…');
- const count=document.getElementById('st-count');if(count)count.textContent=studioWords(w.body)+' words';
- if(field==='title'||field==='theme'){const cover=document.getElementById('st-cover-preview');if(cover)cover.innerHTML=discoverCover(studioBook(w));document.querySelectorAll('#studio-root .st-palette button').forEach(b=>b.setAttribute('aria-pressed',String(b.classList.contains('dc-'+w.theme))))}
- clearTimeout(studioState.timer);if(!studioState.conflict)studioState.timer=setTimeout(()=>studioSave(),1800)
+ if(c){if(field==='chapterTitle')c.title=value;else if(field==='body')c.body=value;else return}
+ else{if(field==='theme'&&!studioThemes.some(x=>x[0]===value)||field==='genre'&&!studioGenres.includes(value))return;w[field]=value}
+ studioState.dirty=true;if(!studioState.started)studioState.started=Date.now();
+ const local=studioJournal();studioStatus(studioState.conflict?(local?'Different saved version found. Your device copy is safe.':'Different saved version found. Download your writing now.'):(local?'Saving changes… (device copy saved)':'Saving changes… (device backup unavailable)'));
+ const count=document.getElementById('st-count');if(count)count.textContent=studioWords((c||w).body)+' words';
+ if(!c&&(field==='title'||field==='theme')){const cover=document.getElementById('st-cover-preview');if(cover)cover.innerHTML=discoverCover(studioBook(w));document.querySelectorAll('#studio-root .st-palette button').forEach(b=>b.setAttribute('aria-pressed',String(b.classList.contains('dc-'+w.theme))))}
+ studioSchedule(Math.max(0,Math.min(1800,8000-(Date.now()-studioState.started))))
 }
 function studioPayload(w){return {id:w.id,revision:w.revision,title:w.title,body:w.body,genre:w.genre,theme:w.theme,chapterTitle:w.chapterTitle||''}}
 async function studioSave(){
@@ -1017,27 +1118,31 @@ async function studioSave(){
  if(studioState.inflight)return studioState.inflight;
  const w=studioState.work,c=studioChapter();if(!w||(c||w).status!=='draft'||!studioState.dirty)return true;
  if(studioState.conflict)return false;
- const snapshot=c?{id:w.id,revision:w.revision,chapterId:c.id,chapterTitle:c.title,body:c.body}:studioPayload(w);studioStatus('Saving…');
+ const snapshot=studioState.attempt||(studioState.attempt={...studioCurrentPayload(),saveId:studioUnique()});studioJournal();studioStatus('Saving…');
  const task=(async()=>{
   try{
    const result=await studioApi(c?'chapter-save':'save',snapshot);
    if(studioState.work!==w)return false;
    const changed=c?c.title!==snapshot.chapterTitle||c.body!==snapshot.body:['title','body','genre','theme','chapterTitle'].some(k=>(w[k]||'')!==snapshot[k]);
    w.revision=result.work.revision;w.updatedAt=result.work.updatedAt;if(c){const saved=result.work.chapters?.find(x=>x.id===c.id);if(saved)c.revision=saved.revision}
-   studioState.dirty=changed;studioStatus(changed?'Unsaved changes…':'Saved privately.');
-   if(changed)studioState.timer=setTimeout(()=>studioSave(),1800);
+   studioState.attempt=null;studioState.retries=0;studioState.started=changed?Date.now():0;studioState.dirty=changed;
+   if(changed){studioJournal();studioStatus('Saving changes…');studioSchedule()}else{studioClearJournal();studioStatus('Saved privately.')}
    return !changed
-  }catch(e){studioState.conflict=e.status===409;studioStatus(e.message+' Your text is still in this editor.');return false}
-  finally{studioState.inflight=null}
+  }catch(e){
+   studioState.conflict=e.status===409;const local=studioJournal();
+   studioStatus((studioState.conflict?'This draft changed elsewhere.':e.status===401||e.status===403?'Sign in again to save.':'Not yet saved to server.')+(local?' Device copy saved.':' Device backup unavailable — download your writing.'));
+   if(!studioState.conflict&&(!e.status||e.status>=500||e.status===408||e.status===429)){studioState.retries++;studioSchedule(Math.min(30000,2000*2**Math.min(4,studioState.retries-1)))}
+   return false
+  }finally{studioState.inflight=null}
  })();
  studioState.inflight=task;return task
 }
-async function studioSaveManual(){if(studioState.inflight)await studioState.inflight;await studioSave()}
+async function studioSaveManual(){await studioFlush()}
 async function studioBack(){
  if(studioState.acting)return;
- if(studioState.inflight)await studioState.inflight;
- if(studioState.dirty&&!await studioSave()){studioStatus('Your writing has not been saved. Keep this editor open and copy your text before reloading.');return}
- studioState.work=null;studioState.chapter=0;openStudio()
+ studioState.acting=true;
+ try{if(!await studioCanLeave())return;studioResetRecovery();studioState.work=null;studioState.chapter=0;studioState.dirty=false;studioState.conflict=false}
+ finally{studioState.acting=false;if(studioState.work)studioDraw();else openStudio()}
 }
 async function studioSubmit(){
  const w=studioState.work;if(!w||w.status!=='draft'||studioState.acting||studioState.conflict)return;
@@ -1047,11 +1152,10 @@ async function studioSubmit(){
  // Disable changes while submitting; the exact saved text is the text sent for review.
  document.querySelectorAll('#studio-root input,#studio-root textarea,#studio-root select,#studio-root button').forEach(el=>el.disabled=true);
  try{
-  if(studioState.inflight)await studioState.inflight;
-  if(studioState.conflict)throw Error('This draft has changed elsewhere. Copy your text before reloading.');
+  if(!await studioFlush())throw Error('Save your draft before submitting. Your local writing is still here.');
   const r=await studioApi('submit',{...studioPayload(w),acknowledged:true});studioState.work=r.work;studioState.dirty=false;studioState.status='Submitted for teacher review.';
- }catch(e){studioState.conflict=e.status===409;studioStatus(e.message)}
- finally{clearTimeout(studioState.timer);studioState.acting=false;studioDraw()}
+ }catch(e){studioState.conflict=studioState.conflict||e.status===409;studioStatus(e.message)}
+ finally{clearTimeout(studioState.timer);studioState.acting=false;if(studioState.dirty&&!studioState.conflict)studioSchedule(2000);studioDraw()}
 }
 async function studioWithdraw(){
  const w=studioState.work;if(!w||w.status==='draft'||studioState.acting)return;
@@ -1063,13 +1167,17 @@ async function studioWithdraw(){
 }
 async function studioDelete(){
  const w=studioState.work;if(!w||w.status!=='draft'||studioState.acting)return;
- if(!confirm('Permanently delete this private draft and all its chapters?'))return;
+ if(!confirm('Move this draft and all its chapters to the recycle bin for 30 days?'))return;
  studioState.acting=true;clearTimeout(studioState.timer);
- try{if(studioState.inflight)await studioState.inflight;await studioApi('delete',{id:w.id,revision:w.revision});studioState.work=null;studioState.dirty=false;studioState.conflict=false}
+ try{if(!await studioFlush())return;await studioApi('delete',{id:w.id,revision:w.revision});studioState.work=null;studioState.dirty=false;studioState.conflict=false}
  catch(e){studioStatus(e.message)}
  finally{studioState.acting=false;if(studioState.work)studioDraw();else openStudio()}
 }
-if(typeof window!=='undefined'&&typeof window.addEventListener==='function')window.addEventListener('beforeunload',e=>{if(studioState.dirty||studioState.inflight){e.preventDefault();e.returnValue=''}});
+if(typeof window!=='undefined'&&typeof window.addEventListener==='function'){
+ window.addEventListener('beforeunload',e=>{if(studioState.dirty||studioState.inflight){studioJournal();e.preventDefault();e.returnValue=''}});
+ window.addEventListener('online',()=>{if(studioState.dirty&&!studioState.conflict)studioSchedule(0)});
+ if(typeof document!=='undefined'&&typeof document.addEventListener==='function')document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&studioState.dirty&&!studioState.conflict){studioJournal();studioSave()}})
+}
 const authorQuestions=[
  ['genre','My favourite genre',['Adventure','Fantasy','Mystery','Humour','Poetry','Persuasive','Science fiction','Other']],
  ['favourite','My favourite author or book'],

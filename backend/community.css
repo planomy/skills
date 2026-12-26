@@ -521,3 +521,6 @@ dialog:has(.author-dialog){width:min(760px,94vw);max-width:94vw;max-height:88vh;
 .hub-welcome h1{max-width:100%;line-height:1.12}
 
 .follower-notice-icon{background:#2e817d;color:#fff}
+
+/* Studio recovery: quiet, readable controls */
+#studio-root .st-recovery{background:#fff;border:1px solid #cad8e8;border-radius:12px;padding:16px;margin:16px 0} #studio-root .st-recovery h2{margin:0 0 8px} .st-recovery-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 0;border-bottom:1px solid #dce5ef} .st-recovery-row>div{flex:1;min-width:150px} .st-recovery-row small{display:block;color:#617388;margin-top:4px} .st-recovery-tools{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 16px} .st-version-text{white-space:pre-wrap;overflow-wrap:anywhere;max-height:50vh;overflow:auto;padding:14px;background:#f4f7fb;border-radius:8px;margin:10px 0}

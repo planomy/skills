@@ -708,7 +708,7 @@ function showSaveStatus(){
  el.innerHTML='<span>'+message+'</span>'+actions
 }
 async function request(action,data={}){
- const controller=action==='save'?new AbortController():null
+ const controller=action==='save'||action==='studio'&&['save','chapter-save'].includes(data.action)?new AbortController():null
  const timer=controller?setTimeout(()=>controller.abort(),15000):null
  try{
   const response=await fetch('/api/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),...(controller?{signal:controller.signal}:{})})
@@ -789,6 +789,7 @@ if(live&&!live.admin){
 }
 async function logout(){
  try{
+  if(typeof studioCanLeave==='function'&&!await studioCanLeave())return
   if(draftPrefix){
    syncProgress()
    if(saving)await saving

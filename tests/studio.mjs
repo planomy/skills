@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import vm from 'node:vm'
+import {readFileSync} from 'node:fs'
 import './following.mjs'
 import {DatabaseSync} from 'node:sqlite'
 import {PNG} from 'pngjs'
@@ -161,5 +163,86 @@ book=user(a,'withdraw',{id:bookId,revision:book.revision}).work
 fails(()=>user(b,'read-chapters',{id:bookId}),404)
 user(a,'delete',{id:bookId,revision:book.revision})
 assert.equal(db.prepare('SELECT count(*) n FROM studio_chapters WHERE work=?').get(bookId).n,0)
+
+// Recovery: retry identical save without overwriting a newer revision; private version history and trash.
+let recovery=user(a,'new').work;
+const recoveryId=recovery.id,save={id:recoveryId,revision:recovery.revision,title:'Recovery novel',body:'First version',genre:'Fantasy',theme:'forest',chapterTitle:'Opening',saveId:'recovery-test-1'};
+recovery=user(a,'save',save).work;
+assert.equal(user(a,'save',save).work.revision,recovery.revision);
+fails(()=>user(a,'save',{...save,body:'Different text'}),409);
+recovery=user(a,'save',{...save,revision:recovery.revision,body:'Second version',saveId:'recovery-test-2'}).work;
+fails(()=>user(a,'save',save),409);
+let versions=user(a,'history',{id:recoveryId}).versions;
+assert.equal(versions.length,3);
+assert.equal(user(a,'version-preview',{id:recoveryId,versionId:versions[1].id}).content.body,'First version');
+fails(()=>user(b,'history',{id:recoveryId}),404);
+fails(()=>user(b,'version-preview',{id:recoveryId,versionId:versions[1].id}),404);
+fails(()=>user(a,'version-restore',{id:recoveryId,revision:recovery.revision-1,versionId:versions[1].id}),409);
+recovery=user(a,'version-restore',{id:recoveryId,revision:recovery.revision,versionId:versions[1].id}).work;
+assert.equal(recovery.body,'First version');
+assert.equal(user(a,'version-preview',{id:recoveryId,versionId:versions[0].id}).content.body,'Second version');
+recovery=user(a,'cover',{id:recoveryId,revision:recovery.revision,image:image.toString('base64')}).work;
+let created=user(a,'chapter-add',{id:recoveryId,revision:recovery.revision,chapterTitle:'Second'});
+let chapterId=created.chapterId;
+const chapterSave={id:recoveryId,chapterId,revision:created.work.revision,chapterTitle:'Second',body:'Important words',saveId:'chapter-save-1'};
+recovery=user(a,'chapter-save',chapterSave).work;
+assert.equal(user(a,'chapter-save',chapterSave).work.revision,recovery.revision);
+assert.equal(user(a,'history',{id:recoveryId,chapterId}).versions.length,2);
+recovery=user(a,'chapter-delete',{id:recoveryId,chapterId,revision:recovery.revision}).work;
+let deleted=user(a,'trash-list').items.find(x=>x.chapter===chapterId);
+assert(deleted);
+fails(()=>user(b,'trash-restore',{trashId:deleted.id}),404);
+recovery=user(a,'trash-restore',{trashId:deleted.id}).work;
+assert.equal(recovery.chapters[0].body,'Important words');
+assert.equal(recovery.chapters[0].id,chapterId);
+user(a,'delete',{id:recoveryId,revision:recovery.revision});
+fails(()=>user(a,'get',{id:recoveryId}),404);
+assert.equal(user(b,'trash-list').items.length,0);
+deleted=user(a,'trash-list').items.find(x=>x.work===recoveryId&&!x.chapter);
+recovery=user(a,'trash-restore',{trashId:deleted.id}).work;
+assert.equal(recovery.id,recoveryId);assert.equal(recovery.body,'First version');assert.equal(recovery.chapters[0].body,'Important words');assert(recovery.hasCover);
+assert.equal(PNG.sync.read(studio.coverImage(recoveryId,a,false)).width,2);
+assert.equal(recovery.status,'draft');
+assert(user(a,'history',{id:recoveryId}).versions.length>=3);
+user(a,'delete',{id:recoveryId,revision:recovery.revision});deleted=user(a,'trash-list').items.find(x=>x.work===recoveryId);
+now+=31*86400000;
+assert.equal(user(a,'trash-list').items.length,0);
+fails(()=>user(a,'trash-restore',{trashId:deleted.id}),404);
+assert.equal(db.prepare('SELECT count(*) n FROM studio_versions WHERE work=?').get(recoveryId).n,0);
+console.log('Studio recovery passed: idempotent retry, private history, restore, chapter and complete book recycle, cover retention and expiry.');
+
+// Use the real browser editor state machine with a simulated network and device storage.
+const source=readFileSync(new URL('../backend/community.js',import.meta.url),'utf8')
+const client=source.slice(source.indexOf('const studioState='),source.indexOf('const authorQuestions='))
+const storage=new Map();let online=true,lostResponse=false,denyStorage=false
+const localStorage={get length(){return storage.size},key:i=>[...storage.keys()][i],getItem:k=>storage.get(k)??null,setItem(k,v){if(denyStorage)throw Error('Quota exceeded');storage.set(k,v)},removeItem:k=>storage.delete(k)}
+let simulated=user(a,'new').work
+function makeClient(uid=1){
+ const ctx=vm.createContext({live:{uid},localStorage,document:{getElementById:()=>null,querySelectorAll:()=>[]},mode:'home',setTimeout:()=>1,clearTimeout:()=>{},studioGenres:['Adventure','Fantasy'],studioThemes:[['midnight'],['forest']],cwE:String,request:async(_,data)=>{if(!online)throw Error('Offline');const result=user({id:uid},data.action,data);if(lostResponse){lostResponse=false;throw Error('Lost response')}return result}})
+ vm.runInContext(client,ctx);return ctx
+}
+const ctx=makeClient();ctx.initial=simulated
+const run=code=>vm.runInContext(code,ctx)
+run('studioState.work=initial;studioEdit("body","Offline words")')
+assert.equal(storage.size,1);assert.equal(JSON.parse([...storage.values()][0]).payload.body,'Offline words')
+online=false;assert.equal(await run('studioSave()'),false);assert.match(run('studioState.status'),/Device copy saved/)
+assert.equal(vm.runInContext('studioRecoveryItems().length',makeClient(2)),0)
+online=true;lostResponse=true;assert.equal(await run('studioSave()'),false)
+run('studioEdit("body","More words after lost response")')
+assert.equal(await run('studioSave()'),false) // acknowledges first write, newer local text remains
+assert.equal(await run('studioSave()'),true)
+assert.equal(storage.size,0);assert.equal(user(a,'get',{id:simulated.id}).work.body,'More words after lost response')
+assert.match(run('studioState.status'),/Saved privately/)
+run('studioEdit("body","Local conflicting text")')
+let remote=user(a,'get',{id:simulated.id}).work
+user(a,'save',{...remote,body:'Other tab saved text'})
+assert.equal(await run('studioSave()'),false);assert.equal(run('studioState.conflict'),true)
+assert.equal(JSON.parse([...storage.values()][0]).payload.body,'Local conflicting text')
+assert.equal(user(a,'get',{id:simulated.id}).work.body,'Other tab saved text')
+const quotaClient=makeClient();quotaClient.initial=user(a,'new').work
+denyStorage=true;vm.runInContext('studioState.work=initial;studioEdit("body","Quota test")',quotaClient)
+assert.equal(vm.runInContext('studioState.local',quotaClient),false);assert.match(vm.runInContext('studioState.status',quotaClient),/backup unavailable/)
+denyStorage=false;assert.equal(await vm.runInContext('studioSave()',quotaClient),true)
+console.log('Studio client recovery passed: offline persistence, account isolation, lost response retry, continued typing, conflict and unavailable storage.')
 db.close()
 console.log('Studio tests passed: private ownership, revision conflicts, moderation, publishing, withdrawal, alias privacy and paused students.')

@@ -1,5 +1,7 @@
 import { randomBytes, randomInt } from 'node:crypto'
 import { PNG } from 'pngjs'
+import { gzipSync, gunzipSync } from 'node:zlib'
+import { createHash } from 'node:crypto'
 export const studioGenres=['Adventure','Fantasy','Mystery','Humour','Poetry','Persuasive','Science fiction','Other']
 export const studioThemes=['midnight','forest','sun','ocean','berry','dusk','violet','ember','storm','rose','gold','glacier','space','desert','jungle','noir','coral','electric','lavender','crimson','teal','copper','slate','verdant']
 const check=(ok,message='Invalid request',status=400)=>{if(!ok)throw Object.assign(Error(message),{status})}
@@ -32,6 +34,20 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
   approved TEXT, status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','pending','published')),
   revision INTEGER NOT NULL DEFAULT 0, note TEXT NOT NULL DEFAULT '', updated_at INTEGER NOT NULL
  );
+ CREATE TABLE IF NOT EXISTS studio_versions(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, student INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE, work INTEGER NOT NULL, chapter INTEGER NOT NULL,
+  saved_at INTEGER NOT NULL, payload BLOB NOT NULL
+ );
+ CREATE INDEX IF NOT EXISTS studio_version_lookup ON studio_versions(student,work,chapter,id DESC);
+ CREATE TABLE IF NOT EXISTS studio_trash(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, student INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE, work INTEGER NOT NULL, chapter INTEGER NOT NULL,
+  deleted_at INTEGER NOT NULL, title TEXT NOT NULL, payload BLOB NOT NULL
+ );
+ CREATE INDEX IF NOT EXISTS studio_trash_lookup ON studio_trash(student,deleted_at);
+ CREATE TABLE IF NOT EXISTS studio_save_receipts(
+  student INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE, work INTEGER NOT NULL, chapter INTEGER NOT NULL, save_id TEXT NOT NULL, hash TEXT NOT NULL, revision INTEGER NOT NULL,
+  PRIMARY KEY(student,work,chapter)
+ );
  CREATE INDEX IF NOT EXISTS studio_student ON studio_works(student,updated_at DESC);
  CREATE INDEX IF NOT EXISTS studio_status ON studio_works(status,published_at DESC);
  `)
@@ -45,6 +61,45 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
  function ownChapter(row,id){check(safeId(id),'Chapter not found.',404);const c=sql('SELECT * FROM studio_chapters WHERE id=? AND work=?').get(id,row.id);check(c,'Chapter not found.',404);return c}
  function ready(row,c){return row.status==='published'&&!sql("SELECT 1 FROM studio_chapters WHERE work=? AND position<? AND status!='published'").get(row.id,c.position)}
  function transact(fn){db.exec('BEGIN');try{const result=fn();db.exec('COMMIT');return result}catch(e){db.exec('ROLLBACK');throw e}}
+ const retention=30*86400000
+ const pack=x=>gzipSync(JSON.stringify(x))
+ const unpack=x=>JSON.parse(gunzipSync(x).toString('utf8'))
+ const snapshot=(r,c)=>c?{chapterTitle:c.title,body:c.body}:{title:r.title,body:r.body,genre:r.genre,theme:r.theme,chapterTitle:r.chapter_title||''}
+ function version(row,c=null){
+  const chapter=c?.id||0,payload=pack(snapshot(row,c)),args=[row.student,row.id,chapter]
+  const previous=sql('SELECT payload FROM studio_versions WHERE student=? AND work=? AND chapter=? ORDER BY id DESC LIMIT 1').get(...args)
+  if(previous&&Buffer.from(previous.payload).equals(payload))return
+  sql('INSERT INTO studio_versions(student,work,chapter,saved_at,payload) VALUES(?,?,?,?,?)').run(...args,clock(),payload)
+  sql('DELETE FROM studio_versions WHERE student=? AND work=? AND chapter=? AND id NOT IN (SELECT id FROM studio_versions WHERE student=? AND work=? AND chapter=? ORDER BY id DESC LIMIT 100)').run(...args,...args)
+ }
+ function purgeTrash(){
+  const expired=sql('SELECT * FROM studio_trash WHERE deleted_at<=?').all(clock()-retention)
+  for(const t of expired){
+   if(t.chapter){sql('DELETE FROM studio_versions WHERE student=? AND work=? AND chapter=?').run(t.student,t.work,t.chapter);sql('DELETE FROM studio_save_receipts WHERE student=? AND work=? AND chapter=?').run(t.student,t.work,t.chapter)}
+   else {
+    sql('DELETE FROM studio_versions WHERE student=? AND work=?').run(t.student,t.work)
+    sql('DELETE FROM studio_save_receipts WHERE student=? AND work=?').run(t.student,t.work)
+    sql('DELETE FROM studio_trash WHERE student=? AND work=?').run(t.student,t.work)
+   }
+   sql('DELETE FROM studio_trash WHERE id=?').run(t.id)
+  }
+ }
+ function trash(row,c=null){
+  const payload=c?{chapter:c}:{work:{...row,cover:row.cover?Buffer.from(row.cover).toString('base64'):null},chapters:chapters(row.id)}
+  sql('INSERT INTO studio_trash(student,work,chapter,deleted_at,title,payload) VALUES(?,?,?,?,?,?)').run(row.student,row.id,c?.id||0,clock(),c?(row.title||'Untitled')+' — Chapter '+c.position+(c.title?' — '+c.title:''):row.title||'Untitled',pack(payload))
+ }
+ function receipt(row,b,chapter=0){
+  if(b.saveId===undefined)return false
+  check(typeof b.saveId==='string'&&/^[a-zA-Z0-9-]{8,100}$/.test(b.saveId),'Invalid save identifier.')
+  const last=sql('SELECT * FROM studio_save_receipts WHERE student=? AND work=? AND chapter=?').get(row.student,row.id,chapter)
+  if(last?.save_id!==b.saveId)return false
+  check(last.hash===createHash('sha256').update(JSON.stringify(b)).digest('hex')&&last.revision===row.revision,'This piece has changed elsewhere. Your local copy is safe if device recovery is available.',409)
+  return true
+ }
+ function recordReceipt(row,b,chapter=0){
+  if(b.saveId===undefined)return
+  sql('INSERT INTO studio_save_receipts VALUES(?,?,?,?,?,?) ON CONFLICT(student,work,chapter) DO UPDATE SET save_id=excluded.save_id,hash=excluded.hash,revision=excluded.revision').run(row.student,row.id,chapter,b.saveId,createHash('sha256').update(JSON.stringify(b)).digest('hex'),row.revision+1)
+ }
  function chapterReturn(row,c,note=''){
   // Returning an earlier chapter also hides subsequent chapters, keeping a contiguous public story.
   transact(()=>{sql("UPDATE studio_chapters SET status='draft',published_at=NULL,revision=revision+1,updated_at=? WHERE work=? AND position>=? AND status!='draft'").run(clock(),row.id,c.position);sql('UPDATE studio_chapters SET note=? WHERE id=?').run(note,c.id);touch(row.id)})
@@ -145,7 +200,48 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
     sql("UPDATE studio_profiles SET approved=NULL,status='draft',revision=revision+1,updated_at=? WHERE student=?").run(clock(),uid)
     return {profile:profile(uid)}
    }
-   case 'list':return list(uid)
+   case 'list':purgeTrash();return list(uid)
+   case 'history':case 'version-preview':case 'version-restore':{
+    const row=own(uid,b.id),c=b.chapterId?ownChapter(row,b.chapterId):null,args=[uid,row.id,c?.id||0]
+    if(b.action==='history')return {versions:sql('SELECT id,saved_at,payload FROM studio_versions WHERE student=? AND work=? AND chapter=? ORDER BY id DESC').all(...args).map(v=>({id:v.id,savedAt:v.saved_at,words:words(unpack(v.payload).body)}))}
+    const v=sql('SELECT * FROM studio_versions WHERE student=? AND work=? AND chapter=? AND id=?').get(...args,b.versionId)
+    check(v,'Version not found.',404)
+    const content=unpack(v.payload)
+    if(b.action==='version-preview')return {content}
+    current(row,b);check((c||row).status==='draft','Withdraw before restoring a version.',409)
+    transact(()=>{
+     version(row,c)
+     if(c){sql('UPDATE studio_chapters SET title=?,body=?,revision=revision+1,updated_at=? WHERE id=?').run(content.chapterTitle,content.body,clock(),c.id);touch(row.id)}
+     else sql('UPDATE studio_works SET title=?,body=?,genre=?,theme=?,chapter_title=?,revision=revision+1,updated_at=? WHERE id=?').run(content.title,content.body,content.genre,content.theme,content.chapterTitle,clock(),row.id)
+     const fresh=own(uid,row.id);version(fresh,c?ownChapter(fresh,c.id):null)
+    })
+    return {work:workEntry(own(uid,row.id))}
+   }
+   case 'trash-list':{
+    purgeTrash()
+    return {items:sql('SELECT id,work,chapter,deleted_at,title FROM studio_trash WHERE student=? ORDER BY deleted_at DESC,id DESC').all(uid).map(t=>({id:t.id,work:t.work,chapter:t.chapter,title:t.title,deletedAt:t.deleted_at,expiresAt:t.deleted_at+retention}))}
+   }
+   case 'trash-restore':{
+    purgeTrash()
+    const t=sql('SELECT * FROM studio_trash WHERE student=? AND id=?').get(uid,b.trashId)
+    check(t,'Deleted writing not found.',404)
+    const data=unpack(t.payload)
+    transact(()=>{
+     if(t.chapter){
+      const row=own(uid,t.work),list=chapters(row.id),c=data.chapter
+      check(list.length<29,'This book already has 30 chapters.',409)
+      sql("INSERT INTO studio_chapters(id,work,position,title,body,status,revision,updated_at,note) VALUES(?,?,?,?,?,'draft',?,?,?)").run(c.id,row.id,list.length+2,c.title,c.body,c.revision+1,clock(),c.note)
+      touch(row.id)
+     }else{
+      check(sql('SELECT count(*) n FROM studio_works WHERE student=?').get(uid).n<30,'You have reached the 30-piece Studio limit.',409)
+      const r=data.work
+      sql("INSERT INTO studio_works(id,student,title,body,genre,theme,status,revision,updated_at,note,cover,chapter_title,public_chapter_title) VALUES(?,?,?,?,?,?,'draft',?,?,?,?,?,?)").run(r.id,uid,r.title,r.body,r.genre,r.theme,r.revision+1,clock(),r.note,r.cover?Buffer.from(r.cover,'base64'):null,r.chapter_title,r.public_chapter_title)
+      for(const c of data.chapters)sql("INSERT INTO studio_chapters(id,work,position,title,body,status,revision,updated_at,note) VALUES(?,?,?,?,?,'draft',?,?,?)").run(c.id,r.id,c.position,c.title,c.body,c.revision+1,clock(),c.note)
+     }
+     sql('DELETE FROM studio_trash WHERE id=?').run(t.id)
+    })
+    return {work:workEntry(own(uid,t.work)),chapterId:t.chapter}
+   }
    case 'library':return library()
    case 'following':return library(false,{follower:uid})
    case 'publication':check(safeId(b.id),'Publication not found.',404);return library(false,{id:b.id})
@@ -165,12 +261,12 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
     return {work:workEntry(own(uid,row.id)),chapterId:id}
    }
    case 'chapter-save':case 'chapter-submit':{
-    const row=own(uid,b.id);current(row,b);const c=ownChapter(row,b.chapterId)
+    const row=own(uid,b.id),c=ownChapter(row,b.chapterId);if(b.action==='chapter-save'&&receipt(row,b,c.id))return {work:workEntry(row)};current(row,b)
     check(c.status==='draft','Only drafts can be edited.',409)
     check(text(b.chapterTitle,100)&&text(b.body,20000),'Check the chapter title and writing length.')
     const submit=b.action==='chapter-submit'
     if(submit){check(ready(row,c),'Publish the previous chapter first.',409);check(words(b.body)>=20,'Add at least 20 words before submitting.');check(b.acknowledged===true,'Confirm there are no personal or contact details.')}
-    transact(()=>{sql('UPDATE studio_chapters SET title=?,body=?,status=?,revision=revision+1,updated_at=? WHERE id=?').run(b.chapterTitle.trim(),b.body,submit?'pending':'draft',clock(),c.id);touch(row.id)})
+    transact(()=>{version(row,c);sql('UPDATE studio_chapters SET title=?,body=?,status=?,revision=revision+1,updated_at=? WHERE id=?').run(b.chapterTitle.trim(),b.body,submit?'pending':'draft',clock(),c.id);touch(row.id);version(row,ownChapter(row,c.id));if(!submit)recordReceipt(row,b,c.id)})
     return {work:workEntry(own(uid,row.id))}
    }
    case 'chapter-withdraw':{
@@ -182,7 +278,7 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
     const row=own(uid,b.id);current(row,b);const c=ownChapter(row,b.chapterId)
     check(c.status==='draft','Withdraw this chapter before deleting it.',409)
     check(!sql("SELECT 1 FROM studio_chapters WHERE work=? AND position>? AND status!='draft'").get(row.id,c.position),'Withdraw later chapters first.',409)
-    transact(()=>{sql('DELETE FROM studio_chapters WHERE id=?').run(c.id);for(const x of chapters(row.id).filter(x=>x.position>c.position))sql('UPDATE studio_chapters SET position=?,revision=revision+1 WHERE id=?').run(x.position-1,x.id);touch(row.id)})
+    purgeTrash();transact(()=>{trash(row,c);sql('DELETE FROM studio_chapters WHERE id=?').run(c.id);for(const x of chapters(row.id).filter(x=>x.position>c.position))sql('UPDATE studio_chapters SET position=?,revision=revision+1 WHERE id=?').run(x.position-1,x.id);touch(row.id)})
     return {work:workEntry(own(uid,row.id))}
    }
    case 'chapter-reorder':{
@@ -204,7 +300,7 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
     return {work:workEntry(own(uid,row.id))}
    }
    case 'save':case 'submit':{
-    const row=own(uid,b.id);current(row,b);check(row.status==='draft','Only drafts can be edited.',409)
+    const row=own(uid,b.id);if(b.action==='save'&&receipt(row,b))return {work:workEntry(row)};current(row,b);check(row.status==='draft','Only drafts can be edited.',409)
     check(text(b.title,100)&&text(b.body,20000)&&studioGenres.includes(b.genre)&&studioThemes.includes(b.theme),'Check the title, genre, cover and writing length.')
     const title=b.title.trim(),body=b.body
     check(text(b.chapterTitle??row.chapter_title,100),'Chapter titles must be 100 characters or fewer.')
@@ -213,7 +309,7 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
      check(b.acknowledged===true,'Confirm that your writing does not contain personal or contact information.')
     }
     const status=b.action==='submit'?'pending':'draft'
-    sql('UPDATE studio_works SET title=?,body=?,genre=?,theme=?,chapter_title=?,status=?,updated_at=?,revision=revision+1 WHERE id=?').run(title,body,b.genre,b.theme,(b.chapterTitle??row.chapter_title).trim(),status,clock(),row.id)
+    transact(()=>{version(row);sql('UPDATE studio_works SET title=?,body=?,genre=?,theme=?,chapter_title=?,status=?,updated_at=?,revision=revision+1 WHERE id=?').run(title,body,b.genre,b.theme,(b.chapterTitle??row.chapter_title).trim(),status,clock(),row.id);version(own(uid,row.id));if(b.action==='save')recordReceipt(row,b)})
     return {work:workEntry(own(uid,row.id))}
    }
    case 'withdraw':{
@@ -223,7 +319,7 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
    }
    case 'delete':{
     const row=own(uid,b.id);current(row,b);check(row.status==='draft','Withdraw this piece before deleting it.',409)
-    transact(()=>{sql('DELETE FROM studio_chapters WHERE work=?').run(row.id);sql('DELETE FROM studio_works WHERE id=?').run(row.id)});return {}
+    purgeTrash();transact(()=>{trash(row);sql('DELETE FROM studio_chapters WHERE work=?').run(row.id);sql('DELETE FROM studio_works WHERE id=?').run(row.id)});return {}
    }
    default:check(false,'Unknown Studio action.')
   }
@@ -281,5 +377,6 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
   }
   return {ok:true}
  }
+ purgeTrash()
  return {studentAction,adminAction,coverImage}
 }
