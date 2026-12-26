@@ -11,11 +11,31 @@ for(let i=0;i<720;i++){clean.step(1/60);disturbed.step(1/60)}
 assert.ok(disturbed.pages.every(p=>Math.hypot(p.ox,p.oy)<1),'The papers return to their independent orbits')
 assert.ok(disturbed.pages.every(p=>[p.x,p.y,p.z,p.roll].every(Number.isFinite)))
 assert.equal(W,1672);assert.equal(H,941)
-// Confirm the canvas renderer really draws paper, lamp and fog and can paint a static fallback.
+// Check the individual effects through a deterministic minute of animation.
+const weather=createSimulation(rng(31)),e=weather.effects
+let lampMin=1,lampMax=0,moved=false,paused=false,popped=false,reborn=false,rained=false
+let lastX=e.roach.x,lastAge=e.bubbles[0].age,lastDrop=e.rain[0].y
+const before=e.lamp.level
+for(let i=0;i<3600;i++){
+ const previous=e.lamp.level
+ weather.step(1/60)
+ lampMin=Math.min(lampMin,e.lamp.level);lampMax=Math.max(lampMax,e.lamp.level)
+ assert.ok(Math.abs(e.lamp.level-previous)<.07,'Lamp should flicker smoothly, not flash')
+ assert.ok(e.roach.x>=345&&e.roach.x<=1340&&e.roach.y>=609&&e.roach.y<=615,'Roach stays on the desktop')
+ moved||=Math.abs(e.roach.x-lastX)>1;paused||=e.roach.x===lastX
+ for(const b of e.bubbles)if(b.age>(556-b.popY)/b.rise)popped=true
+ reborn||=lastAge>0&&e.bubbles[0].age<0
+ rained||=e.rain[0].y>lastDrop
+ lastX=e.roach.x;lastAge=e.bubbles[0].age;lastDrop=e.rain[0].y
+}
+assert.ok(lampMin<.65&&lampMax>.85&&lampMin>=.34&&lampMax<=1&&e.lamp.level!==before)
+assert.ok(moved&&paused&&popped&&reborn&&rained)
+assert.equal(e.sparks.length,17);assert.equal(e.smoke.length,32)
+// Confirm the canvas renderer draws every effect and the reduced-motion fallback.
 const gradients=()=>({addColorStop(){}}),calls={clear:0,fill:0,radial:0}
 const ctx=new Proxy({clearRect(){calls.clear++},fill(){calls.fill++},createRadialGradient(){calls.radial++;return gradients()},createLinearGradient:gradients},{get:(t,k)=>k in t?t[k]:()=>{},set:(t,k,v)=>{t[k]=v;return true}})
-paint(ctx,clean);assert.equal(calls.fill,17);assert.ok(calls.radial>1);assert.equal(calls.clear,1)
-calls.radial=0;paint(ctx,clean,true);assert.equal(calls.radial,1)
+paint(ctx,clean);assert.ok(calls.fill>17);assert.equal(calls.radial,1+32+17);assert.equal(calls.clear,1)
+calls.radial=0;calls.fill=0;paint(ctx,clean,true);assert.equal(calls.radial,1);assert.equal(calls.fill,17)
 const root=path.join(__dirname,'..'),landing=fs.readFileSync(path.join(root,'backend/landing.html'),'utf8')
 assert.match(landing,/href="\/\?account=1&amp;mode=join"/)
 assert.match(landing,/href="\/\?account=1"/)
@@ -29,4 +49,4 @@ for(const kind of ['activate','reset']){
 }
 const asset=fs.readFileSync(path.join(root,'backend/landing-lab-v1.webp'))
 assert.ok(asset.length<350000);assert.equal(asset.toString('ascii',8,12),'WEBP')
-console.log('Landing: independent animation, pointer disruption and recovery, static reduced-motion fallback, legacy account links and image size passed.')
+console.log('Landing: independent animation, pointer disruption and recovery, lamp flicker, scurrying roach, rising bubbles, swirling lights, thicker smoke and moving rain, static reduced-motion fallback, legacy account links and image size passed.')
