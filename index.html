@@ -814,7 +814,17 @@ function startSaving(){
 if(live&&!live.admin){
  window.addEventListener('online',retrySaveNow)
  window.addEventListener('beforeunload',e=>{if(dirtySave()&&!backupAvailable){e.preventDefault();e.returnValue=''}})
- window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
+}
+if(live)window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
+function privateRecoveryCopies(){
+ if(!live||live.admin)return []
+ const prefixes=[draftPrefix,'skillsChallenge:'+live.uid+':','scribblab-studio-v1:'+live.uid+':']
+ const copies=[]
+ for(const storageName of ['localStorage','sessionStorage'])try{
+  const storage=window[storageName]
+  for(const key of Object.keys(storage))if(prefixes.some(prefix=>prefix&&key.startsWith(prefix)))copies.push([storage,key])
+ }catch{}
+ return copies
 }
 async function logout(){
  try{
@@ -825,7 +835,11 @@ async function logout(){
    if(saving)await saving
    if(dirtySave()&&!confirm(backupAvailable?'Progress has not yet reached the server. Log out anyway and keep the local backup?':'Progress has not been saved and no local backup is available. Log out anyway?'))return
   }
-  await request('logout');location.replace('/')
+  const copies=privateRecoveryCopies()
+  const clear=copies.length&&confirm('Using a shared device? Remove your local recovery copies when you log out? Choose OK to remove them (unsaved work in those copies will be lost), or Cancel to keep them for next time.')
+  await request('logout')
+  if(clear){let failed=false;for(const [storage,key] of copies)try{storage.removeItem(key)}catch{failed=true}if(failed)alert('Some local recovery copies could not be removed. Close this browser and clear its site data before sharing this device.')}
+  location.replace('/')
  }catch(e){alert(e.message)}
 }
 async function manage(data){

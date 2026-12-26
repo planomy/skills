@@ -22,7 +22,7 @@ assert.equal(studentPost.hasFlyer,true);assert.equal(studentPost.flyer,undefined
 assert.equal(app.studentAction({action:'event-flyer',id:eventPost.id},u).image,flyerImage)
 assert.equal(action('post',{kind:'event',id:eventPost.id,data:{...eventData,time:'10am'}}).posts.find(p=>p.id===eventPost.id).hasFlyer,true)
 assert.throws(()=>action('post',{kind:'event',id:eventPost.id,data:{...eventData,flyer:'data:image/svg+xml;base64,AAAA'}}),/PNG, JPEG or WebP/)
-assert.throws(()=>action('post',{kind:'event',id:eventPost.id,data:{...eventData,flyer:'data:image/png;base64,AAAAAAAAAAAAAAAAAAAA'}}),/Invalid flyer image/)
+assert.throws(()=>action('post',{kind:'event',id:eventPost.id,data:{...eventData,flyer:'data:image/png;base64,AAAAAAAAAAAAAAAAAAAA'}}),/valid PNG, JPEG or WebP/)
 assert.equal(action('post',{kind:'event',id:eventPost.id,data:{...eventData,flyer:null}}).posts.find(p=>p.id===eventPost.id).hasFlyer,false)
 assert.equal(app.studentAction({action:'event-flyer',id:eventPost.id},u).image,'')
 action('post',{kind:'event',id:eventPost.id,data:{...eventData,flyer:flyerImage,date:'2020-01-01'}})

@@ -98,7 +98,7 @@ export function createFollowing(db,{clock=Date.now,ready=()=>false,send=async()=
  WHERE (n.chapter=0 OR c.status='published')`
  const modeFor=uid=>sql('SELECT mode FROM studio_notice_preferences WHERE student=?').get(uid)?.mode||'none'
  // The reader's identity is used only to suppress duplicate alerts, never returned to the author.
- const visibleFollowers='FROM studio_follower_notices n JOIN studio_follows f ON f.author=n.author AND f.follower=n.follower'
+ const visibleFollowers='FROM studio_follower_notices n JOIN studio_follows f ON f.author=n.author AND f.follower=n.follower JOIN students reader ON reader.id=n.follower AND reader.verified=1 AND reader.paused=0'
  const visibleFeedback=`FROM studio_feedback_notices n
  JOIN studio_reader_activity a ON a.reader=n.reader AND a.work=n.work
  JOIN studio_works w ON w.id=n.work AND w.student=n.author AND w.status='published'
@@ -110,7 +110,7 @@ export function createFollowing(db,{clock=Date.now,ready=()=>false,send=async()=
  JOIN students reader ON reader.id=n.reader AND reader.verified=1 AND reader.paused=0
  WHERE 1=1`
  function unread(uid){return sql('SELECT count(*) n '+visible+' AND n.follower=? AND n.read_at IS NULL').get(uid).n+sql('SELECT count(*) n '+visibleFollowers+' WHERE n.author=? AND n.read_at IS NULL').get(uid).n+sql('SELECT count(*) n FROM studio_review_notices WHERE student=? AND read_at IS NULL').get(uid).n+sql('SELECT count(*) n '+visibleFeedback+' AND n.author=? AND n.read_at IS NULL').get(uid).n+sql('SELECT count(*) n '+visibleBookshelf+' AND n.author=? AND n.read_at IS NULL').get(uid).n}
- function following(uid){return sql('SELECT a.alias FROM studio_follows f JOIN studio_aliases a ON a.student=f.author WHERE f.follower=? ORDER BY a.alias').all(uid).map(r=>r.alias)}
+ function following(uid){return sql('SELECT a.alias FROM studio_follows f JOIN studio_aliases a ON a.student=f.author JOIN students author ON author.id=f.author AND author.verified=1 AND author.paused=0 WHERE f.follower=? ORDER BY a.alias').all(uid).map(r=>r.alias)}
  function profile(uid,id){
   const w=sql("SELECT w.student,a.alias FROM studio_works w JOIN students s ON s.id=w.student JOIN studio_aliases a ON a.student=w.student WHERE w.id=? AND w.status='published' AND s.verified=1 AND s.paused=0").get(id)
   check(w,'Author not found.',404)

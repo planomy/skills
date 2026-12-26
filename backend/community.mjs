@@ -1,4 +1,5 @@
 import {weeklyWindow,nextSundayCutoff} from './weekly.mjs'
+import {cleanCommunityImage} from './image-privacy.mjs'
 const DAY=86400000,WEEK=7*DAY
 // Only recognised teacher reaction emojis may be published from a returned review.
 const publicEmojiSet=new Set(['👊','💥','🧨','🔥','⚡','🎯','💯','👌','✅','👏','🙌','👍','🏆','⭐','😍','🤩','😎','😊','😁','😂','🤣','😱','😮','🤯','👀','🤔','🧐','💭','✏️','🔍','⚠️','❓','💡','🧠','🚀','✨','❤️','💙','💎'])
@@ -85,18 +86,35 @@ export function createCommunity(db,{clock=Date.now,report,cutover=Infinity,avata
  `)
  // Existing posts gain an optional flyer without changing existing event or announcement data.
  if(!sql('PRAGMA table_info(hub_posts)').all().some(x=>x.name==='flyer'))db.exec('ALTER TABLE hub_posts ADD COLUMN flyer TEXT')
- function posts(){return sql('SELECT id,kind,data,flyer IS NOT NULL AS hasFlyer FROM hub_posts ORDER BY id DESC').all().map(r=>({id:r.id,kind:r.kind,...parse(r.data),hasFlyer:!!r.hasFlyer}))}
- function validateFlyer(value){
-  if(value===null)return null
-  require(str(value,467000),'Choose a flyer under 350 KB.')
-  const match=/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(value)
-  require(match,'Choose a PNG, JPEG or WebP flyer.')
-  const bytes=Buffer.from(match[2],'base64')
-  require(bytes.length>12&&bytes.length<=350000&&bytes.toString('base64')===match[2],'Choose a valid flyer under 350 KB.')
-  const valid=match[1]==='png'?bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])):match[1]==='jpeg'?bytes[0]===255&&bytes[1]===216&&bytes[2]===255:bytes.toString('ascii',0,4)==='RIFF'&&bytes.toString('ascii',8,12)==='WEBP'
-  require(valid,'Invalid flyer image.')
-  return value
+ // One-time scrub of attachments saved by the previous uploader. Keep unreadable
+ // originals private for owner recovery rather than serving them or silently losing them.
+ db.exec(`CREATE TABLE IF NOT EXISTS community_image_migrations(name TEXT PRIMARY KEY);
+ CREATE TABLE IF NOT EXISTS community_image_quarantine(kind TEXT NOT NULL,ref INTEGER NOT NULL,image TEXT NOT NULL,quarantined_at INTEGER NOT NULL,PRIMARY KEY(kind,ref));`)
+ if(!sql("SELECT 1 FROM community_image_migrations WHERE name='metadata-v1'").get()){
+  let changed=0,quarantined=0
+  db.exec('BEGIN IMMEDIATE')
+  try{
+   function scrub(kind,ref,image){
+    try{const clean=cleanCommunityImage(image);if(clean!==image)changed++;return clean}
+    catch(e){if(e.status!==400)throw e;sql('INSERT OR REPLACE INTO community_image_quarantine VALUES(?,?,?,?)').run(kind,ref,image,clock());quarantined++;return null}
+   }
+   for(const row of sql('SELECT id,flyer FROM hub_posts WHERE flyer IS NOT NULL').iterate()){
+    const clean=scrub('flyer',row.id,row.flyer)
+    if(clean!==row.flyer)sql('UPDATE hub_posts SET flyer=? WHERE id=?').run(clean,row.id)
+   }
+   for(const table of ['challenges','archived_challenges'])for(const row of sql('SELECT id,data FROM '+table).iterate()){
+    const data=parse(row.data)
+    if(!data.image)continue
+    const clean=scrub(table,row.id,data.image)
+    if(clean!==data.image){data.image=clean||'';sql('UPDATE '+table+' SET data=? WHERE id=?').run(JSON.stringify(data),row.id)}
+   }
+   sql("INSERT INTO community_image_migrations VALUES('metadata-v1')").run()
+   db.exec('COMMIT')
+  }catch(e){db.exec('ROLLBACK');throw e}
+  if(changed||quarantined)console.warn('Community attachment privacy migration:',changed,'scrubbed,',quarantined,'quarantined')
  }
+ function posts(){return sql('SELECT id,kind,data,flyer IS NOT NULL AS hasFlyer FROM hub_posts ORDER BY id DESC').all().map(r=>({id:r.id,kind:r.kind,...parse(r.data),hasFlyer:!!r.hasFlyer}))}
+ function validateFlyer(value){return value===null?null:cleanCommunityImage(value)}
  // Existing planners retain their ten weeks; a standalone current-week planner occupies just one.
  if(!sql('PRAGMA table_info(challenge_terms)').all().some(x=>x.name==='weeks'))db.exec('ALTER TABLE challenge_terms ADD COLUMN weeks INTEGER NOT NULL DEFAULT 10')
  sql("INSERT OR IGNORE INTO challenge_id_sequences SELECT 'term',COALESCE(MAX(id),0) FROM challenge_terms").run()
@@ -220,7 +238,7 @@ export function createCommunity(db,{clock=Date.now,report,cutover=Infinity,avata
   const main=validateSpec(v,true)
   const genre=text(v.genre,40,true);require(['Narrative','Persuasive','Informative','Analytical'].includes(genre))
   const bands={};for(const [k,value] of Object.entries(v.bands||{})){require(/^[0-4]$/.test(k));bands[k]=value.enabled===false?{enabled:false}:validateSpec(value)}
-  const image=v.image||'';require(str(image,500000)&&(!image||/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(image)),'Choose a PNG, JPEG or WebP image under 350 KB.')
+  const image=v.image?cleanCommunityImage(v.image):''
   return {...main,title:text(v.title,120,true),genre,instructions:text(v.instructions,6000,true),image,bands,published:v.published===true}
  }
  function saveTask(b){

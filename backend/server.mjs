@@ -1,4 +1,5 @@
 import http from 'node:http'
+import {isIP} from 'node:net'
 import { DatabaseSync } from 'node:sqlite'
 import { randomBytes, createHash, scrypt, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
@@ -73,7 +74,13 @@ async function password(p,salt=random()){
 function check(ok,message='Invalid request',status=400,code){if(!ok)throw Object.assign(Error(message),{status,code})}
 const limits=new Map()
 function limit(key,max){
- const a=limits.get(key)||{n:0,end:now()+600000}
+ const at=now(),old=limits.get(key)
+ const a=old&&old.end>at?old:{n:0,end:at+600000}
+ // Bound memory consumed by anonymous requests with arbitrary login names.
+ if(!old&&limits.size>=10000){
+  for(const [k,v] of limits)if(v.end<=at)limits.delete(k)
+  check(limits.size<10000,'Too many requests. Try again in ten minutes.',429)
+ }
  check(++a.n<=max,'Too many attempts. Try again in ten minutes.',429)
  limits.set(key,a)
 }
@@ -105,6 +112,8 @@ db.exec(`CREATE TABLE IF NOT EXISTS login_aliases(
 const groups=createAdminGroups(db,{clock:now})
 const avatars=createAvatars(db)
 const studio=createStudio(db,{clock:now,avatar:avatars.get})
+// Enforce the recycle-bin retention even if no student opens My Studio.
+setInterval(()=>{try{studio.purgeTrash()}catch{console.error('Studio recycle-bin cleanup failed.')}},3600000).unref()
 const following=createFollowing(db,{clock:now,ready:()=>mailReady,from:'scribblab <'+MAIL_FROM+'>',appUrl:APP_URL,
  send:(payload,key)=>fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':key},body:JSON.stringify(payload),signal:AbortSignal.timeout(30000)})
 })
@@ -437,13 +446,17 @@ const server=http.createServer(async(req,res)=>{
   if(req.method==='GET'&&path==='/assets/certificate-navy-gold-v1.png'){res.writeHead(200,{'Content-Type':'image/png','Content-Length':certificateArtwork.length,'Cache-Control':'public, max-age=31536000, immutable'});return res.end(certificateArtwork)}
   if(path==='/health')return reply({ok:sql('SELECT 1 AS n').get().n===1})
   const sid=hash((req.headers.cookie||'').split('; ').find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1)||'')
-  const session=sql("SELECT user FROM tokens WHERE hash=? AND kind='session' AND expires>?").get(sid,now())
-  const teacher=session?.user<0?groups.byId(-session.user):null
-  const owner=session?.user===0
-  const admin=owner||!!(teacher&&!teacher.paused&&teacher.password)
+  const sessionContext=()=>{
+   const session=sql("SELECT user FROM tokens WHERE hash=? AND kind='session' AND expires>?").get(sid,now())
+   const teacher=session?.user<0?groups.byId(-session.user):null
+   const owner=session?.user===0
+   const admin=owner||!!(teacher&&!teacher.paused&&teacher.password)
+   const user=session?.user>0?getUser(session.user):null
+   const active=!!(user?.verified&&!user.paused)
+   return {session,teacher,owner,admin,user,active}
+  }
+  let {session,teacher,owner,admin,user,active}=sessionContext()
   const visibleGroups=()=>groups.classes().map(g=>owner?g:(({code,...rest})=>rest)(g))
-  const user=session?.user>0?getUser(session.user):null
-  const active=user?.verified&&!user.paused
   if(req.method==='GET'&&/^\/api\/studio-cover\/[1-9]\d*\.png$/.test(path)){
    check(admin||active,'Sign in to view covers.',403)
    const id=Number(path.split('/').at(-1).split('.')[0]),image=studio.coverImage(id,active?user:null,admin)
@@ -499,7 +512,10 @@ const server=http.createServer(async(req,res)=>{
   for await(const chunk of req){body+=chunk;check(body.length<3000000,'Storage limit reached',413)}
   let b
   try{b=JSON.parse(body)}catch{}
-  check(b&&typeof b==='object')
+  check(b&&typeof b==='object'&&!Array.isArray(b))
+  // A request body may arrive slowly. Never authorize its operation using a
+  // session snapshot taken BEFORE the body arrived (logout/pause/reset race).
+  ;({session,teacher,owner,admin,user,active}=sessionContext())
   if(path==='/api/logout'){
    if(user)presence.delete(user.id)
    sql('DELETE FROM tokens WHERE hash=?').run(sid)
@@ -715,23 +731,41 @@ const server=http.createServer(async(req,res)=>{
    }else{
     check(owner,'Owner access required',403)
     check(validNumber(b.uid)&&b.uid>0&&!!getUser(b.uid)&&typeof b.paused==='boolean')
-    sql('UPDATE students SET paused=? WHERE id=?').run(Number(b.paused),b.uid)
-    sql('DELETE FROM tokens WHERE user=? AND kind=?').run(b.uid,'session')
+    db.exec('BEGIN IMMEDIATE')
+    try{
+     sql('UPDATE students SET paused=? WHERE id=?').run(Number(b.paused),b.uid)
+     sql("DELETE FROM tokens WHERE user=? AND kind IN ('session','reset')").run(b.uid)
+     db.exec('COMMIT')
+    }catch(e){db.exec('ROLLBACK');throw e}
+    presence.delete(b.uid)
    }
    return reply({})
   }
-  limit('ip:'+(req.headers['x-real-ip']||req.socket.remoteAddress),150)
-  const username=String(b.username||'').normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase()
-  const email=String(b.email||'').trim().toLowerCase()
+  const forwarded=req.headers['x-real-ip']
+  limit('ip:'+(typeof forwarded==='string'&&isIP(forwarded)?forwarded:req.socket.remoteAddress),150)
+  // Reject oversized or non-string credentials before normalizing or allocating
+  // rate-limit keys. Existing generated and custom usernames fit these bounds.
+  check(b.username===undefined||typeof b.username==='string'&&b.username.length<=256,'Check your username.')
+  check(b.email===undefined||typeof b.email==='string'&&b.email.length<=254,'Check your email address.')
+  const username=(b.username||'').normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase()
+  const email=(b.email||'').trim().toLowerCase()
+  check(username.length<=256,'Check your username.')
   const p=b.password
   if(path==='/api/login'){
    check(typeof p==='string'&&p.length<=128)
    limit('login:'+username,12)
-   const t=username==='admin'?null:groups.byLogin(username),u=t?null:studentByLogin(username)
+   let t=username==='admin'?null:groups.byLogin(username),u=t?null:studentByLogin(username)
    const hashValue=t?.password||u?.password||''
    const ok=username==='admin'?equal(p,ADMIN_PASSWORD):equal(await password(p,hashValue.split(':')[0]||undefined),hashValue)
-   if(t)check(!t.paused,'Your account has been paused. Please contact Admin.',403,'account_paused')
    check(ok,'Check your username and password.',401)
+   // Password hashing yields to other requests: re-read the current identity
+   // and credentials before issuing a session. A concurrent reset, rename,
+   // removal or pause must not issue a session with stale permissions.
+   if(username!=='admin'){
+    if(t){const fresh=groups.byLogin(username);check(fresh?.id===t.id&&fresh.password===hashValue,'Check your username and password.',401);t=fresh}
+    else{const fresh=studentByLogin(username);check(u&&fresh?.id===u.id&&fresh.password===hashValue,'Check your username and password.',401);u=fresh}
+   }
+   if(t)check(!t.paused,'Your account has been paused. Please contact Admin.',403,'account_paused')
    if(u){
     check(!u.paused,'Your account has been paused. Please contact Admin.',403,'account_paused')
     check(u.verified,u.email_confirmed?'Your email is confirmed. Please wait for Admin to approve your account.':'Your account is awaiting activation. Please check your email.',403,'account_pending')
@@ -744,18 +778,30 @@ const server=http.createServer(async(req,res)=>{
   }
   if(path==='/api/activate'||path==='/api/reset'){
    const kind=path.slice(5)
+   check(typeof b.token==='string'&&/^[a-f0-9]{64}$/.test(b.token),'Link expired or already used.')
    const key=hash(b.token)
    const lookup=()=>sql('SELECT user FROM tokens WHERE hash=? AND kind=? AND expires>?').get(key,kind,now())
+   const eligible=t=>{
+    const account=t?.user>0?getUser(t.user):t?.user<0&&kind==='reset'?groups.byId(-t.user):null
+    return !!(account&&!account.paused)
+   }
    const t=lookup()
-   const teacherReset=t?.user<0?groups.byId(-t.user):null
-   check(t&&(t.user>0?getUser(t.user):kind==='reset'&&teacherReset&&!teacherReset.paused),'Link expired or already used.')
-   if(kind==='reset'){
-    check(strong(p),'Use 8–128 characters.')
-    const next=await password(p)
-    check(lookup(),'Link expired or already used.')
-    if(teacherReset){check(!groups.byId(-t.user)?.paused,'Account paused.',403);sql('UPDATE teacher_accounts SET password=? WHERE id=?').run(next,-t.user)}else sql('UPDATE students SET password=? WHERE id=?').run(next,t.user)
-   }else sql('UPDATE students SET email_confirmed=1 WHERE id=?').run(t.user)
-   sql('DELETE FROM tokens WHERE user=?').run(t.user)
+   check(eligible(t),'Link expired or already used.')
+   let next
+   if(kind==='reset'){check(strong(p),'Use 8–128 characters.');next=await password(p)}
+   // Consume the single-use token, update credentials and revoke all sessions
+   // in one transaction, including a pause or reset during password hashing.
+   db.exec('BEGIN IMMEDIATE')
+   try{
+    const fresh=lookup();check(fresh?.user===t.user&&eligible(fresh),'Link expired or already used.')
+    if(kind==='reset'){
+     if(t.user<0)sql('UPDATE teacher_accounts SET password=? WHERE id=?').run(next,-t.user)
+     else sql('UPDATE students SET password=? WHERE id=?').run(next,t.user)
+    }else sql('UPDATE students SET email_confirmed=1 WHERE id=?').run(t.user)
+    sql('DELETE FROM tokens WHERE user=?').run(t.user)
+    db.exec('COMMIT')
+   }catch(e){db.exec('ROLLBACK');throw e}
+   if(t.user>0)presence.delete(t.user)
    return reply({message:kind==='activate'?'Email confirmed. Your account is awaiting Admin approval.':'Password changed. Please log in.'})
   }
   check(mailReady,'Email setup is pending. Registration and recovery are closed.',503)
@@ -775,7 +821,7 @@ const server=http.createServer(async(req,res)=>{
    const uname=availableLogin(b.first)
    const id=sql('INSERT INTO students(username,name,email,year,password,created) VALUES(?,?,?,?,?,?)').run(uname,name,email,+b.year,pass,now()).lastInsertRowid
    groups.assign(Number(id),group.id)
-   try{await send(getUser(id),'activate',origin)}catch(e){sql('DELETE FROM student_classes WHERE student=?').run(id);sql('DELETE FROM students WHERE id=?').run(id);throw e}
+   try{await send(getUser(id),'activate',origin)}catch(e){sql('DELETE FROM students WHERE id=? AND email_confirmed=0 AND verified=0').run(id);throw e}
    return reply({message:'Your username is '+uname+'. Check your email to confirm your address. Admin must then approve your account.'})
   }
   check(['/api/resend','/api/forgot'].includes(path))

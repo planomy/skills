@@ -35,6 +35,10 @@ assert.deepEqual(f(2,'view').items,[]) // no retroactive alert
 let authorInbox=f(1,'view');assert.equal(authorInbox.unread,1);assert.equal(authorInbox.items.length,2)
 const anon=authorInbox.items.find(n=>n.kind==='follower');assert.deepEqual(Object.keys(anon).sort(),['created','id','kind','read']);assert.equal(anon.kind,'follower')
 assert.throws(()=>f(3,'read',{kind:'follower',id:anon.id}),e=>e.status===404)
+db.prepare('UPDATE students SET paused=1 WHERE id=2').run()
+assert(!f(1,'view').items.some(n=>n.kind==='follower'))
+assert.throws(()=>f(1,'read',{kind:'follower',id:anon.id}),e=>e.status===404)
+db.prepare('UPDATE students SET paused=0 WHERE id=2').run()
 assert.equal(f(1,'read',{kind:'follower',id:anon.id}).unread,0)
 await follows.tick();assert.equal(sent.length,0) // even the author's instant email preference cannot email follower alerts
 assert.equal(follows.profile(2,root.id).following,true)
@@ -194,7 +198,7 @@ console.log('Bookshelf notices: explicit bookmarks only, insert/update, privacy,
 
 // Paused authors and readers cannot generate new visible alerts or email delivery.
 db.prepare('UPDATE students SET paused=1 WHERE id=1').run()
-assert.deepEqual(u(2,'following').works,[]);assert.equal(f(2,'view').unread,0)
+assert.deepEqual(u(2,'following').works,[]);assert.equal(f(2,'view').unread,0);assert.deepEqual(f(2,'view').following,[])
 db.close()
 const legacy=new DatabaseSync(':memory:');legacy.exec("CREATE TABLE students(id INTEGER PRIMARY KEY,name TEXT,email TEXT,verified INTEGER,paused INTEGER); INSERT INTO students VALUES(1,'Author','a@example.invalid',1,0),(2,'Reader','b@example.invalid',1,0)");createStudio(legacy);legacy.exec('CREATE TABLE studio_follows(follower INTEGER,author INTEGER,created INTEGER,PRIMARY KEY(follower,author)); INSERT INTO studio_follows VALUES(2,1,123)');const backfilled=createFollowing(legacy);assert.equal(backfilled.unread(1),1);assert.deepEqual(backfilled.list(1).items.map(n=>[n.kind,n.created]),[['follower',123]]);legacy.close();
 console.log('Following: real Studio approval, chapter alerts, access isolation, read state, private feed, instant/digest email, retry deduplication and unfollow passed')

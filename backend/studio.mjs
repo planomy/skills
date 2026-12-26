@@ -104,17 +104,20 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
   sql('DELETE FROM studio_versions WHERE student=? AND work=? AND chapter=? AND id NOT IN (SELECT id FROM studio_versions WHERE student=? AND work=? AND chapter=? ORDER BY id DESC LIMIT 100)').run(...args,...args)
  }
  function purgeTrash(){
-  const expired=sql('SELECT * FROM studio_trash WHERE deleted_at<=?').all(clock()-retention)
-  for(const t of expired){
-   if(t.chapter){sql('DELETE FROM studio_versions WHERE student=? AND work=? AND chapter=?').run(t.student,t.work,t.chapter);sql('DELETE FROM studio_save_receipts WHERE student=? AND work=? AND chapter=?').run(t.student,t.work,t.chapter)}
-   else {
-    sql('DELETE FROM studio_versions WHERE student=? AND work=?').run(t.student,t.work)
-    sql('DELETE FROM studio_save_receipts WHERE student=? AND work=?').run(t.student,t.work)
-    sql('DELETE FROM studio_reader_activity WHERE work=?').run(t.work)
-    sql('DELETE FROM studio_trash WHERE student=? AND work=?').run(t.student,t.work)
+  const expired=sql('SELECT id,student,work,chapter FROM studio_trash WHERE deleted_at<=?').all(clock()-retention)
+  if(!expired.length)return
+  const hasNotices=!!sql("SELECT 1 FROM sqlite_master WHERE type='table' AND name='studio_notices'").get()
+  transact(()=>{
+   for(const t of expired){
+    const chapter=t.chapter?' AND chapter=?':'',args=t.chapter?[t.student,t.work,t.chapter]:[t.student,t.work]
+    for(const table of ['studio_versions','studio_save_receipts','studio_creation_receipts','studio_review_notices'])sql('DELETE FROM '+table+' WHERE student=? AND work=?'+chapter).run(...args)
+    if(hasNotices)sql('DELETE FROM studio_notices WHERE author=? AND work=?'+chapter).run(...args)
+    if(!t.chapter){
+     sql('DELETE FROM studio_reader_activity WHERE work=?').run(t.work)
+     sql('DELETE FROM studio_trash WHERE student=? AND work=?').run(t.student,t.work)
+    }else sql('DELETE FROM studio_trash WHERE id=?').run(t.id)
    }
-   sql('DELETE FROM studio_trash WHERE id=?').run(t.id)
-  }
+  })
  }
  function trash(row,c=null){
   const payload=c?{chapter:c}:{work:{...row,cover:row.cover?Buffer.from(row.cover).toString('base64'):null},chapters:chapters(row.id)}
@@ -452,7 +455,8 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
     check(c.status==='draft','Only drafts can be edited.',409)
     check(text(b.chapterTitle,100)&&text(b.body,20000),'Check the chapter title and writing length.')
     const submit=b.action==='chapter-submit'
-    if(submit){check(ready(row,c),'Publish the previous chapter first.',409);check(words(b.body)>=20,'Add at least 20 words before submitting.');check(b.acknowledged===true,'Confirm there are no personal or contact details.')}
+    check(b.acknowledged===true,'Confirm there are no personal or contact details.')
+    if(submit){check(ready(row,c),'Publish the previous chapter first.',409);check(words(b.body)>=20,'Add at least 20 words before submitting.')}
     transact(()=>{version(row,c);sql('UPDATE studio_chapters SET title=?,body=?,status=?,revision=revision+1,updated_at=? WHERE id=?').run(b.chapterTitle.trim(),b.body,submit?'pending':'draft',clock(),c.id);touch(row.id);version(row,ownChapter(row,c.id));if(!submit)recordReceipt(row,b,c.id)})
     return {work:workEntry(own(uid,row.id))}
    }
@@ -500,6 +504,7 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
    }
    case 'cover':{
     const row=own(uid,b.id);current(row,b);check(row.status==='draft','Only drafts can be edited.',409)
+    check(b.acknowledged===true,'Confirm there are no real names or personal details.')
     const cover=b.image===null?null:cleanCover(b.image)
     sql('UPDATE studio_works SET cover=?,cover_template=NULL,updated_at=?,revision=revision+1 WHERE id=?').run(cover,clock(),row.id)
     return {work:workEntry(own(uid,row.id))}
@@ -514,7 +519,7 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
      check(b.acknowledged===true,'Confirm that your writing does not contain personal or contact information.')
     }
     const status=b.action==='submit'?'pending':'draft'
-    if(Object.hasOwn(b,'image')||Object.hasOwn(b,'coverTemplate'))check(b.acknowledged===true,'Confirm there are no real names or personal details.')
+    check(b.acknowledged===true,'Confirm there are no real names or personal details.')
     const template=Object.hasOwn(b,'coverTemplate')?b.coverTemplate:Object.hasOwn(b,'image')?null:row.cover_template
     check(template===null||validCoverTemplate(template),'Choose a valid book cover.')
     check(!template||b.image==null,'Choose one book cover.')
@@ -610,5 +615,5 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
   return {ok:true}
  }
  purgeTrash()
- return {studentAction,adminAction,coverImage,publicAlias:alias}
+ return {studentAction,adminAction,coverImage,publicAlias:alias,purgeTrash}
 }

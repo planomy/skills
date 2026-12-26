@@ -68,6 +68,7 @@ try{
  assert.equal((await fetch(origin+'/api/admin/backup.sqlite',{headers:{Cookie:student}})).status,403)
  ok(await post('/api/manage',{uid:u.id,paused:true},admin))
  ok(await post('/api/save',{uid:u.id,rev:1,state},student),401)
+ ok(await post('/api/login',{username,password:'Wrong-password-1'}),401)
  const paused=ok(await post('/api/login',{username,password:join.password}),403);assert.equal(paused.data.code,'account_paused')
  ok(await post('/api/manage',{uid:u.id,paused:false},admin))
  student=ok(await post('/api/login',{username,password:join.password})).cookie

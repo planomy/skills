@@ -678,13 +678,19 @@ async function cwImagePrepare(file){
  if(file.size>40*1024*1024)throw Error('This image is too large to process. Choose a smaller image.')
  const original=await cwImageRead(file),img=new Image()
  await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(Error('Could not open this image.'));img.src=original})
- if(file.size<=cwImageLimit)return {data:original,size:file.size,compressed:false}
  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d')
  if(!ctx)throw Error('Image compression is unavailable in this browser.')
  let scale=Math.min(1,2400/Math.max(img.naturalWidth,img.naturalHeight))
  for(let attempt=0;attempt<12;attempt++){
   canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale))
-  ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height)
+  ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height)
+  // Even a small source may contain EXIF, GPS or textual metadata. Always
+  // draw the pixels into a new image instead of sending the original file.
+  if(attempt===0&&file.size<=cwImageLimit){
+   const fresh=await new Promise(resolve=>canvas.toBlob(resolve,file.type,.9))
+   if(fresh&&fresh.size<=cwImageLimit)return {data:await cwImageRead(fresh),size:fresh.size,compressed:false}
+  }
+  ctx.globalCompositeOperation='destination-over';ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.globalCompositeOperation='source-over'
   for(const quality of [.86,.72,.56]){
    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',quality))
    const result=blob?.type==='image/webp'?blob:await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',quality))

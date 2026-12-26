@@ -9,7 +9,7 @@ const db=new DatabaseSync(':memory:')
 db.exec('CREATE TABLE students(id INTEGER PRIMARY KEY,name TEXT,verified INTEGER,paused INTEGER); INSERT INTO students VALUES(1,\'Sample Author\',1,0),(2,\'Another Writer\',1,0)')
 let now=10
 const studio=createStudio(db,{clock:()=>++now}),a={id:1},b={id:2}
-const user=(u,action,params={})=>studio.studentAction({action,...params},u)
+const user=(u,action,params={})=>studio.studentAction({action,...(['save','chapter-save','cover'].includes(action)?{acknowledged:true}:{}),...params},u)
 const teacher=(action,params={})=>studio.adminAction({action,...params})
 const fails=(fn,status)=>assert.throws(fn,e=>e.status===status)
 let work=user(a,'new').work
@@ -22,9 +22,11 @@ fails(()=>user(b,'get',{id}),404)
 fails(()=>user(b,'save',{id,revision:0}),404)
 fails(()=>user(a,'approve',{id}),400)
 const data={id,revision:work.revision,title:'The Lantern',body:'A little light drifted across the water as the wind whispered through the trees and a brave traveller followed it home.',genre:'Adventure',theme:'forest'}
+fails(()=>studio.studentAction({action:'save',...data},a),400)
 work=user(a,'save',data).work;assert.equal(work.status,'draft')
 assert.equal(work.hasCover,false)
 const image=PNG.sync.write({width:2,height:2,data:Buffer.alloc(16,220)})
+fails(()=>studio.studentAction({action:'cover',id,revision:work.revision,image:image.toString('base64')},a),400)
 fails(()=>user(b,'cover',{id,revision:work.revision,image:image.toString('base64')}),404)
 fails(()=>user(a,'cover',{id,revision:work.revision,image:'not-an-image'}),400)
 work=user(a,'cover',{id,revision:work.revision,image:image.toString('base64')}).work
@@ -131,6 +133,7 @@ assert.equal(user(b,'read-chapters',{id:bookId}).chapters[0].title,'')
 assert.equal(user(b,'library').works.find(w=>w.id===bookId).chapterCount,1)
 fails(()=>user(b,'chapter-save',{id:bookId,chapterId:second,revision:book.revision,chapterTitle:'Bad',body}),404)
 fails(()=>user(a,'chapter-save',{id:bookId,chapterId:second,revision:book.revision-1,chapterTitle:'Bad',body}),409)
+fails(()=>studio.studentAction({action:'chapter-save',id:bookId,chapterId:second,revision:book.revision,chapterTitle:'The discovery',body},a),400)
 book=user(a,'chapter-save',{id:bookId,chapterId:second,revision:book.revision,chapterTitle:'The discovery',body}).work
 const thirdResult=user(a,'chapter-add',{id:bookId,revision:book.revision});book=thirdResult.work;const third=thirdResult.chapterId
 fails(()=>user(a,'chapter-submit',{id:bookId,chapterId:third,revision:book.revision,chapterTitle:'Too soon',body,acknowledged:true}),409)
@@ -206,6 +209,8 @@ assert.equal(recovery.status,'draft');
 assert(user(a,'history',{id:recoveryId}).versions.length>=3);
 user(a,'delete',{id:recoveryId,revision:recovery.revision});deleted=user(a,'trash-list').items.find(x=>x.work===recoveryId);
 now+=31*86400000;
+studio.purgeTrash(); // scheduled cleanup works without an author visiting the recycle bin
+assert.equal(db.prepare('SELECT count(*) n FROM studio_save_receipts WHERE work=?').get(recoveryId).n,0);
 assert.equal(user(a,'trash-list').items.length,0);
 fails(()=>user(a,'trash-restore',{trashId:deleted.id}),404);
 assert.equal(db.prepare('SELECT count(*) n FROM studio_versions WHERE work=?').get(recoveryId).n,0);
@@ -343,7 +348,7 @@ assert.equal(user(b,'list').works.find(w=>w.id===chosen.id).coverTemplate,21)
 assert.equal(db.prepare('SELECT cover FROM studio_works WHERE id=?').get(chosen.id).cover,null)
 fails(()=>user(a,'get',{id:chosen.id}),404)
 fails(()=>user(b,'save',{...chosen,coverTemplate:101,acknowledged:true}),400)
-fails(()=>user(b,'save',{...chosen,coverTemplate:3}),400)
+fails(()=>studio.studentAction({action:'save',...chosen,coverTemplate:3},b),400)
 chosen=user(b,'submit',{...chosen,acknowledged:true}).work
 assert.equal(teacher('queue').works.find(w=>w.id===chosen.id).coverTemplate,21)
 fails(()=>teacher('approve',{id:chosen.id,revision:chosen.revision,reviewed:true}),400)
@@ -591,7 +596,7 @@ const resumeDb=new DatabaseSync(':memory:')
 resumeDb.exec("CREATE TABLE students(id INTEGER PRIMARY KEY,name TEXT,verified INTEGER,paused INTEGER); INSERT INTO students VALUES(1,'First',1,0),(2,'Second',1,0)")
 let resumeClock=1000
 const resumeStudio=createStudio(resumeDb,{clock:()=>++resumeClock})
-const resumeUser=(uid,action,params={})=>resumeStudio.studentAction({action,...params},{id:uid})
+const resumeUser=(uid,action,params={})=>resumeStudio.studentAction({action,...(['save','chapter-save','cover'].includes(action)?{acknowledged:true}:{}),...params},{id:uid})
 const latest=()=>resumeUser(1,'resume')
 const saveResume=(w,title,action='save')=>resumeUser(1,action,{id:w.id,revision:w.revision,title,body:readerBody,genre:'Fantasy',theme:'forest',acknowledged:true}).work
 assert.equal(latest().work,null)
