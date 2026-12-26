@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm')
-const {createSimulation,paint,W,H}=require('../backend/landing.js')
+const {createSimulation,paint,sceneBrightness,W,H}=require('../backend/landing.js')
 const rng=seed=>()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
 const clean=createSimulation(rng(19)),disturbed=createSimulation(rng(19))
 assert.equal(clean.pages.length,17)
@@ -16,10 +16,15 @@ const weather=createSimulation(rng(31)),e=weather.effects
 let lampMin=1,lampMax=0,moved=false,paused=false,popped=false,reborn=false,rained=false
 let lastX=e.roach.x,lastAge=e.bubbles[0].age,lastDrop=e.rain[0].y
 const before=e.lamp.level
+let minBrightness=1,maxBrightness=0,lastBrightness=sceneBrightness(before)
 for(let i=0;i<3600;i++){
  const previous=e.lamp.level
  weather.step(1/60)
  lampMin=Math.min(lampMin,e.lamp.level);lampMax=Math.max(lampMax,e.lamp.level)
+ const brightness=sceneBrightness(e.lamp.level)
+ minBrightness=Math.min(minBrightness,brightness);maxBrightness=Math.max(maxBrightness,brightness)
+ assert.ok(Math.abs(brightness-lastBrightness)<.08,'Scene exposure changes smoothly')
+ lastBrightness=brightness
  assert.ok(Math.abs(e.lamp.level-previous)<.07,'Lamp should flicker smoothly, not flash')
  assert.ok(e.roach.x>=345&&e.roach.x<=1340&&e.roach.y>=609&&e.roach.y<=615,'Roach stays on the desktop')
  moved||=Math.abs(e.roach.x-lastX)>1;paused||=e.roach.x===lastX
@@ -30,6 +35,9 @@ for(let i=0;i<3600;i++){
 }
 assert.ok(lampMin<.65&&lampMax>.85&&lampMin>=.34&&lampMax<=1&&e.lamp.level!==before)
 assert.ok(moved&&paused&&popped&&reborn&&rained)
+assert.ok(minBrightness<.53&&maxBrightness>.96&&maxBrightness/minBrightness>1.8,'The whole scene must visibly darken and recover')
+assert.equal(sceneBrightness(.34,true),.82)
+assert.equal(sceneBrightness(1,true),.82)
 assert.equal(e.sparks.length,17);assert.equal(e.smoke.length,32)
 // Confirm the canvas renderer draws every effect and the reduced-motion fallback.
 const gradients=()=>({addColorStop(){}}),calls={clear:0,fill:0,radial:0}
@@ -41,6 +49,8 @@ assert.match(landing,/href="\/\?account=1&amp;mode=join"/)
 assert.match(landing,/href="\/\?account=1"/)
 assert.match(landing,/prefers-reduced-motion/)
 assert.match(landing,/touch-action:none/)
+assert.match(landing,/\.lab-scene\{[^}]*filter:brightness\(var\(--lab-brightness,\.82\)\)/)
+assert.doesNotMatch(landing,/\.landing-(?:brand|actions)\{[^}]*filter:brightness/)
 const legacy=landing.match(/<script>(.*?)<\/script>/s)[1]
 for(const kind of ['activate','reset']){
  const hash='#'+kind+'='+'a'.repeat(64);let target=''
@@ -68,4 +78,4 @@ assert.equal(favicon.readUInt16LE(2),1)
 assert.equal(favicon.readUInt16LE(4),4)
 const asset=fs.readFileSync(path.join(root,'backend/landing-lab-v1.webp'))
 assert.ok(asset.length<350000);assert.equal(asset.toString('ascii',8,12),'WEBP')
-console.log('Landing: independent animation, pointer disruption and recovery, lamp flicker, scurrying roach, rising bubbles, swirling lights, thicker smoke and moving rain, static reduced-motion fallback, legacy account links and image size passed.')
+console.log('Landing: independent animation, pointer disruption and recovery, lamp flicker and scene-wide exposure, scurrying roach, rising bubbles, swirling lights, thicker smoke and moving rain, static reduced-motion fallback, legacy account links and image size passed.')

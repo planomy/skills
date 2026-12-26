@@ -84,7 +84,7 @@
  // All coordinates are registered to the 1672 × 941 illustrated background.
  function createEffects(random){
   return {
-   lamp:{level:.86,target:.86,next:.45},
+   lamp:{level:.86,target:.86,next:1.2,dim:false},
    roach:{x:600,y:612,dir:1,distance:0,wait:1.1,speed:125,phase:0},
    bubbles:Array.from({length:8},(_,i)=>({age:-i*.49,x:(random()-.5)*2,size:2+random()*3.2,rise:17+random()*14,popY:502+random()*24})),
    sparks:Array.from({length:17},()=>({phase:random()*TAU,radius:9+random()*25,speed:.65+random()*.85,size:1+random()*1.35,drift:random()*TAU})),
@@ -96,9 +96,10 @@
   if(dt<=0)return;
   const l=e.lamp;
   if(time>=l.next){
-   // Occasional dips, not rapid flashes or rhythmic pulsing.
-   l.target=random()<.27?.34+random()*.28:.73+random()*.27;
-   l.next=time+.30+random()*1.30;
+   // Let the room settle between brief, irregular brownouts. No strobing.
+   l.dim=!l.dim;
+   l.target=l.dim?.34+random()*.14:.85+random()*.15;
+   l.next=time+(l.dim?.55+random()*.42:2.1+random()*3.9);
   }
   l.level+=(l.target-l.level)*(1-Math.exp(-dt*5.5));
   const r=e.roach;
@@ -160,6 +161,11 @@
    ctx.fillStyle='rgba(189,211,226,'+d.alpha+')';ctx.beginPath();ctx.ellipse(x,y,.85,2.3,0,0,TAU);ctx.fill();
   }
   ctx.restore();
+ }
+ // One lighting exposure for the artwork and all overlaid objects. The brand
+ // and account buttons are siblings of the scene, so they never dim with it.
+ function sceneBrightness(level,reduced=false){
+  return reduced?.82:.32+.78*clamp((level-.34)/.66,0,1);
  }
  function drawLamp(ctx,pulse){
   ctx.save();ctx.translate(665,375);ctx.scale(1,.78);
@@ -240,7 +246,10 @@
   const ctx=canvas.getContext('2d');if(!ctx)return;
   const simulation=createSimulation(),pointer={active:false,x:0,y:0},motion=matchMedia('(prefers-reduced-motion: reduce)');
   let frame=0,last=0;
-  function render(){paint(ctx,simulation,motion.matches)}
+  function render(){
+   scene.style.setProperty('--lab-brightness',sceneBrightness(simulation.effects.lamp.level,motion.matches).toFixed(3));
+   paint(ctx,simulation,motion.matches);
+  }
   function resize(){
    const bounds=canvas.getBoundingClientRect(),ratio=Math.min(devicePixelRatio||1,1.65);
    canvas.width=Math.max(1,Math.round(bounds.width*ratio));canvas.height=Math.max(1,Math.round(bounds.height*ratio));
@@ -271,6 +280,6 @@
   window.addEventListener('resize',resize,{passive:true});
   resize();resume();
  }
- if(typeof module!=='undefined'&&module.exports)module.exports={createSimulation,paint,W,H};
+ if(typeof module!=='undefined'&&module.exports)module.exports={createSimulation,paint,sceneBrightness,W,H};
  if(typeof document!=='undefined')mount();
 })();
