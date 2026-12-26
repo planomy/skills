@@ -323,7 +323,9 @@ const readerCtx=vm.createContext({live:{uid:2},mode:'discover',document:{getElem
 vm.runInContext(discoverSource,readerCtx)
 const readRun=code=>vm.runInContext(code,readerCtx)
 await readRun('openDiscover()')
-assert.match(readRun('renderDiscover()'),/Recently published or updated/)
+assert.match(readRun('renderDiscover()'),/<h2>Hidden Gems<\/h2>/)
+assert.equal((readRun('renderDiscover()').match(/class=dc-card-title>Discover Fixture<\/span>/g)||[]).length,1)
+assert.match(readRun('renderDiscover()'),/<h2>More sample stories<\/h2>/)
 assert.match(readRun('renderDiscover()'),/Surprise me/)
 await readRun('discoverChangeReading(discoverBooks.findIndex(b=>b.id===fixtureId),"reader-bookmark",{enabled:true})')
 await readRun('openBookshelf()')
@@ -389,5 +391,56 @@ assert.equal(user(b,'library').works.find(w=>w.id===clientBook.id).author,'MoonQ
 fails(()=>submitName(b,'moonquill',0),409)
 assert.equal(teacher('pen-name-queue').requests.length,0)
 console.log('Pen name moderation passed: private requests, approval, rejection, withdrawal, duplicate prevention, stale revisions, paused accounts and public identity.')
+// A separate library fixture covers rotation, moderation, older publications and private counts.
+const gemsDb=new DatabaseSync(':memory:')
+gemsDb.exec('CREATE TABLE students(id INTEGER PRIMARY KEY,name TEXT,verified INTEGER,paused INTEGER)')
+const insertGemStudent=gemsDb.prepare('INSERT INTO students VALUES(?,?,?,?)')
+for(let id=1;id<=16;id++)insertGemStudent.run(id,'Private student '+id,id===11?0:1,id===10?1:0)
+let gemClock=Date.UTC(2026,11,26,0,0)
+const gemStudio=createStudio(gemsDb,{clock:()=>gemClock}),gemUser=(id,action,params={})=>gemStudio.studentAction({action,...params},{id}),gemAdmin=(action,params={})=>gemStudio.adminAction({action,...params})
+function gemBook(owner,title,publish=true){
+ let work=gemUser(owner,'new').work
+ work=gemUser(owner,'submit',{id:work.id,revision:work.revision,title,body:readerBody,genre:'Fantasy',theme:'forest',acknowledged:true}).work
+ if(publish)gemAdmin('approve',{id:work.id,revision:work.revision,reviewed:true})
+ return work.id
+}
+// Oldest title must be reachable even when over 100 newer approved works exist.
+const oldest=gemBook(2,'Old hidden treasure')
+const initialGems=[oldest]
+for(let owner=3;owner<=8;owner++)initialGems.push(gemBook(owner,'Gem '+owner))
+const duplicate=gemBook(2,'Another book by the same author')
+const pendingGem=gemBook(9,'Still awaiting review',false)
+const ownGem=gemBook(1,'My own writing')
+for(let n=0;n<101;n++)gemBook(12+n%5,'Popular book '+n)
+const pausedGem=gemBook(10,'Formerly visible',false)
+const unverifiedGem=gemBook(11,'Unverified author',false)
+gemsDb.prepare("UPDATE studio_works SET status='published',published_at=? WHERE id IN (?,?)").run(gemClock,pausedGem,unverifiedGem)
+const opened=gemsDb.prepare("INSERT INTO studio_reader_activity(reader,work,opened_at,updated_at) VALUES(?,?,?,?)")
+for(const w of gemsDb.prepare('SELECT id FROM studio_works WHERE student>=12').all())opened.run(9,w.id,gemClock,gemClock)
+const before=gemUser(1,'library')
+assert.equal(before.hiddenGems.length,4)
+assert(before.hiddenGems.every(id=>[...initialGems,duplicate].includes(id)))
+assert.equal(new Set(before.hiddenGems.map(id=>gemsDb.prepare('SELECT student FROM studio_works WHERE id=?').get(id).student)).size,4)
+assert(![pendingGem,ownGem,pausedGem,unverifiedGem].some(id=>before.hiddenGems.includes(id)))
+assert.equal(before.works.length,100+before.hiddenGems.length)
+assert(before.hiddenGems.every(id=>before.works.some(w=>w.id===id)&&before.reading[id]?.canInteract))
+assert(!Object.hasOwn(before.works.find(w=>w.id===before.hiddenGems[0]),'readership'))
+assert(!JSON.stringify(before).includes('Private student'))
+assert.deepEqual(gemUser(1,'library').hiddenGems,before.hiddenGems)
+const seenGems=new Set(before.hiddenGems)
+for(let i=0;i<8;i++){gemClock+=86400000;const next=gemUser(1,'library');for(const id of next.hiddenGems)seenGems.add(id)}
+assert(seenGems.has(oldest),'Older publications rotate in even outside the recent 100')
+assert(seenGems.size>4,'Daily rotation must change selections')
+const toRead=gemUser(1,'library').hiddenGems[0]
+gemUser(1,'reader-open',{id:toRead,position:1})
+assert(!gemUser(1,'library').hiddenGems.includes(toRead))
+assert(!Object.hasOwn(gemUser(1,'bookshelf'),'hiddenGems'))
+const withdrawing=gemUser(2,'get',{id:oldest}).work
+gemUser(2,'withdraw',{id:oldest,revision:withdrawing.revision})
+assert(!gemUser(1,'library').works.some(w=>w.id===oldest))
+assert(!gemUser(1,'library').hiddenGems.includes(oldest))
+gemsDb.close()
+console.log('Hidden Gems passed: moderated visibility, less-read priority, no private reader counts, different authors, daily rotation, older works, read exclusion and withdrawal.')
+
 db.close()
 console.log('Studio tests passed: private ownership, revision conflicts, moderation, publishing, withdrawal, alias privacy and paused students.')

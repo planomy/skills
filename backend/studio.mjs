@@ -240,6 +240,29 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
   const followers=sql("SELECT 1 FROM sqlite_master WHERE type='table' AND name='studio_follows'").get()?sql("SELECT COUNT(*) n FROM studio_follows f JOIN students s ON s.id=f.follower WHERE f.author=? AND s.verified=1 AND s.paused=0").get(uid).n:0
   return {readers:new Set(rows.map(a=>a.reader)).size,followers,reactions:reactions.reduce((a,b)=>a+b,0),reactionCounts:reactions,messageCounts:messages}
  }
+ // Rotate less-read, unread publications across authors. Reader totals are only used
+ // inside the server: the response contains selected publication IDs, never counts.
+ function hiddenGemIds(viewer){
+  const candidates=sql(`SELECT w.id,w.student,
+   (SELECT COUNT(*) FROM studio_reader_activity r JOIN students reader ON reader.id=r.reader
+    WHERE r.work=w.id AND r.reader!=w.student AND r.opened_at IS NOT NULL AND reader.verified=1 AND reader.paused=0) AS readership
+   FROM studio_works w JOIN students s ON s.id=w.student JOIN studio_aliases a ON a.student=w.student
+   WHERE w.status='published' AND s.verified=1 AND s.paused=0 AND w.student!=?
+   AND NOT EXISTS(SELECT 1 FROM studio_reader_activity r WHERE r.work=w.id AND r.reader=? AND r.opened_at IS NOT NULL)
+   ORDER BY readership,w.id`).all(viewer,viewer)
+  const day=Math.floor((clock()+36000000)/86400000),seen=new Set(),picked=[]
+  for(let start=0;start<candidates.length&&picked.length<4;){
+   let end=start+1;while(end<candidates.length&&candidates[end].readership===candidates[start].readership)end++
+   // Daily, per-reader tie rotation without publishing any popularity ranking.
+   const count=end-start,offset=((day+viewer)%count+count)%count
+   for(let n=0;n<count&&picked.length<4;n++){
+    const r=candidates[start+(offset+n)%count];if(seen.has(r.student))continue
+    seen.add(r.student);picked.push(r.id)
+   }
+   start=end
+  }
+  return picked
+ }
  function library(latest=false,{follower=null,id=null,viewer=null,shelf=null}={}){
   const where=id!==null?' AND w.id=?':shelf!==null?' AND EXISTS(SELECT 1 FROM studio_reader_activity x WHERE x.reader=? AND x.work=w.id AND x.listed=1)':follower!==null?' AND EXISTS(SELECT 1 FROM studio_follows f WHERE f.follower=? AND f.author=w.student)':'';
   const order=latest?"w.published_at":"MAX(w.published_at,COALESCE((SELECT MAX(c.published_at) FROM studio_chapters c WHERE c.work=w.id AND c.status='published'),0))";
@@ -247,8 +270,17 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
     FROM studio_works w JOIN studio_aliases a ON a.student=w.student JOIN students s ON s.id=w.student
     WHERE w.status='published' AND s.verified=1 AND s.paused=0${where} ORDER BY ${order} DESC,w.id DESC LIMIT ${latest?4:shelf!==null?250:100}`)
   const rows=id!==null?query.all(id):shelf!==null?query.all(shelf):follower!==null?query.all(follower):query.all()
+  const allDiscover=!latest&&viewer!==null&&id===null&&shelf===null&&follower===null
+  const hiddenGems=allDiscover?hiddenGemIds(viewer):null
+  // Gems can be older than the main library's 100 most recent books.
+  if(hiddenGems){
+   const have=new Set(rows.map(r=>r.id)),extra=sql(`SELECT w.student,w.id,w.title,w.body,w.genre,w.theme,w.published_at,a.alias,w.cover IS NOT NULL AS has_cover
+    FROM studio_works w JOIN studio_aliases a ON a.student=w.student JOIN students s ON s.id=w.student
+    WHERE w.id=? AND w.status='published' AND s.verified=1 AND s.paused=0`)
+   for(const gem of hiddenGems)if(!have.has(gem)){const row=extra.get(gem);if(row){rows.push(row);have.add(gem)}}
+  }
   const works=rows.map(r=>{const entry=publicEntry(r);if(latest)delete entry.body;else{entry.avatar=avatar(r.student);entry.chapterCount=1+sql("SELECT count(*) n FROM studio_chapters WHERE work=? AND status='published'").get(r.id).n}return entry})
-  return {works,...(viewer===null?{}:{reading:Object.fromEntries(rows.map(r=>[r.id,readerState(viewer,r)]))})}
+  return {works,...(viewer===null?{}:{reading:Object.fromEntries(rows.map(r=>[r.id,readerState(viewer,r)]))}),...(hiddenGems===null?{}:{hiddenGems})}
  }
  function coverImage(id,user,admin){
   check(safeId(id),'Cover not found.',404)
