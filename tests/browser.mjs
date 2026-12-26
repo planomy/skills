@@ -132,6 +132,13 @@ try{
  await student.locator('.ss-brand .brand-wordmark').waitFor()
  assert.equal(await student.locator('.ss-brand .ss-brand-tagline').innerText(),'Imaginations running wild.')
  assert.equal(await student.locator('.ss-profile-level').count(),0)
+ // Keep the full-height sidebar; only the menu typography and outline icons change.
+ assert.equal(await evalPage(student,()=>getComputedStyle(document.querySelector('#student-shell-nav')).backgroundColor),'rgb(37, 53, 75)')
+ assert.equal(await evalPage(student,()=>getComputedStyle(document.querySelector('#student-shell-nav')).borderRadius),'0px')
+ assert.equal(await evalPage(student,()=>getComputedStyle(document.querySelector('.ss-nav-button:not(.active)')).fontWeight),'400')
+ assert.equal(await evalPage(student,()=>getComputedStyle(document.querySelector('.ss-nav-button.active')).fontWeight),'600')
+ assert.equal(await evalPage(student,()=>getComputedStyle(document.querySelector('.ss-menu-outline')).width),'17px')
+ assert.equal(await evalPage(student,()=>getComputedStyle(document.querySelector('.ss-nav-heading')).fontWeight),'400')
  await student.setViewportSize({width:390,height:844})
  await student.locator('.ss-mobile-brand .brand-wordmark').waitFor()
  await poll(student,()=>document.querySelector('.ss-mobile-brand .brand-wordmark')?.naturalWidth===768)
