@@ -483,3 +483,34 @@ dialog:has(.author-dialog){width:min(760px,94vw);max-width:94vw;max-height:88vh;
 .reward-milestones h3{font-size:14px;line-height:1.2;overflow-wrap:anywhere}
 .reward-milestones .reward-earned-count{margin-top:auto}
 @media(max-width:650px){.reward-track{padding:12px}.reward-milestones{grid-template-columns:repeat(2,minmax(0,1fr))}.reward-track-head h3{font-size:16px}}
+
+/* Private author following and publication inbox. */
+#publication-notifications{display:grid;gap:15px;max-width:950px;margin:0 auto;min-width:0;color:#17365e}
+.publication-notice-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.publication-notice-head h1,.publication-notice-head h2{margin:0;color:#102e60}
+#publication-notifications h1{font-size:clamp(24px,2.6vw,34px);letter-spacing:-.02em}
+.publication-notice-panel{background:#fff;border:1px solid #d6e3f2;border-radius:14px;padding:16px;min-width:0}
+.publication-notice-panel h2{font-size:18px;margin:0 0 10px;color:#18396c}
+.publication-notice-panel .publication-notice-head h2{margin:0}
+.publication-notice-row{display:flex;align-items:center;gap:12px;width:100%;border:0;border-bottom:1px solid #e2eaf4;box-shadow:none;border-radius:0;padding:12px 7px;background:white;text-align:left;color:#17365e;min-width:0}
+.publication-notice-row:last-child{border-bottom:0}
+.publication-notice-row.unread{background:#f0f6fe}
+.publication-notice-row:hover{background:#eaf3ff}
+.publication-notice-icon{display:grid;place-items:center;flex:0 0 42px;height:42px;background:#376ba7;color:white;border-radius:9px}
+.publication-notice-icon svg{width:24px;height:24px}
+.publication-notice-copy{display:grid;gap:4px;flex:1;min-width:0;overflow-wrap:anywhere}
+.publication-notice-copy strong{font-size:14px;font-weight:700}
+.publication-notice-copy span{font-size:13px;color:#435f85}
+.publication-notice-copy small{font-size:11px;color:#597397}
+.publication-unread-dot{flex:0 0 9px;height:9px;border-radius:50%;background:#d6283c}
+.publication-follow-row{display:flex;justify-content:space-between;gap:12px;align-items:center;border-top:1px solid #e2eaf4;padding:9px 0}
+.publication-follow-row span{min-width:0;overflow-wrap:anywhere;font-weight:650}
+.publication-empty{color:#567292;font-size:13px;margin:10px 0 0;line-height:1.5}
+.publication-email-label{display:block;font-size:13px;font-weight:600;margin:8px 0}
+#publication-email-mode{width:min(100%,340px);padding:8px;color:#17365e;border:1px solid #c9d9eb;border-radius:7px;background:white}
+#dc-root .dc-follow-tabs{display:flex;gap:8px;flex-wrap:wrap}
+#dc-root .dc-follow-tabs button{border-radius:8px;padding:9px 15px;font-weight:650}
+#author-follow-toggle{background:#245eaa;color:#fff;border:1px solid #245eaa;border-radius:8px;white-space:nowrap;font-weight:650;padding:8px 13px}
+#author-follow-toggle[aria-pressed=true]{background:#eaf2fc;color:#1c4d8a;border-color:#ccdcef}
+#author-follow-status:empty{display:none}
+@media(max-width:650px){.publication-notice-panel{padding:12px}.publication-notice-row{gap:8px;padding:10px 4px}.publication-notice-icon{flex-basis:34px;height:34px}.publication-notice-icon svg{width:19px;height:19px}.author-heading{flex-wrap:wrap}}

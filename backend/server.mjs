@@ -7,6 +7,7 @@ import { pipeline } from 'node:stream/promises'
 import { createBackupManager } from './backups.mjs'
 import { createCommunity } from './community.mjs'
 import { createStudio } from './studio.mjs'
+import { createFollowing } from './following.mjs'
 import { createBadges } from './badges.mjs'
 import { createAvatars } from './avatars.mjs'
 import avatarParts from './avatar-options.js'
@@ -92,6 +93,11 @@ db.exec(`CREATE TABLE IF NOT EXISTS login_aliases(
 const groups=createAdminGroups(db,{clock:now})
 const avatars=createAvatars(db)
 const studio=createStudio(db,{clock:now,avatar:avatars.get})
+const following=createFollowing(db,{clock:now,ready:()=>mailReady,from:'scribblab <'+MAIL_FROM+'>',appUrl:APP_URL,
+ send:(payload,key)=>fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':key},body:JSON.stringify(payload),signal:AbortSignal.timeout(30000)})
+})
+function runFollowMail(){following.tick().catch(e=>console.error('Publication notifications failed:',e.message))}
+setTimeout(runFollowMail,1000).unref();setInterval(runFollowMail,60000).unref();
 function studentByLogin(login){
  return sql('SELECT * FROM students WHERE username=? OR id=(SELECT student FROM login_aliases WHERE username=?)').get(login,login)
 }
@@ -448,7 +454,13 @@ const server=http.createServer(async(req,res)=>{
   }
   if(path==='/api/studio'){
    check(admin||active,'Sign in to scribblab.',403)
-   return reply(admin?{...studio.adminAction(b),waiting:adminWaitingCounts()}:studio.studentAction(b,user))
+   if(admin)return reply({...studio.adminAction(b),waiting:adminWaitingCounts()})
+   const result=studio.studentAction(b,user)
+   return reply(b.action==='author-profile'?{...result,...following.profile(user.id,b.id)}:result)
+  }
+  if(path==='/api/following'){
+   check(active,'Student access required',403)
+   return reply(following.action(user.id,b))
   }
   if(path==='/api/community'){
    check(admin||active,'Sign in to scribblab.',403)
@@ -465,7 +477,7 @@ const server=http.createServer(async(req,res)=>{
    check(validNumber(b.done)&&validNumber(b.total)&&b.done<=b.total&&b.total<=(genre===undefined?10:15))
    if(b.screen==='away')presence.delete(user.id)
    else presence.set(user.id,{screen:b.screen,skill:b.skill,set:b.set===2?2:1,genre,band:validBand(b.band)?b.band:Math.floor((user.year-3)/2),done:b.done,total:b.total,at:now()})
-   return reply({})
+   return reply({publicationUnread:following.unread(user.id)})
   }
   if(path==='/api/backup-status'){
    check(owner,'Owner access required',403)

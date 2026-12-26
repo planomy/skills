@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {createRequire} from 'node:module'
 import {DatabaseSync} from 'node:sqlite'
+import {randomBytes,createHash} from 'node:crypto'
 import {isolatedServer} from './isolated-server.mjs'
 const require=createRequire(import.meta.url)
 const {chromium}=require(process.env.SKILLS_PLAYWRIGHT||'playwright-core')
@@ -132,14 +133,20 @@ try{
  assert.equal(await evalPage(student,()=>d.log.length),10)
  assert.equal(await evalPage(student,()=>Object.keys(d.paragraphs).length),3)
  assert.equal(await student.locator('.genre-tile').count(),4)
- assert.equal(await student.locator('nav[aria-label="Student menu"] button').count(),8)
+ assert.equal(await student.locator('nav[aria-label="Student menu"] button').count(),9)
  assert.equal(await student.locator('.ss-profile-points').count(),1)
- assert.equal(await student.locator('nav[aria-label="Student menu"] svg.ss-menu-outline').count(),8)
+ assert.equal(await student.locator('nav[aria-label="Student menu"] svg.ss-menu-outline').count(),9)
  assert.equal(await student.locator('nav[aria-label="Student menu"] img.ss-menu-art').count(),0)
- assert.equal(await evalPage(student,()=>new Set(Array.from(document.querySelectorAll('nav[aria-label="Student menu"] svg.ss-menu-outline path'),p=>p.getAttribute('d'))).size),8)
+ assert.equal(await evalPage(student,()=>new Set(Array.from(document.querySelectorAll('nav[aria-label="Student menu"] svg.ss-menu-outline path'),p=>p.getAttribute('d'))).size),9)
  assert.equal(await evalPage(student,()=>Array.from(document.querySelectorAll('nav[aria-label="Student menu"] svg.ss-menu-outline')).every(svg=>getComputedStyle(svg).color==='rgb(255, 255, 255)'&&svg.getAttribute('fill')==='none'&&svg.getAttribute('stroke')==='currentColor')),true)
  assert.equal(await evalPage(student,()=>Array.from(document.querySelectorAll('nav[aria-label="Student menu"] .ss-menu-label')).every(el=>Number(getComputedStyle(el).fontWeight)<=600)),true)
 
+ await student.getByRole('button',{name:'Notifications',exact:true}).click()
+ await student.locator('#publication-email-mode').waitFor()
+ assert.equal(await student.locator('#publication-email-mode').inputValue(),'none')
+ await student.getByRole('button',{name:'See their writing ›',exact:true}).click()
+ await student.getByRole('button',{name:'Following',exact:true}).waitFor()
+ assert.equal(await student.getByRole('button',{name:'Following',exact:true}).getAttribute('aria-pressed'),'true')
  // Discover is a local preview: existing student navigation and learning data remain intact.
  await student.getByRole('button',{name:'Discover',exact:true}).click()
  await student.locator('#dc-root h1').waitFor()
@@ -426,6 +433,29 @@ try{
  assert.equal(await student.locator('.author-dialog').getByText('Sample Browser',{exact:true}).count(),0)
  await student.locator('.author-works button').filter({hasText:'The Lantern'}).waitFor()
  await student.locator('dialog').getByRole('button',{name:'Close',exact:true}).click()
+ // A separate, verified reader follows the existing author from the public profile.
+ const followerToken=randomBytes(32).toString('hex')
+ const followDb=new DatabaseSync(app.dbPath)
+ const followerId=Number(followDb.prepare("INSERT INTO students(username,name,email,year,password,verified,paused,created,state) VALUES(?,?,?,?,?,1,0,?,NULL)").run('readerfixture','Reading Fixture','reader-fixture@example.invalid',3,'test-only',Date.now()).lastInsertRowid)
+ followDb.prepare("INSERT INTO tokens VALUES(?,?,'session',?)").run(createHash('sha256').update(followerToken).digest('hex'),followerId,Date.now()+3600000)
+ followDb.close()
+ const follower=await browser.newPage({viewport:{width:390,height:850}})
+ monitor(follower,'follower')
+ await follower.context().addCookies([{name:'lab',value:followerToken,url:app.origin}])
+ await follower.goto(app.origin)
+ await poll(follower,()=>window.LAB!==undefined)
+ await follower.getByRole('button',{name:'Discover',exact:true}).click()
+ await follower.locator('.dc-book').filter({hasText:'The Lantern'}).click()
+ await follower.getByRole('button',{name:'Meet the author',exact:true}).click()
+ await follower.locator('#author-follow-toggle').click()
+ await follower.locator('#author-follow-toggle[aria-pressed=true]').waitFor()
+ await follower.locator('dialog').getByRole('button',{name:'Close',exact:true}).click()
+ await follower.getByRole('button',{name:'← Discover',exact:true}).click()
+ await follower.getByRole('button',{name:'Following',exact:true}).click()
+ await follower.locator('.dc-book').filter({hasText:'The Lantern'}).waitFor()
+ assert.equal(await follower.locator('.dc-book').count(),1)
+ await follower.getByRole('button',{name:'Notifications',exact:true}).click()
+ await follower.getByText('No new writing from followed authors yet.',{exact:true}).waitFor()
  // Add chapters to an existing published story, including a name for Chapter 1.
  await student.getByRole('button',{name:'My Studio',exact:true}).click()
  await student.locator('.st-card').filter({hasText:'The Lantern'}).click()
@@ -460,6 +490,25 @@ try{
  assert.match(await student.locator('.dc-story').innerText(),/mysterious doorway/)
  await student.getByRole('button',{name:'← Previous',exact:true}).click()
  assert.match(await student.locator('.dc-story').innerText(),/The Beginning/)
+ // The teacher-approved chapter appears only in the reader's private inbox.
+ await follower.getByRole('button',{name:'Notifications',exact:true}).click()
+ const newNotice=follower.locator('.publication-notice-row').filter({hasText:'published Chapter 2'})
+ await newNotice.waitFor()
+ assert.equal(await follower.locator('[data-publication-nav] .ss-notice-count').innerText(),'1')
+ await newNotice.click()
+ await poll(follower,()=>discoverState.book!==null&&discoverBooks[discoverState.book]?.readerChapters?.[discoverBooks[discoverState.book].readerIndex]?.position===2)
+ assert.match(await follower.locator('.dc-story').innerText(),/mysterious doorway/)
+ await follower.getByRole('button',{name:'Notifications',exact:true}).click()
+ await follower.locator('.publication-notice-row:not(.unread)').waitFor()
+ assert.equal(await follower.locator('[data-publication-nav] .ss-notice-count').count(),0)
+ await follower.getByRole('button',{name:'Unfollow',exact:true}).click()
+ await follower.getByText('You haven’t followed any authors yet.',{exact:true}).waitFor()
+ await follower.close()
+ const cleanFollowerDb=new DatabaseSync(app.dbPath)
+ cleanFollowerDb.prepare('DELETE FROM tokens WHERE user=?').run(followerId)
+ cleanFollowerDb.prepare('DELETE FROM students WHERE id=?').run(followerId)
+ cleanFollowerDb.close()
+
 
 
 

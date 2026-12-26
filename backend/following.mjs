@@ -1,0 +1,124 @@
+// Private follows and publication notices. Only moderated Studio publications create events.
+import {nextSundayCutoff} from './weekly.mjs'
+const WEEK=7*86400000
+const validId=x=>Number.isSafeInteger(x)&&x>0
+const check=(ok,message,status=400)=>{if(!ok)throw Object.assign(Error(message),{status})}
+const modes=['none','instant','digest']
+export function createFollowing(db,{clock=Date.now,ready=()=>false,send=async()=>{},from='',appUrl=''}={}){
+ db.exec(`
+ CREATE TABLE IF NOT EXISTS studio_follows(follower INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,author INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,created INTEGER NOT NULL,PRIMARY KEY(follower,author),CHECK(follower!=author));
+ CREATE INDEX IF NOT EXISTS studio_follows_author ON studio_follows(author);
+ CREATE TABLE IF NOT EXISTS studio_notice_preferences(student INTEGER PRIMARY KEY REFERENCES students(id) ON DELETE CASCADE,mode TEXT NOT NULL CHECK(mode IN ('none','instant','digest')));
+ CREATE TABLE IF NOT EXISTS studio_notices(id INTEGER PRIMARY KEY AUTOINCREMENT,follower INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,author INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,work INTEGER NOT NULL,chapter INTEGER NOT NULL DEFAULT 0,created INTEGER NOT NULL,read_at INTEGER,mail_mode TEXT NOT NULL DEFAULT 'none',mail_batch INTEGER,UNIQUE(follower,work,chapter));
+ CREATE INDEX IF NOT EXISTS studio_notices_inbox ON studio_notices(follower,created DESC);
+ CREATE TABLE IF NOT EXISTS studio_notice_batches(id INTEGER PRIMARY KEY AUTOINCREMENT,follower INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,mode TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pending',attempts INTEGER NOT NULL DEFAULT 0,next_try INTEGER NOT NULL,created INTEGER NOT NULL);
+ CREATE INDEX IF NOT EXISTS studio_notice_batches_pending ON studio_notice_batches(status,next_try);
+ CREATE TRIGGER IF NOT EXISTS studio_notify_work AFTER UPDATE OF status ON studio_works WHEN OLD.status!='published' AND NEW.status='published' AND NEW.published_at IS NOT NULL
+ BEGIN
+ INSERT OR IGNORE INTO studio_notices(follower,author,work,chapter,created,mail_mode)
+ SELECT f.follower,NEW.student,NEW.id,0,NEW.published_at,COALESCE(p.mode,'none') FROM studio_follows f JOIN students s ON s.id=f.follower LEFT JOIN studio_notice_preferences p ON p.student=f.follower
+ WHERE f.author=NEW.student AND s.verified=1 AND s.paused=0;
+ END;
+ CREATE TRIGGER IF NOT EXISTS studio_notify_chapter AFTER UPDATE OF status ON studio_chapters WHEN OLD.status!='published' AND NEW.status='published' AND NEW.published_at IS NOT NULL
+ BEGIN
+ INSERT OR IGNORE INTO studio_notices(follower,author,work,chapter,created,mail_mode)
+ SELECT f.follower,w.student,w.id,NEW.id,NEW.published_at,COALESCE(p.mode,'none') FROM studio_works w JOIN studio_follows f ON f.author=w.student JOIN students s ON s.id=f.follower LEFT JOIN studio_notice_preferences p ON p.student=f.follower
+ WHERE w.id=NEW.work AND w.status='published' AND s.verified=1 AND s.paused=0;
+ END;
+ `)
+ const sql=q=>db.prepare(q)
+ // The same current-publication check is used for inbox counts, details and email delivery.
+ const visible=`FROM studio_notices n JOIN studio_follows f ON f.follower=n.follower AND f.author=n.author
+ JOIN students author ON author.id=n.author AND author.verified=1 AND author.paused=0
+ JOIN studio_works w ON w.id=n.work AND w.student=n.author AND w.status='published'
+ JOIN studio_aliases a ON a.student=n.author
+ LEFT JOIN studio_chapters c ON c.id=n.chapter AND c.work=w.id
+ WHERE (n.chapter=0 OR c.status='published')`
+ const modeFor=uid=>sql('SELECT mode FROM studio_notice_preferences WHERE student=?').get(uid)?.mode||'none'
+ function unread(uid){return sql('SELECT count(*) n '+visible+' AND n.follower=? AND n.read_at IS NULL').get(uid).n}
+ function following(uid){return sql('SELECT a.alias FROM studio_follows f JOIN studio_aliases a ON a.student=f.author WHERE f.follower=? ORDER BY a.alias').all(uid).map(r=>r.alias)}
+ function profile(uid,id){
+  const w=sql("SELECT w.student,a.alias FROM studio_works w JOIN students s ON s.id=w.student JOIN studio_aliases a ON a.student=w.student WHERE w.id=? AND w.status='published' AND s.verified=1 AND s.paused=0").get(id)
+  check(w,'Author not found.',404)
+  return {canFollow:w.student!==uid,following:!!sql('SELECT 1 FROM studio_follows WHERE follower=? AND author=?').get(uid,w.student)}
+ }
+ function list(uid){
+  const items=sql('SELECT n.id,n.work,n.created,n.read_at,a.alias,w.title,CASE WHEN n.chapter=0 THEN NULL ELSE c.position END chapter,CASE WHEN n.chapter=0 THEN NULL ELSE c.title END chapter_title '+visible+' AND n.follower=? ORDER BY n.created DESC,n.id DESC LIMIT 100').all(uid)
+  return {items:items.map(r=>({id:r.id,workId:r.work,created:r.created,read: r.read_at!==null,author:r.alias,title:r.title,chapter:r.chapter,chapterTitle:r.chapter_title})),unread:unread(uid),following:following(uid),emailMode:modeFor(uid),emailAvailable:!!ready()}
+ }
+ function remove(uid,author){
+  db.exec('BEGIN')
+  try{sql('DELETE FROM studio_notices WHERE follower=? AND author=?').run(uid,author);sql('DELETE FROM studio_follows WHERE follower=? AND author=?').run(uid,author);db.exec('COMMIT')}catch(e){db.exec('ROLLBACK');throw e}
+ }
+ function action(uid,b){
+  switch(b.action){
+   case 'view':return list(uid)
+   case 'set':{
+    check(validId(b.id)&&typeof b.enabled==='boolean','Invalid follow request.')
+    const state=profile(uid,b.id);check(state.canFollow,'You cannot follow yourself.')
+    const author=sql('SELECT student FROM studio_works WHERE id=?').get(b.id).student
+    if(b.enabled)sql('INSERT OR IGNORE INTO studio_follows VALUES(?,?,?)').run(uid,author,clock())
+    else remove(uid,author)
+    return {...list(uid),isFollowing:b.enabled}
+   }
+   case 'unfollow':{
+    check(typeof b.alias==='string'&&b.alias.length<=100,'Author not found.',404)
+    const a=sql('SELECT student FROM studio_aliases WHERE alias=?').get(b.alias);check(a,'Author not found.',404)
+    remove(uid,a.student);return list(uid)
+   }
+   case 'read':{
+    check(validId(b.id),'Notification not found.',404)
+    const n=sql('SELECT n.id '+visible+' AND n.follower=? AND n.id=?').get(uid,b.id);check(n,'Notification not found.',404)
+    sql('UPDATE studio_notices SET read_at=COALESCE(read_at,?) WHERE follower=? AND id=?').run(clock(),uid,b.id);return list(uid)
+   }
+   case 'read-all':sql('UPDATE studio_notices SET read_at=COALESCE(read_at,?) WHERE follower=?').run(clock(),uid);return list(uid)
+   case 'email':{
+    check(modes.includes(b.mode),'Invalid alert preference.')
+    check(b.mode==='none'||ready(),'Email alerts are currently unavailable.',503)
+    if(modeFor(uid)!==b.mode){
+     db.exec('BEGIN');try{sql("UPDATE studio_notices SET mail_mode='none' WHERE follower=?").run(uid);sql('INSERT INTO studio_notice_preferences VALUES(?,?) ON CONFLICT(student) DO UPDATE SET mode=excluded.mode').run(uid,b.mode);db.exec('COMMIT')}catch(e){db.exec('ROLLBACK');throw e}
+    }
+    return list(uid)
+   }
+   default:check(false,'Unknown notification action.')
+  }
+ }
+ let busy=false
+ const eligible=` AND n.mail_mode IN ('instant','digest') AND EXISTS(SELECT 1 FROM studio_notice_preferences p WHERE p.student=n.follower AND p.mode=n.mail_mode) AND EXISTS(SELECT 1 FROM students recipient WHERE recipient.id=n.follower AND recipient.verified=1 AND recipient.paused=0 AND recipient.email IS NOT NULL AND recipient.email!='')`
+ async function tick(){
+  if(busy||!ready())return
+  busy=true
+  try{
+   const now=clock(),cutoff=nextSundayCutoff(now)-WEEK
+   // Persist batches BEFORE network I/O; retries reuse the same provider idempotency key.
+   const instant=sql('SELECT n.id,n.follower,n.mail_mode '+visible+eligible+" AND n.mail_batch IS NULL AND n.mail_mode='instant' ORDER BY n.id LIMIT 120").all()
+   const digestReaders=sql('SELECT DISTINCT n.follower '+visible+eligible+" AND n.mail_batch IS NULL AND n.mail_mode='digest' AND n.created<? ORDER BY n.follower LIMIT 30").all(cutoff)
+   const grouped=instant.map(n=>[n])
+   // Queue all eligible publications for each reader in one weekly digest, even during a busy publishing week.
+   for(const r of digestReaders){const rows=sql('SELECT n.id,n.follower,n.mail_mode '+visible+eligible+" AND n.follower=? AND n.mail_batch IS NULL AND n.mail_mode='digest' AND n.created<? ORDER BY n.id").all(r.follower,cutoff);if(rows.length)grouped.push(rows)}
+   for(const rows of grouped){
+    db.exec('BEGIN')
+    try{const id=Number(sql('INSERT INTO studio_notice_batches(follower,mode,next_try,created) VALUES(?,?,?,?)').run(rows[0].follower,rows[0].mail_mode,now,now).lastInsertRowid)
+     for(const n of rows)sql('UPDATE studio_notices SET mail_batch=? WHERE id=? AND mail_batch IS NULL').run(id,n.id)
+     db.exec('COMMIT')
+    }catch(e){db.exec('ROLLBACK');throw e}
+   }
+   const batches=sql("SELECT * FROM studio_notice_batches WHERE status='pending' AND next_try<=? ORDER BY id LIMIT 30").all(now)
+   for(const batch of batches){
+    const valid=sql('SELECT n.id '+visible+eligible+' AND n.mail_batch=? LIMIT 1').get(batch.id)
+    const recipient=sql('SELECT email FROM students WHERE id=? AND verified=1 AND paused=0').get(batch.follower)?.email
+    if(!valid||!recipient||modeFor(batch.follower)!==batch.mode){sql("UPDATE studio_notice_batches SET status='cancelled' WHERE id=?").run(batch.id);continue}
+    if(batch.attempts>=4||now-batch.created>24*3600000){sql("UPDATE studio_notice_batches SET status='failed' WHERE id=?").run(batch.id);continue}
+    sql('UPDATE studio_notice_batches SET attempts=attempts+1,next_try=? WHERE id=?').run(now+Math.min(3600000,60000*2**batch.attempts),batch.id)
+    const subject=batch.mode==='digest'?'scribblab — New writing this week':'scribblab — New writing from an author you follow'
+    // Keep private activity, student information and titles out of email; details are behind login.
+    const body='There is new teacher-approved writing from authors you follow on Scribblab.\n\nSign in to read it: '+appUrl+'\n\nYou can change or turn off email alerts in Notifications.'
+    try{const result=await send({from,to:[recipient],subject,text:body},'scribblab-follow-'+batch.id)
+     if(result?.ok)sql("UPDATE studio_notice_batches SET status='sent' WHERE id=?").run(batch.id)
+     else if(result&&result.status>=400&&result.status<500&&![408,409,429].includes(result.status))sql("UPDATE studio_notice_batches SET status='failed' WHERE id=?").run(batch.id)
+    }catch{} // retry with the persisted key and backoff
+   }
+  }finally{busy=false}
+ }
+ return {action,list,following,profile,unread,tick}
+}

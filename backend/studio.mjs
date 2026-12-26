@@ -95,10 +95,13 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
   return {author:r.alias,avatar:avatar(r.student),answers:r.approved?JSON.parse(r.approved):null,works}
  }
  function list(uid){return {alias:alias(uid),works:sql('SELECT id,title,genre,theme,status,revision,updated_at,published_at,note,cover IS NOT NULL AS has_cover FROM studio_works WHERE student=? ORDER BY updated_at DESC,id DESC').all(uid).map(r=>({...privateEntry(r),chapterCount:1+sql('SELECT count(*) n FROM studio_chapters WHERE work=?').get(r.id).n,pendingChapters:sql("SELECT count(*) n FROM studio_chapters WHERE work=? AND status='pending'").get(r.id).n}))}}
- function library(latest=false){
-  const rows=sql(`SELECT w.student,w.id,w.title,${latest?'':'w.body,'}w.genre,w.theme,w.published_at,a.alias,w.cover IS NOT NULL AS has_cover
+ function library(latest=false,{follower=null,id=null}={}){
+  const where=id!==null?' AND w.id=?':follower!==null?' AND EXISTS(SELECT 1 FROM studio_follows f WHERE f.follower=? AND f.author=w.student)':'';
+  const order=follower!==null?"MAX(w.published_at,COALESCE((SELECT MAX(c.published_at) FROM studio_chapters c WHERE c.work=w.id AND c.status='published'),0))":"w.published_at";
+  const query=sql(`SELECT w.student,w.id,w.title,${latest?'':'w.body,'}w.genre,w.theme,w.published_at,a.alias,w.cover IS NOT NULL AS has_cover
     FROM studio_works w JOIN studio_aliases a ON a.student=w.student JOIN students s ON s.id=w.student
-    WHERE w.status='published' AND s.verified=1 AND s.paused=0 ORDER BY w.published_at DESC,w.id DESC LIMIT ${latest?4:100}`).all()
+    WHERE w.status='published' AND s.verified=1 AND s.paused=0${where} ORDER BY ${order} DESC,w.id DESC LIMIT ${latest?4:100}`)
+  const rows=id!==null?query.all(id):follower!==null?query.all(follower):query.all()
   return {works:rows.map(r=>{const entry=publicEntry(r);if(latest)delete entry.body;else{entry.avatar=avatar(r.student);entry.chapterCount=1+sql("SELECT count(*) n FROM studio_chapters WHERE work=? AND status='published'").get(r.id).n}return entry})}
  }
  function coverImage(id,user,admin){
@@ -144,6 +147,8 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
    }
    case 'list':return list(uid)
    case 'library':return library()
+   case 'following':return library(false,{follower:uid})
+   case 'publication':check(safeId(b.id),'Publication not found.',404);return library(false,{id:b.id})
    case 'latest':return library(true)
    case 'get':return {work:workEntry(own(uid,b.id))}
    case 'read-chapters':return publicChapters(b.id)

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import './following.mjs'
 import {DatabaseSync} from 'node:sqlite'
 import {PNG} from 'pngjs'
 import {createStudio} from '../backend/studio.mjs'

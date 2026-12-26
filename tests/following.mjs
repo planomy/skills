@@ -1,0 +1,93 @@
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import vm from 'node:vm'
+import {DatabaseSync} from 'node:sqlite'
+import {createStudio} from '../backend/studio.mjs'
+import {createFollowing} from '../backend/following.mjs'
+import {nextSundayCutoff} from '../backend/weekly.mjs'
+const db=new DatabaseSync(':memory:')
+db.exec("CREATE TABLE students(id INTEGER PRIMARY KEY,name TEXT,email TEXT,verified INTEGER,paused INTEGER); INSERT INTO students VALUES(1,'Private Author','author@example.invalid',1,0),(2,'Private Reader','reader@example.invalid',1,0),(3,'Other Reader','other@example.invalid',1,0)")
+let now=Date.UTC(2026,11,26),sent=[],failOnce=true
+const studio=createStudio(db,{clock:()=>++now})
+const follows=createFollowing(db,{clock:()=>now,ready:()=>true,from:'test@example.invalid',appUrl:'https://scribblab.example',send:async(payload,key)=>{sent.push({payload,key});if(failOnce){failOnce=false;return {ok:false,status:503}}return {ok:true,status:200}}})
+const u=(uid,action,params={})=>studio.studentAction({action,...params},{id:uid})
+const admin=(action,params={})=>studio.adminAction({action,...params})
+const f=(uid,action,params={})=>follows.action(uid,{action,...params})
+const body='The adventurous writer walked through a mysterious forest, heard birds singing overhead, and found a small house beside a rushing river.'
+function pending(title){const w=u(1,'new').work;return u(1,'submit',{id:w.id,revision:w.revision,title,body,genre:'Adventure',theme:'forest',acknowledged:true}).work}
+function publish(w){admin('approve',{id:w.id,revision:w.revision,reviewed:true});return u(1,'get',{id:w.id}).work}
+const root=publish(pending('First story'))
+const alias=u(1,'list').alias
+assert.deepEqual(f(2,'view').items,[])
+assert.equal(f(2,'view').emailMode,'none')
+assert.throws(()=>f(1,'set',{id:root.id,enabled:true}),e=>e.status===400)
+assert.throws(()=>f(2,'set',{id:999,enabled:true}),e=>e.status===404)
+assert.equal(f(2,'set',{id:root.id,enabled:true}).isFollowing,true)
+assert.deepEqual(f(2,'set',{id:root.id,enabled:true}).following,[alias])
+assert.deepEqual(f(2,'view').items,[]) // no retroactive alert
+assert.equal(follows.profile(2,root.id).following,true)
+assert.equal(follows.profile(1,root.id).canFollow,false)
+assert.equal(u(2,'following').works[0].id,root.id)
+assert.deepEqual(u(3,'following').works,[])
+let novel=pending('Second story')
+assert.equal(f(2,'view').unread,0)
+assert.throws(()=>f(2,'set',{id:novel.id,enabled:true}),e=>e.status===404)
+novel=publish(novel)
+let view=f(2,'view')
+assert.equal(view.unread,1);assert.equal(view.items[0].title,'Second story');assert.equal(view.items[0].author,alias)
+assert(!JSON.stringify(view).includes('Private Author'));assert(!JSON.stringify(view).includes('@example.invalid'))
+assert.equal(f(3,'view').unread,0)
+assert.throws(()=>f(3,'read',{id:view.items[0].id}),e=>e.status===404)
+assert.equal(f(2,'read',{id:view.items[0].id}).unread,0)
+await follows.tick();assert.equal(sent.length,0)
+f(2,'email',{mode:'instant'})
+let chapter=u(1,'chapter-add',{id:root.id,revision:u(1,'get',{id:root.id}).work.revision,chapterTitle:'The discovery'})
+u(1,'chapter-submit',{id:root.id,revision:chapter.work.revision,chapterId:chapter.chapterId,chapterTitle:'The discovery',body,acknowledged:true})
+assert.equal(f(2,'view').unread,0)
+const review=admin('queue').works.find(w=>w.chapterId===chapter.chapterId)
+admin('approve',{id:root.id,chapterId:chapter.chapterId,revision:review.revision,reviewed:true})
+view=f(2,'view');assert.equal(view.unread,1);assert.equal(view.items[0].chapter,2);assert.equal(view.items[0].workId,root.id)
+assert.equal(u(2,'following').works[0].id,root.id) // latest published chapter sorts to top
+await follows.tick();assert.equal(sent.length,1)
+await follows.tick();assert.equal(sent.length,1)
+now+=61000;await follows.tick();assert.equal(sent.length,2);assert.equal(sent[0].key,sent[1].key)
+assert.deepEqual(sent[1].payload.to,['reader@example.invalid'])
+assert(!sent[1].payload.text.includes('The discovery'));assert(!sent[1].payload.text.includes('Private Author'))
+await follows.tick();assert.equal(sent.length,2)
+f(2,'email',{mode:'digest'})
+const third=publish(pending('Third story')),fourth=publish(pending('Fourth story'))
+await follows.tick();assert.equal(sent.length,2)
+now=nextSundayCutoff(now)+1000;await follows.tick();assert.equal(sent.length,3);assert.match(sent[2].payload.subject,/this week/)
+await follows.tick();assert.equal(sent.length,3)
+assert.equal(f(2,'read-all').unread,0)
+// Unpublishing hides the notice immediately, including any queued email.
+f(2,'email',{mode:'instant'})
+const withdrawn=publish(pending('Withdrawn story'))
+assert.equal(f(2,'view').unread,1)
+u(1,'withdraw',{id:withdrawn.id,revision:withdrawn.revision})
+assert.equal(f(2,'view').unread,0)
+await follows.tick();assert.equal(sent.length,3)
+assert.equal(f(2,'unfollow',{alias}).following.length,0)
+assert.deepEqual(f(2,'view').items,[])
+publish(pending('After unfollow'))
+assert.equal(f(2,'view').unread,0);assert.deepEqual(u(2,'following').works,[])
+assert.equal(f(2,'set',{id:root.id,enabled:true}).unread,0)
+// Paused authors and readers cannot generate new visible alerts or email delivery.
+db.prepare('UPDATE students SET paused=1 WHERE id=1').run()
+assert.deepEqual(u(2,'following').works,[]);assert.equal(f(2,'view').unread,0)
+db.close()
+console.log('Following: real Studio approval, chapter alerts, access isolation, read state, private feed, instant/digest email, retry deduplication and unfollow passed')
+
+// Exercise the actual client inbox renderer and click-to-chapter workflow without a browser.
+const client=readFileSync(new URL('../backend/community.js',import.meta.url),'utf8')
+const inbox=client.slice(client.indexOf('let publicationUnread=0;'),client.indexOf('function studentShell(v){'))
+const clickData={unread:1,following:['Ink-F00BA1'],emailAvailable:true,emailMode:'none',items:[{id:9,workId:70,created:1,read:false,author:'Ink-F00BA1',title:'Nightfall',chapter:2,chapterTitle:'The door'}]}
+let opened=null,called=null
+const ctx=vm.createContext({cwE:v=>String(v),cwDate:()=> 'Today',rewardIcon:()=>'',document:{querySelector:()=>null},mode:'notifications',draw:()=>{},request:async(action,extra)=>{called={action,extra};return {...clickData,unread:0,items:clickData.items.map(n=>({...n,read:true}))}},openDiscover:(id,chapter)=>opened=[id,chapter]})
+vm.runInContext(inbox,ctx);ctx.clickData=clickData
+const rendered=vm.runInContext('followApply(clickData);renderNotifications()',ctx)
+assert.match(rendered,/Ink-F00BA1 published Chapter 2/);assert.match(rendered,/publication-notice-row unread/);assert.match(rendered,/In-app only/);assert.match(rendered,/Weekly email digest/)
+await vm.runInContext('openPublicationNotice(9)',ctx)
+assert.equal(called.action,'following');assert.equal(called.extra.action,'read');assert.equal(called.extra.id,9);assert.deepEqual(opened,[70,2])
+assert.doesNotMatch(vm.runInContext('renderNotifications()',ctx),/publication-notice-row unread/)
+console.log('Client notification rendering and chapter deep-link passed')

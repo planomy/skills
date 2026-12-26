@@ -2005,7 +2005,7 @@ async function sendPresence(){
  const screen=document.hidden?'away':mode==='challenge'?'challenge':mode==='paragraphs'?'paragraphs':paragraph?(paragraph.locked.every(Boolean)?'complete':'play'):playing?(run.rows.every(r=>r.done)?'complete':'play'):'home'
  const skill=playing?(run.i>=35?group(run.i):run.i):-1
  presenceBusy=true
- try{await request('presence',{screen,band:bandNumber,skill:skill>=-2&&skill<35?skill:-1,set:playing?practiceSet(run):undefined,genre:paragraph?paragraphGenre:undefined,done:paragraph?paragraph.locked.filter(Boolean).length:playing?run.rows.filter(r=>r.done).length:0,total:paragraph?paragraph.locked.length:playing?run.rows.length:0})}catch{}finally{presenceBusy=false}
+ try{const data=await request('presence',{screen,band:bandNumber,skill:skill>=-2&&skill<35?skill:-1,set:playing?practiceSet(run):undefined,genre:paragraph?paragraphGenre:undefined,done:paragraph?paragraph.locked.filter(Boolean).length:playing?run.rows.filter(r=>r.done).length:0,total:paragraph?paragraph.locked.length:playing?run.rows.length:0});applyPublicationUnread(data.publicationUnread)}catch{}finally{presenceBusy=false}
 }
 async function refreshRoster(){
  if(!live?.admin||mode!=='admin'||page>=3||selected!==null||document.hidden||rosterBusy)return
