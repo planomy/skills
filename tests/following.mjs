@@ -82,6 +82,13 @@ authorInbox=f(1,'view');assert.equal(authorInbox.items.filter(n=>n.kind==='follo
 // Backfill existing follows during startup without duplicating read notices.
 const restarted=createFollowing(db,{clock:()=>now});assert.equal(restarted.list(1).items.filter(n=>n.kind==='follower').length,1);assert.equal(restarted.unread(1),0)
 f(3,'set',{id:root.id,enabled:true});assert.equal(f(1,'view').unread,1);assert.equal(f(1,'read-all').unread,0);f(3,'unfollow',{alias})
+// An approved pen name changes presentation, not the author's stable following relationship.
+const request=u(1,'pen-name-submit',{name:'Story Weaver',revision:0,acknowledged:true}).penName
+assert.deepEqual(f(2,'view').following,[alias])
+admin('pen-name-approve',{id:1,revision:request.revision,reviewed:true})
+assert.deepEqual(f(2,'view').following,['Story Weaver'])
+assert.equal(follows.profile(2,root.id).following,true)
+assert.equal(u(2,'following').works[0].author,'Story Weaver')
 // Paused authors and readers cannot generate new visible alerts or email delivery.
 db.prepare('UPDATE students SET paused=1 WHERE id=1').run()
 assert.deepEqual(u(2,'following').works,[]);assert.equal(f(2,'view').unread,0)

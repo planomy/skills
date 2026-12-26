@@ -1,4 +1,4 @@
-import { randomBytes, randomInt } from 'node:crypto'
+import { randomInt } from 'node:crypto'
 import { PNG } from 'pngjs'
 import { gzipSync, gunzipSync } from 'node:zlib'
 import { createHash } from 'node:crypto'
@@ -16,6 +16,11 @@ export const profileFields=['genre','favourite','superpower','inspiration','worl
 export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
  db.exec(`
  CREATE TABLE IF NOT EXISTS studio_aliases(student INTEGER PRIMARY KEY REFERENCES students(id), alias TEXT NOT NULL UNIQUE);
+ CREATE TABLE IF NOT EXISTS studio_pen_names(
+  student INTEGER PRIMARY KEY REFERENCES students(id) ON DELETE CASCADE,
+  requested TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('draft','pending','returned','approved')),
+  revision INTEGER NOT NULL DEFAULT 0, note TEXT NOT NULL DEFAULT '', updated_at INTEGER NOT NULL
+ );
  CREATE TABLE IF NOT EXISTS studio_works(
   id INTEGER PRIMARY KEY AUTOINCREMENT,student INTEGER NOT NULL REFERENCES students(id),
   title TEXT NOT NULL DEFAULT '',body TEXT NOT NULL DEFAULT '',genre TEXT NOT NULL,
@@ -121,14 +126,36 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
   check(row,'Writing not found.',404)
   return {chapters:[{position:1,title:row.public_chapter_title,body:row.body},...chapters(id).filter(c=>c.status==='published').map(c=>({position:c.position,title:c.title,body:c.body}))]}
  }
+ // The only public identity is studio_aliases.alias. Requests never enter this table before review.
+ function nameAvailable(name,uid){
+  return !sql('SELECT 1 FROM studio_aliases WHERE alias=? COLLATE NOCASE AND student!=?').get(name,uid)&&
+   !sql("SELECT 1 FROM studio_pen_names WHERE requested=? COLLATE NOCASE AND status='pending' AND student!=?").get(name,uid)
+ }
  function alias(uid){
   let a=sql('SELECT alias FROM studio_aliases WHERE student=?').get(uid)?.alias
   if(a)return a
-  const first=['Ink','Nova','Moon','Star','Silver','Quill','Cloud','Ember','Sky','Pixel','Forest','Blue']
-  const last=['Fox','Owl','Dragon','Wren','Wolf','Raven','Falcon','Lynx','Otter','Comet']
-  a=first[randomInt(first.length)]+last[randomInt(last.length)]+'-'+randomBytes(3).toString('hex').toUpperCase()
+  const first=['Ink','Nova','Moon','Star','Silver','Quill','Cloud','Ember','Sky','Pixel','Forest','Blue','Golden','Ocean','Shadow','Wild','Amber','Storm']
+  const last=['Fox','Owl','Dragon','Wren','Wolf','Raven','Falcon','Lynx','Otter','Comet','Sparrow','Phoenix','Koala','Kite','Pippin','Finch','Badger','Whale']
+  const total=first.length*last.length,offset=randomInt(total)
+  for(let i=0;i<total;i++){
+   const n=(offset+i)%total,candidate=first[Math.floor(n/last.length)]+' '+last[n%last.length]
+   if(nameAvailable(candidate,uid)){a=candidate;break}
+  }
+  if(!a){do{a=first[randomInt(first.length)]+' '+last[randomInt(last.length)]+' '+randomInt(2,1000000)}while(!nameAvailable(a,uid))}
   sql('INSERT INTO studio_aliases(student,alias) VALUES(?,?)').run(uid,a)
   return a
+ }
+ function penName(uid){
+  const r=sql('SELECT * FROM studio_pen_names WHERE student=?').get(uid)
+  return {alias:alias(uid),requested:r?.requested||'',status:r?.status||'draft',revision:r?.revision||0,note:r?.note||''}
+ }
+ function cleanPenName(value){
+  check(text(value,64),'Choose a pen name between 3 and 32 characters.')
+  const name=value.trim().replace(/ +/g,' ')
+  check(/^[A-Za-z][A-Za-z0-9 -]{1,30}[A-Za-z0-9]$/.test(name),'Use 3–32 characters: letters, numbers, spaces or hyphens.')
+  check(!/\d{4,}/.test(name),'Avoid personal details such as birth years or phone numbers.')
+  check(!/^(admin|administrator|moderator|teacher|scribblab|scribblers|mr c)$/i.test(name),'Choose a different author name.')
+  return name
  }
  function own(uid,id){
   check(safeId(id),'Writing not found.',404)
@@ -243,7 +270,22 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
  function studentAction(b,user){
   const uid=user.id
   switch(b.action){
-   case 'profile-get':return {profile:profile(uid)}
+   case 'profile-get':return {profile:profile(uid),penName:penName(uid)}
+   case 'pen-name-get':return {penName:penName(uid)}
+   case 'pen-name-submit':{
+    const p=penName(uid);current(p,b);check(p.status!=='pending','Withdraw your request before changing it.',409)
+    const name=cleanPenName(b.name)
+    check(b.acknowledged===true,'Confirm that your pen name contains no personal or contact details.')
+    check(name!==p.alias,'Choose a new pen name.')
+    check(nameAvailable(name,uid),'That pen name is unavailable. Choose another.',409)
+    sql("INSERT INTO studio_pen_names(student,requested,status,revision,updated_at) VALUES(?,?,'pending',1,?) ON CONFLICT(student) DO UPDATE SET requested=excluded.requested,status='pending',revision=studio_pen_names.revision+1,note='',updated_at=excluded.updated_at").run(uid,name,clock())
+    return {penName:penName(uid)}
+   }
+   case 'pen-name-withdraw':{
+    const p=penName(uid);current(p,b);check(p.status==='pending','No pen name awaiting review.',409)
+    sql("UPDATE studio_pen_names SET status='draft',revision=revision+1,note='',updated_at=? WHERE student=?").run(clock(),uid)
+    return {penName:penName(uid)}
+   }
    case 'author-profile':return publicProfile(b.id)
    case 'profile-save':case 'profile-submit':{
     const p=profile(uid);current(p,b)
@@ -392,6 +434,27 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
   }
  }
  function adminAction(b){
+  if(b.action==='pen-name-queue'){
+   return {requests:sql("SELECT p.student id,p.requested,p.revision,a.alias,s.name studentName FROM studio_pen_names p JOIN studio_aliases a ON a.student=p.student JOIN students s ON s.id=p.student WHERE p.status='pending' ORDER BY p.updated_at,p.student").all()}
+  }
+  if(b.action==='pen-name-approve'||b.action==='pen-name-return'){
+   check(safeId(b.id),'Pen name request not found.',404)
+   const r=sql('SELECT p.*,s.verified,s.paused FROM studio_pen_names p JOIN students s ON s.id=p.student WHERE p.student=?').get(b.id)
+   check(r,'Pen name request not found.',404);current(r,b);check(r.status==='pending','Pen name is not awaiting review.',409)
+   if(b.action==='pen-name-approve'){
+    check(r.verified&&!r.paused,'Only active students can have a pen name approved.',409)
+    check(b.reviewed===true,'Confirm that you checked the pen name for suitability and personal details.')
+    transact(()=>{
+     check(nameAvailable(r.requested,b.id),'That pen name is no longer available.',409)
+     sql('UPDATE studio_aliases SET alias=? WHERE student=?').run(r.requested,b.id)
+     sql("UPDATE studio_pen_names SET status='approved',note='',revision=revision+1,updated_at=? WHERE student=?").run(clock(),b.id)
+    })
+   }else{
+    check(text(b.note,1000),'Feedback is too long.')
+    sql("UPDATE studio_pen_names SET status='returned',note=?,revision=revision+1,updated_at=? WHERE student=?").run(b.note.trim(),clock(),b.id)
+   }
+   return {ok:true}
+  }
   if(b.action==='profile-queue'){
    return {profiles:sql("SELECT p.student,p.draft,p.approved,p.status,p.revision,p.note,a.alias,s.name student_name FROM studio_profiles p JOIN studio_aliases a ON a.student=p.student JOIN students s ON s.id=p.student WHERE p.status='pending' OR p.approved IS NOT NULL ORDER BY CASE p.status WHEN 'pending' THEN 0 ELSE 1 END,p.updated_at DESC").all().map(r=>({id:r.student,answers:JSON.parse(r.draft),approved:r.approved?JSON.parse(r.approved):null,status:r.status,revision:r.revision,studentName:r.student_name,author:r.alias,note:r.note}))}
   }

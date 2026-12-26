@@ -1282,17 +1282,39 @@ const authorQuestions=[
 function authorPortrait(config,author,size=128){return config&&typeof avatarCanvas==='function'?avatarCanvas(config,'author-avatar',size):'<span class=author-fallback aria-hidden=true>'+cwE((author||'A').charAt(0))+'</span>'}
 function authorAnswers(answers){return '<dl class=author-answers>'+authorQuestions.filter(([k])=>answers?.[k]).map(([k,label])=>'<div'+(k==='bio'?' class=author-bio':'')+'><dt>'+cwE(label)+'</dt><dd>'+cwE(answers[k])+'</dd></div>').join('')+'</dl>'}
 function authorDialog(title,html){const d=cwModal(title,'<div class=author-dialog>'+html+'</div>');if(typeof avatarPaintAll==='function')avatarPaintAll(d);return d}
-let authorEditState=null,authorBusy=false;
+let authorEditState=null,authorBusy=false,penNameState=null,penNameBusy=false;
+function penNamePanel(){
+ const p=penNameState;if(!p)return '';
+ const pending=p.status==='pending',returned=p.status==='returned',legacy=/-[0-9A-F]{6}$/.test(p.alias);
+ return '<section class=pen-name-panel id=pen-name-panel><details '+(pending||returned||legacy?'open':'')+'><summary>'+(pending?'Pen name awaiting approval':returned?'Pen name needs a change':'Choose your own pen name')+'</summary>'+
+ '<p>Your current pen name is <b>'+cwE(p.alias)+'</b>. Only an admin-approved name will appear on your books and profile.</p>'+
+ (pending?'<p class=author-note>Requested: <b>'+cwE(p.requested)+'</b> · Awaiting approval</p><button type=button onclick="penNameAction(true)">Withdraw request</button>':
+ '<form id=pen-name-form onsubmit="event.preventDefault();penNameAction(false)"><label for=pen-name-input>New pen name</label><input id=pen-name-input maxlength=32 minlength=3 required placeholder="e.g. MoonQuill" value="'+cwE(p.status==='approved'?'':p.requested)+'"><small>Make it creative! No real names, school names, birth years or contact details.</small>'+
+ (returned&&p.note?'<p class=author-note>'+cwE(p.note)+'</p>':'')+
+ '<label class=author-check><input type=checkbox id=pen-name-confirm required> I have not included personal information.</label><button type=submit class=blue>Request pen name</button></form>')+
+ '<p id=pen-name-message role=status></p></details></section>';
+}
+async function penNameAction(withdraw){
+ if(penNameBusy||!penNameState)return;
+ const panel=document.getElementById('pen-name-panel');if(!panel)return;
+ const msg=panel.querySelector('#pen-name-message'),name=panel.querySelector('#pen-name-input')?.value||'',acknowledged=!!panel.querySelector('#pen-name-confirm')?.checked;
+ penNameBusy=true;panel.querySelectorAll('button,input').forEach(el=>el.disabled=true);
+ try{
+  const r=await studioApi(withdraw?'pen-name-withdraw':'pen-name-submit',{name,acknowledged,revision:penNameState.revision});penNameState=r.penName;
+  if(panel.isConnected){panel.outerHTML=penNamePanel();const next=document.getElementById('pen-name-panel');next.querySelector('details').open=true;next.querySelector('#pen-name-message').textContent=withdraw?'Request withdrawn.':'Sent to admin for approval.'}
+ }catch(e){if(panel.isConnected)msg.textContent=e.message}
+ finally{penNameBusy=false;if(panel.isConnected)panel.querySelectorAll('button,input').forEach(el=>el.disabled=false)}
+}
 async function authorEditOpen(){
  if(authorBusy)return;authorDialog('My author profile','<p>Loading…</p>');authorBusy=true;
- try{authorEditState=(await studioApi('profile-get')).profile;if(document.querySelector('dialog')?.open&&document.querySelector('.author-dialog'))authorEditRender()}
+ try{const r=await studioApi('profile-get');authorEditState=r.profile;penNameState=r.penName;if(penNameState){studioState.alias=penNameState.alias;const aliasLabel=document.querySelector('.st-alias b');if(aliasLabel)aliasLabel.textContent=studioState.alias}if(document.querySelector('dialog')?.open&&document.querySelector('.author-dialog'))authorEditRender()}
  catch(e){if(document.querySelector('dialog')?.open)authorDialog('My author profile','<p role=alert>'+cwE(e.message)+'</p>')}
  finally{authorBusy=false}
 }
 function authorEditRender(message=''){
  const p=authorEditState,a=p.answers||{},locked=p.status==='pending',disabled=locked?' disabled':'';
  const label=p.status==='published'?'Published':locked?'Awaiting review':'Private draft';
- authorDialog('My author profile','<div class=author-heading>'+authorPortrait(live.avatar,studioState.alias)+'<div><h3>'+cwE(studioState.alias)+'</h3><span class=author-status>'+label+'</span></div></div>'+
+ authorDialog('My author profile','<div class=author-heading>'+authorPortrait(live.avatar,studioState.alias)+'<div><h3>'+cwE(studioState.alias)+'</h3><span class=author-status>'+label+'</span></div></div>'+penNamePanel()+
  (p.note?'<p class=author-note>'+cwE(p.note)+'</p>':'')+(p.hasApproved&&p.status!=='published'?'<p>Your last approved profile is still visible.</p>':'')+
  '<form id=author-form onsubmit="event.preventDefault();authorEditSave(true)"><div class=author-fields>'+authorQuestions.map(([k,q,options])=>'<label'+(k==='bio'?' class=author-bio':'')+'>'+cwE(q)+(k==='bio'?'<span id=author-count>'+studioWords(a.bio||'')+' / 100 words</span><textarea name=bio rows=5 maxlength=1500 oninput="authorWordCount()"'+disabled+'>'+cwE(a.bio||'')+'</textarea>':options?'<select name="'+k+'"'+disabled+'><option value="">Choose one…</option>'+options.map(v=>'<option'+(a[k]===v?' selected':'')+'>'+cwE(v)+'</option>').join('')+'</select>':'<input name="'+k+'" maxlength=120 value="'+cwE(a[k]||'')+'"'+disabled+'>')+'</label>').join('')+'</div>'+
  '<p id=author-message role=status>'+cwE(message)+'</p><div class=author-actions>'+(locked?'<button type=button onclick="authorEditAction(\'profile-withdraw\')">Withdraw submission</button>':'<button type=button onclick="authorEditSave(false)">Save draft</button><button type=submit class=blue>Submit for review</button>')+(p.hasApproved?'<button type=button onclick="authorEditAction(\'profile-hide\')">Hide public profile</button>':'')+'</div></form>')
@@ -1352,6 +1374,33 @@ async function authorReviewDecision(action){
  finally{authorReview.busy=false}
 }
 
+let penNameReview={rows:[],selected:null,busy:false};
+async function penNameReviewOpen(){
+ if(!live?.admin||penNameReview.busy)return;
+ penNameReview.busy=true;penNameReview.selected=null;const d=authorDialog('Pen name requests','<p>Loading…</p>');
+ try{penNameReview.rows=(await studioApi('pen-name-queue')).requests;if(d.open&&d.querySelector('.author-dialog'))penNameReviewRender()}
+ catch(e){if(d.open)authorDialog('Pen name requests','<p role=alert>'+cwE(e.message)+'</p>')}
+ finally{penNameReview.busy=false}
+}
+function penNameReviewSelect(id){if(penNameReview.busy)return;penNameReview.selected=id;penNameReviewRender()}
+function penNameReviewRender(message=''){
+ if(!document.querySelector('dialog')?.open)return;
+ const p=penNameReview.rows.find(r=>r.id===penNameReview.selected);
+ authorDialog('Pen name requests',(message?'<p role=status>'+cwE(message)+'</p>':'')+(p?
+ '<button onclick="penNameReviewSelect(null)">← Pen name queue</button><h3>'+cwE(p.studentName)+'</h3><p>Current pen name: '+cwE(p.alias)+'</p><p>Requested pen name:</p><h2>'+cwE(p.requested)+'</h2><label class=author-check><input id=pen-name-reviewed type=checkbox> I checked this name for suitability, impersonation and personal information.</label><button class=blue onclick="penNameReviewDecision(true)">Approve pen name</button><label>Private feedback<textarea id=pen-name-note maxlength=1000 rows=3></textarea></label><button onclick="penNameReviewDecision(false)">Return for changes</button>':
+ penNameReview.rows.length?'<div class=author-review-list>'+penNameReview.rows.map(r=>'<button onclick="penNameReviewSelect('+r.id+')"><b>'+cwE(r.studentName)+'</b><small>'+cwE(r.alias)+' → '+cwE(r.requested)+'</small></button>').join('')+'</div>':'<p>No pen names awaiting approval.</p>'));
+}
+async function penNameReviewDecision(approve){
+ const p=penNameReview.rows.find(r=>r.id===penNameReview.selected);if(!p||penNameReview.busy)return;
+ const reviewed=!!document.getElementById('pen-name-reviewed')?.checked,note=document.getElementById('pen-name-note')?.value||'';
+ if(approve&&!reviewed){alert('Tick the review confirmation first.');return}
+ if(!confirm(approve?'Approve this pen name for all public writing?':'Return this pen name for changes?'))return;
+ penNameReview.busy=true;const d=document.querySelector('dialog');
+ try{await studioApi(approve?'pen-name-approve':'pen-name-return',{id:p.id,revision:p.revision,reviewed,note});penNameReview.rows=(await studioApi('pen-name-queue')).requests;penNameReview.selected=null;if(d.open&&d.querySelector('.author-dialog'))penNameReviewRender(approve?'Pen name approved.':'Request returned.')}
+ catch(e){if(d.open&&d.querySelector('.author-dialog'))penNameReviewRender(e.message)}
+ finally{penNameReview.busy=false}
+}
+
 const studioReview={works:[],busy:false,error:'',selected:null}
 function adminWaitingNumber(key){
  const v=key.startsWith('menu:')?live?.waiting?.menu?.[key.slice(5)]:live?.waiting?.[key];
@@ -1370,7 +1419,7 @@ function applyAdminWaiting(waiting){
   const button=el.closest('button');if(button){if(n)button.setAttribute('aria-description',n+' awaiting review');else button.removeAttribute('aria-description')}
  })
 }
-function studioReviewEntry(){return '<section class=cw-card><div class=cw-actions><h3>Student publications</h3>'+btn('Review publications'+adminWaitingBadge('publications'),'studioReviewOpen()','blue')+btn('Review author profiles'+adminWaitingBadge('profiles'),'authorReviewOpen()','')+'</div></section>'}
+function studioReviewEntry(){return '<section class=cw-card><div class=cw-actions><h3>Student publications</h3>'+btn('Review publications'+adminWaitingBadge('publications'),'studioReviewOpen()','blue')+btn('Review author profiles'+adminWaitingBadge('profiles'),'authorReviewOpen()','')+btn('Review pen names'+adminWaitingBadge('penNames'),'penNameReviewOpen()','')+'</div></section>'}
 async function studioReviewOpen(){
  if(!live?.admin||studioReview.busy)return;
  studioInstallStyle();studioReview.error='';studioReview.selected=null;studioReview.busy=true;studioReviewRender(true);

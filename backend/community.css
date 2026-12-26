@@ -552,3 +552,13 @@ dialog:has(.author-dialog){width:min(760px,94vw);max-width:94vw;max-height:88vh;
 #studio-root .st-reader-reactions span{background:#eff5fb;padding:8px 10px;border-radius:8px;font-size:13px}
 #studio-root .st-reader-message{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #ecf1f7;font-size:14px}
 @media(max-width:600px){#studio-root .st-author-activity{padding:14px}#studio-root .st-author-stats{gap:6px}#studio-root .st-author-stats>div{padding:10px 8px}#studio-root .st-author-stats span{font-size:12px}#dc-root .dc-card-actions button{font-size:11px;padding:6px}}
+
+/* Pen names are a separate moderation task from the author questionnaire. */
+.pen-name-panel{margin:12px 0 18px;padding:12px 15px;background:#f2f6fc;border:1px solid #d7e3f3;border-radius:12px}
+.pen-name-panel summary{cursor:pointer;font-weight:700;color:#194d94}
+.pen-name-panel p{margin:8px 0}
+.pen-name-panel form{display:grid;gap:8px;margin:10px 0}
+.pen-name-panel input:not([type=checkbox]){width:100%;min-width:0;box-sizing:border-box;font:inherit;padding:10px;border:1px solid #c4d5ec;border-radius:9px;background:white;color:#183454}
+.pen-name-panel form button{justify-self:start}
+.pen-name-panel small{color:#526982}
+.pen-name-panel #pen-name-message:empty{display:none}

@@ -244,7 +244,8 @@ function adminWaitingCounts(){
  const challenges=sql("SELECT count(*) n FROM challenge_work w JOIN challenges c ON c.id=w.challenge WHERE w.submitted IS NOT NULL AND w.returned_at IS NULL AND w.archived=0").get().n
  const publications=sql("SELECT count(*) n FROM studio_works WHERE status='pending'").get().n+sql("SELECT count(*) n FROM studio_chapters c JOIN studio_works w ON w.id=c.work WHERE c.status='pending' AND w.status='published'").get().n
  const profiles=sql("SELECT count(*) n FROM studio_profiles WHERE status='pending'").get().n
- return {at:now(),menu:{8:challenges+publications+profiles},challenges,publications,profiles}
+ const penNames=sql("SELECT count(*) n FROM studio_pen_names WHERE status='pending'").get().n
+ return {at:now(),menu:{8:challenges+publications+profiles+penNames},challenges,publications,profiles,penNames}
 }
 function report(summary=false,uid=null,at=now(),mail=false){
  const extra=JSON.parse(setting("packs")||"[]")
