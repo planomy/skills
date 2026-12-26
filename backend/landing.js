@@ -231,16 +231,19 @@
   const canvas=document.querySelector('.lab-animation'),scene=document.querySelector('.lab-scene');
   if(!canvas||!scene)return;
   const ctx=canvas.getContext('2d');if(!ctx)return;
-  const simulation=createSimulation(),pointer={active:false,x:0,y:0},motion=matchMedia('(prefers-reduced-motion: reduce)');
+  const simulation=createSimulation(),pointer={active:false,x:0,y:0},motion=matchMedia('(prefers-reduced-motion: reduce)'),touch=matchMedia('(pointer: coarse)');
   let frame=0,last=0;
   function render(){paint(ctx,simulation,motion.matches)}
   function resize(){
-   const bounds=canvas.getBoundingClientRect(),ratio=Math.min(devicePixelRatio||1,1.65);
+   const bounds=canvas.getBoundingClientRect(),ratio=Math.min(devicePixelRatio||1,1.65,Math.sqrt(2200000/Math.max(1,bounds.width*bounds.height)));
    canvas.width=Math.max(1,Math.round(bounds.width*ratio));canvas.height=Math.max(1,Math.round(bounds.height*ratio));
    ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);render();
   }
   function tick(now){
    frame=0;if(document.hidden||motion.matches)return;
+   // Draw at 30 fps on touch devices, preserving the same simulation speed.
+   // Keep the desktop's 60 fps experience and cap the canvas pixel budget.
+   if(touch.matches&&last&&now-last<1000/30-2){frame=requestAnimationFrame(tick);return}
    const dt=last?Math.min((now-last)/1000,.05):0;last=now;
    simulation.step(dt,pointer);render();frame=requestAnimationFrame(tick);
   }

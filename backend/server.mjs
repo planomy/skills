@@ -1,5 +1,6 @@
 import http from 'node:http'
 import {isIP} from 'node:net'
+import {createPublicAssets} from './public-assets.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { randomBytes, createHash, scrypt, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
@@ -14,7 +15,7 @@ import { createBadges } from './badges.mjs'
 import { createAvatars } from './avatars.mjs'
 import avatarParts from './avatar-options.js'
 import { createAdminGroups } from './admin-groups.mjs'
-import { weeklyReport, weeklyEmail, completedAwardWeeks, reportingDay, nextSundayCutoff, weeklyWindow } from './weekly.mjs'
+import { weeklyReport, prepareWeeklyStats, weeklyEmail, completedAwardWeeks, reportingDay, nextSundayCutoff, weeklyWindow } from './weekly.mjs'
 import { createMailoutEngine } from './mailouts.mjs'
 import { createCustomMailouts } from './custom-mailouts.mjs'
 import { certificatePDF, certificateFilename, certificateAttachments } from './certificates.mjs'
@@ -166,6 +167,17 @@ const communityScript=readFileSync('backend/community.js','utf8'),communityStyle
 const questionOffset=id=>id>=2000000?2000000:1000000
 const questionSet=id=>id>=2000000?2:1
 const app=readFileSync('index.html','utf8'),progressDeltaScript=readFileSync('backend/progress-delta.js','utf8')
+const publicAssets=createPublicAssets({
+ '/backend/sets.js':{type:'application/javascript',body:sets},
+ '/backend/set2.js':{type:'application/javascript',body:secondSets},
+ '/backend/community.js':{type:'application/javascript',body:communityScript},
+ '/backend/community.css':{type:'text/css',body:communityStyle},
+ '/backend/custom-mail.js':{type:'application/javascript',body:customMailScript},
+ '/backend/landing.js':{type:'application/javascript',body:landingScript},
+ '/backend/progress-delta.js':{type:'application/javascript',body:progressDeltaScript},
+ ...Object.fromEntries(avatarAssets)
+})
+const applicationPage=publicAssets.versionPage(app),publicLandingPage=publicAssets.versionPage(landingPage)
 const gradingBank=createGradingBank(app,sets,secondSets)
 const certificateArtwork=readFileSync('backend/certificate-navy-gold-v1.png')
 const brandingAssets=new Map([
@@ -284,11 +296,28 @@ function adminWaitingCounts(){
  const admissions=sql('SELECT count(*) n FROM students WHERE email_confirmed=1 AND verified=0 AND paused=0').get().n
  return {at:now(),menu:{4:admissions,8:challenges+publications+profiles+penNames},admissions,challenges,publications,profiles,penNames}
 }
+// Cache only the derived roster statistics for unchanged student progress.
+// Metadata, class, publication/review counts, and presence are always live.
+const rosterStats=new Map(),ROSTER_CACHE_LIMIT=48*1024*1024
+let rosterCacheBytes=0
+function cachedRosterStats(p,registered,dayKey,packsKey,build){
+ const prior=rosterStats.get(p.id),stateKey=hash(p.state)
+ if(prior&&prior.stateKey===stateKey&&prior.registered===registered&&prior.day===dayKey&&prior.packs===packsKey){
+  rosterStats.delete(p.id);rosterStats.set(p.id,prior);return prior.stats
+ }
+ if(prior){rosterStats.delete(p.id);rosterCacheBytes-=prior.bytes}
+ const stats=build(),bytes=2*(stateKey.length+packsKey.length)+4*JSON.stringify(stats).length+256
+ if(bytes<=ROSTER_CACHE_LIMIT){
+  while(rosterCacheBytes+bytes>ROSTER_CACHE_LIMIT||rosterStats.size>=600){const oldest=rosterStats.keys().next().value;rosterCacheBytes-=rosterStats.get(oldest).bytes;rosterStats.delete(oldest)}
+  rosterStats.set(p.id,{stateKey,registered,day:dayKey,packs:packsKey,stats,bytes});rosterCacheBytes+=bytes
+ }
+ return stats
+}
 function report(summary=false,uid=null,at=now(),mail=false){
- const extra=JSON.parse(setting("packs")||"[]")
+ const packsKey=setting("packs")||"[]",extra=JSON.parse(packsKey)
  // Count submitted weekly challenges once per roster request using the same Brisbane calendar days.
  const challengeDays=new Map(),writerCounts=new Map(),publicationDays=new Map(),pendingPublications=new Map()
- const classIds=new Map(sql('SELECT student,class_id FROM student_classes').all().map(x=>[x.student,x.class_id]))
+ const classIds=new Map((uid===null?sql('SELECT student,class_id FROM student_classes').all():sql('SELECT student,class_id FROM student_classes WHERE student=?').all(uid)).map(x=>[x.student,x.class_id]))
  if(!mail){
   const publications=uid===null?sql("SELECT student,status,published_at FROM studio_works WHERE status IN ('published','pending')").all():sql("SELECT student,status,published_at FROM studio_works WHERE student=? AND status IN ('published','pending')").all(uid)
   const laterPending=uid===null?sql("SELECT w.student,count(*) n FROM studio_chapters c JOIN studio_works w ON w.id=c.work WHERE c.status='pending' AND w.status='published' GROUP BY w.student").all():sql("SELECT w.student,count(*) n FROM studio_chapters c JOIN studio_works w ON w.id=c.work WHERE c.status='pending' AND w.status='published' AND w.student=? GROUP BY w.student").all(uid)
@@ -305,7 +334,9 @@ function report(summary=false,uid=null,at=now(),mail=false){
   }
  }
  return (uid===null?sql('SELECT id,name,username,year,verified,email_confirmed,paused,state,seen FROM students ORDER BY name').all():sql('SELECT id,name,username,year,verified,email_confirmed,paused,state,seen FROM students WHERE id=?').all(uid)).map((p,id)=>{
-  const state=JSON.parse(p.state),registered=Math.floor((p.year-3)/2),log=reportLog(state,registered), rounds=[],daily=new Map()
+  const registered=Math.floor((p.year-3)/2)
+  const build=()=>{
+  const state=JSON.parse(p.state),log=reportLog(state,registered),rounds=[],daily=new Map()
   const date=mail?mailDay:brisbaneDay
   let previous=0
   const dayRecord=(elapsed,skill,band,set)=>{
@@ -336,30 +367,47 @@ function report(summary=false,uid=null,at=now(),mail=false){
   }
   if(summary)for(const item of daily.values())rounds.push(item)
   const paragraphs=reportParagraphs(state,registered,at,mail),days=[...(log.length?[date(at)-date(log.at(-1).time)]:[]),...paragraphs.flatMap(r=>r.events.map(e=>e.day))]
-  return {...(mail?{challengeActivity:challengeActivity(log,paragraphs,at)}:{}),lastDay:days.length?Math.min(...days):null,id,uid:p.id,name:p.name,username:p.username,classId:classIds.get(p.id)||0,band:Math.floor((p.year-3)/2),verified:p.verified,emailConfirmed:!!(p.email_confirmed||p.verified),paused:p.paused,online:!!currentPresence(p.id),activity:currentPresence(p.id),rounds,paragraphs,challengeDays:challengeDays.get(p.id)||[],writerOfWeekCount:writerCounts.get(p.id)||0,publicationDays:publicationDays.get(p.id)||[],pendingPublications:pendingPublications.get(p.id)||0}
+  return {...(mail?{challengeActivity:challengeActivity(log,paragraphs,at)}:{}),lastDay:days.length?Math.min(...days):null,rounds,paragraphs}
+  }
+  const stats=summary&&!mail?cachedRosterStats(p,registered,brisbaneDay(at),packsKey,build):build()
+  const activity=currentPresence(p.id)
+  return {...stats,id,uid:p.id,name:p.name,username:p.username,classId:classIds.get(p.id)||0,band:Math.floor((p.year-3)/2),verified:p.verified,emailConfirmed:!!(p.email_confirmed||p.verified),paused:p.paused,online:!!activity,activity,challengeDays:challengeDays.get(p.id)||[],writerOfWeekCount:writerCounts.get(p.id)||0,publicationDays:publicationDays.get(p.id)||[],pendingPublications:pendingPublications.get(p.id)||0}
  })
 }
 
+// The timestamp of a presence ping alone doesn't change anything displayed.
+// Keep all other fields (including dated practice events) in the fingerprint.
+function rosterVersion(roster,groups){
+ return hash(JSON.stringify([groups,roster.map(p=>{
+  const {activity,...rest}=p
+  if(!activity)return {...rest,activity:null}
+  const {at,...status}=activity
+  return {...rest,activity:status}
+ })]))
+}
 const community=createCommunity(db,{clock:now,report:(uid,at)=>report(true,uid,at,true)[0],cutover:weeklyCutover,avatar:avatars.get,publicAlias:studio.publicAlias})
 const badges=createBadges(db)
-const enrichedWeeklyReport=(p,at,offset)=>community.enrich(p,weeklyReport(p,bankNames,at,offset,weeklyCutover),at)
+const enrichedWeeklyReport=(p,at,offset,prepared=community.prepareEnrichment(p,at),weeks)=>community.enrich(p,weeklyReport(p,bankNames,at,offset,weeklyCutover,weeks),at,prepared)
 function achievementRows(uid,week=null){
  const rows=week===null?sql('SELECT * FROM achievements WHERE student=? ORDER BY week_start DESC,id').all(uid):sql('SELECT * FROM achievements WHERE student=? AND week_start=? ORDER BY id').all(uid,week);
  return rows.map(a=>({id:a.id,name:a.name,detail:a.detail,student:a.student_name,dates:a.dates,start:a.week_start,end:a.week_end,symbol:a.symbol,color:a.color}));
 }
-function recordAchievements(p,at){
+function recordAchievements(p,at,prepared=null,weeks){
  if(!p?.verified||p.paused)return;
  const insert=sql('INSERT OR IGNORE INTO achievements(student,week_start,week_end,name,detail,student_name,dates,symbol,color,issued) VALUES(?,?,?,?,?,?,?,?,?,?)');
- const progress=community.participation(getUser(p.uid),p,at)
+ prepared=prepared||community.prepareEnrichment(p,at)
+ const progress=prepared?.progress
+ weeks=weeks||prepareWeeklyStats(p,at,weeklyCutover)
  for(const offset of [...new Set([...completedAwardWeeks(p,at,weeklyCutover),...community.offsets(p.uid,at)])]){
-  const r=enrichedWeeklyReport(p,at,offset);
+  const r=enrichedWeeklyReport(p,at,offset,prepared,weeks);
   for(const a of r.awards)insert.run(p.uid,r.start,r.end,a.name,a.detail,r.student,r.dates,a.symbol,a.color,at);
  }
  return badges.collect(p,progress,at)
 }
 function weeklyWithAchievements(p,at){
- recordAchievements(p,at);
- const r=enrichedWeeklyReport(p,at,0);
+ const prepared=community.prepareEnrichment(p,at),weeks=prepareWeeklyStats(p,at,weeklyCutover)
+ recordAchievements(p,at,prepared,weeks);
+ const r=enrichedWeeklyReport(p,at,0,prepared,weeks);
  r.awards=achievementRows(p.uid,r.start);
  r.awardProgress=r.awardProgress.filter(a=>!r.awards.some(earned=>earned.name===a.name));
  return r;
@@ -436,13 +484,7 @@ const server=http.createServer(async(req,res)=>{
   const brand=brandingAssets.get(path)
   if(brand&&(req.method==='GET'||req.method==='HEAD')){res.writeHead(200,{'Content-Type':brand.type,'Content-Length':brand.bytes.length,'Cache-Control':'public, max-age=86400'});return res.end(req.method==='HEAD'?undefined:brand.bytes)}
 
-  if(req.method==='GET'&&path==='/backend/custom-mail.js'){res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8'});return res.end(customMailScript)}
-  if(req.method==='GET'&&avatarAssets.has(path)){const asset=avatarAssets.get(path);res.writeHead(200,{'Content-Type':asset.type+'; charset=utf-8'});return res.end(asset.body)}
-  if(req.method==='GET'&&path==='/backend/landing.js'){res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8'});return res.end(landingScript)}
-  if(req.method==='GET'&&path==='/backend/progress-delta.js'){res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8'});return res.end(progressDeltaScript)}
-  if(req.method==='GET'&&path==='/backend/community.js'){res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8'});return res.end(communityScript)}
-  if(req.method==='GET'&&path==='/backend/community.css'){res.writeHead(200,{'Content-Type':'text/css; charset=utf-8'});return res.end(communityStyle)}
-  if(path==='/backend/sets.js'||path==='/backend/set2.js'){res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8'});return res.end(path.endsWith('/set2.js')?secondSets:sets)}
+  if(publicAssets.serve(req,res,path))return
   if(req.method==='GET'&&path==='/assets/certificate-navy-gold-v1.png'){res.writeHead(200,{'Content-Type':'image/png','Content-Length':certificateArtwork.length,'Cache-Control':'public, max-age=31536000, immutable'});return res.end(certificateArtwork)}
   if(path==='/health')return reply({ok:sql('SELECT 1 AS n').get().n===1})
   const sid=hash((req.headers.cookie||'').split('; ').find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1)||'')
@@ -451,12 +493,20 @@ const server=http.createServer(async(req,res)=>{
    const teacher=session?.user<0?groups.byId(-session.user):null
    const owner=session?.user===0
    const admin=owner||!!(teacher&&!teacher.paused&&teacher.password)
-   const user=session?.user>0?getUser(session.user):null
+   const user=session?.user>0?sql('SELECT id,name,year,created,verified,paused FROM students WHERE id=?').get(session.user):null
    const active=!!(user?.verified&&!user.paused)
    return {session,teacher,owner,admin,user,active}
   }
-  let {session,teacher,owner,admin,user,active}=sessionContext()
+  // POST requests authenticate once, after reading the entire body.
+  let {session,teacher,owner,admin,user,active}=req.method==='POST'?{}:sessionContext()
   const visibleGroups=()=>groups.classes().map(g=>owner?g:(({code,...rest})=>rest)(g))
+  if(req.method==='GET'&&/^\/api\/challenge-image\/[1-9]\d*$/.test(path)){
+   check(active,'Sign in to view challenge images.',403)
+   const data=community.challengeImage(Number(path.split('/').at(-1)),user)
+   const [meta,encoded]=data.split(','),type=meta.slice(5).split(';')[0],bytes=Buffer.from(encoded,'base64')
+   res.writeHead(200,{'Content-Type':type,'Content-Length':bytes.length,'Cache-Control':'no-store'})
+   return res.end(bytes)
+  }
   if(req.method==='GET'&&/^\/api\/studio-cover\/[1-9]\d*\.png$/.test(path)){
    check(admin||active,'Sign in to view covers.',403)
    const id=Number(path.split('/').at(-1).split('.')[0]),image=studio.coverImage(id,active?user:null,admin)
@@ -495,14 +545,16 @@ const server=http.createServer(async(req,res)=>{
    await pipeline(createReadStream(file.path),res)
    return
   }
-  if(req.method==='GET'&&path==='/welcome')return reply(landingPage,200,true)
+  if(req.method==='GET'&&path==='/welcome')return reply(publicLandingPage,200,true)
   if(req.method==='GET'&&path==='/'){
    const query=new URL(req.url,'http://localhost').searchParams
    if(query.get('account')==='1'||!admin&&!active&&(query.has('accounts')||session))return reply(authPage,200,true)
-   if(!admin&&!active)return reply(landingPage,200,true)
+   if(!admin&&!active)return reply(publicLandingPage,200,true)
+   if(active)user=getUser(user.id)
    const info=admin?{admin:true,owner,adminName:teacher?.name||'Admin',adminTeacherId:teacher?.id||0,groups:visibleGroups(),roster:report(true),waiting:adminWaitingCounts(),ready:mailReady,...(owner?{backup:backupStatus()}:{})}:{name:user.name,band:Math.floor((user.year-3)/2),uid:user.id,avatar:avatars.get(user.id),state:JSON.parse(user.state),progressDelta:1,grading:1,rev:user.revision,lastSaveId:sql('SELECT save_id FROM save_receipts WHERE student=? AND revision=?').get(user.id,user.revision)?.save_id||null}
+   if(admin)info.rosterVersion=rosterVersion(info.roster,info.groups)
    info.packs=JSON.parse(setting('packs')||'[]')
-   return reply(app.replace('/backend/community.js','/backend/community.js?v='+hash(communityScript).slice(0,12)).replace('<script>',()=>'<script>window.LAB='+safe(info)+';'),200,true)
+   return reply(applicationPage.replace('<script>',()=>'<script>window.LAB='+safe(info)+';'),200,true)
   }
   check(req.method==='POST'&&path.startsWith('/api/'),'Not found',404)
   const origin=req.headers.origin
@@ -591,7 +643,13 @@ const server=http.createServer(async(req,res)=>{
   }
   if(path==='/api/roster'){
    check(admin,'Teacher access required',403)
-   return reply({roster:report(b.summary===true),groups:visibleGroups(),waiting:adminWaitingCounts()})
+   const roster=report(b.summary===true),groups=visibleGroups(),waiting=adminWaitingCounts()
+   if(b.summary===true){
+    const version=rosterVersion(roster,groups)
+    if(b.known===version)return reply({unchanged:true,rosterVersion:version,groups,waiting})
+    return reply({roster,groups,waiting,rosterVersion:version})
+   }
+   return reply({roster,groups,waiting})
   }
   if(path==='/api/avatar'){
    check(active,'Student access required',403)

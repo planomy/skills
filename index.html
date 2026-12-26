@@ -1514,7 +1514,7 @@ async function groupAdmin(action,attrs={}){
  try{
   const result=await request('admin-groups',{action,...attrs})
   live.groups=result.classes;groupTeachers=result.teachers||[]
-  roster.splice(0,roster.length,...result.roster);allRounds=roster.flatMap(p=>p.rounds.map(r=>({...r,student:p.id})))
+  live.rosterVersion=null;roster.splice(0,roster.length,...result.roster);allRounds=roster.flatMap(p=>p.rounds.map(r=>({...r,student:p.id})))
   if(result.inviteLink){
    const t=groupTeachers.find(t=>t.id===result.inviteId)
    if(t){
@@ -2064,8 +2064,11 @@ async function refreshRoster(){
  rosterBusy=true
  const viewPage=page,viewTab=resultsTab
  try{
-  const data=await request('roster',{summary:true})
+  const data=await request('roster',{summary:true,known:live.rosterVersion})
   if(mode!=='admin'||page>=3||selected!==null||page!==viewPage||(page===2&&resultsTab!==viewTab))return
+  if(data.unchanged===true)return
+  if(!Array.isArray(data.roster))return
+  live.rosterVersion=data.rosterVersion||null
   const input=m.querySelector('input[aria-label="Find a student"],input[aria-label="Find a skill"]')
   const value=input?.value||'',focused=document.activeElement===input
   roster.splice(0,roster.length,...data.roster);if(data.groups)live.groups=data.groups
@@ -2083,7 +2086,7 @@ async function refreshAdminWaiting(){
 }
 if(live){
  if(live.admin){setInterval(()=>{if(page<3&&selected===null)refreshRoster();else refreshAdminWaiting()},10000);document.addEventListener('visibilitychange',refreshAdminWaiting)}
- else{setInterval(sendPresence,10000);document.addEventListener('visibilitychange',sendPresence)}
+ else{setInterval(()=>{if(!document.hidden)sendPresence()},10000);document.addEventListener('visibilitychange',sendPresence)}
 }
 const render=draw;draw=v=>render(['home','play','admin'][v]||v);if(live?.admin&&live.owner&&location.search==='?accounts')page=4;if(live&&!live.admin)openHub();else draw(live?.admin?2:0)
 </script>

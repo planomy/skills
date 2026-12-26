@@ -166,28 +166,50 @@ export function createCommunity(db,{clock=Date.now,report,cutover=Infinity,avata
  const band=u=>Math.floor((u.year-3)/2)
  const getWork=(c,u)=>sql('SELECT * FROM challenge_work WHERE challenge=? AND student=?').get(c,u)
  const asWork=w=>w?{revision:w.revision,body:w.body,marks:parse(w.marks),submitted:w.submitted,approved:!!w.approved,feedback:w.feedback,returned:w.teacher_returned?{...parse(w.teacher_returned),at:w.returned_at,unread:w.feedback_seen_at===null}:null}:null
- const allChallenges=()=>sql('SELECT c.*,t.start,t.label,NULL AS archived_at FROM challenges c JOIN challenge_terms t ON t.id=c.term UNION ALL SELECT id,term,slot,data,revision,start,label,archived_at FROM archived_challenges ORDER BY start,slot,id').all().map(r=>({...r,data:parse(r.data),release:r.start+r.slot*WEEK,close:r.start+(r.slot+1)*WEEK}))
- const challenge=c=>allChallenges().find(x=>x.id===c)
+ // Progress/reward calculations need scheduling and skill settings, not
+ // hundreds of kilobytes of base64 image data from every historic challenge.
+ const taskRow=r=>({...r,data:parse(r.data),release:r.start+r.slot*WEEK,close:r.start+(r.slot+1)*WEEK})
+ const taskQuery=(light=false,one=false)=>{
+  const fields=a=>a+'.id,'+a+'.term,'+a+'.slot,'+(light?"json_remove("+a+".data,'$.image') AS data, length(json_extract("+a+".data,'$.image'))>0 AS has_image":a+'.data')+','+a+'.revision'
+  return 'SELECT '+fields('c')+',t.start,t.label,NULL AS archived_at FROM challenges c JOIN challenge_terms t ON t.id=c.term'+(one?' WHERE c.id=?':'')+' UNION ALL SELECT '+fields('a')+',a.start,a.label,a.archived_at FROM archived_challenges a'+(one?' WHERE a.id=?':'')+' ORDER BY start,slot,id'
+ }
+ // Cache only small challenge definitions, never images or student writing.
+ // Admin mutations invalidate synchronously; other SQLite connections also
+ // invalidate through data_version (including a restore/test fixture).
+ let lightTasks=null,lightVersion=-1
+ const dataVersion=sql('PRAGMA data_version')
+ const allChallenges=(light=false)=>{
+  if(!light)return sql(taskQuery()).all().map(taskRow)
+  const v=dataVersion.get().data_version
+  if(lightTasks===null||lightVersion!==v){lightTasks=sql(taskQuery(true)).all().map(taskRow);lightVersion=v}
+  return lightTasks
+ }
+ const challenge=(c,light=false)=>{if(!id(c))return undefined;const row=sql(taskQuery(light,true)).get(c,c);return row?taskRow(row):undefined}
+
  const spec=(c,b)=>{if(!c)return null;const override=c.data.bands?.[b];return override?.enabled===false?null:{...c.data,...override,bands:undefined}}
  const visible=(c,u)=>c.data.published&&spec(c,band(u))&&c.close>u.created
  const active=(c,u,at)=>!c.archived_at&&visible(c,u)&&c.release<=at&&at<c.close
  const award=(u,c,kind,points,earned)=>sql('INSERT OR IGNORE INTO challenge_rewards VALUES(?,?,?,?,?)').run(u,c,kind,points,earned)
- function participation(u,p,at){
-  const tasks=allChallenges().filter(c=>visible(c,u)&&c.release<=at)
+ function participation(u,p,at,rows=null,works=null){
+  const tasks=(rows||allChallenges(true)).filter(c=>visible(c,u)&&c.release<=at)
   let streak=0,best=0,current=null;const qualifyingWeeks=new Set()
   const activity=new Map((p?.challengeActivity||[]).map(w=>[w.start,w]))
+  const submissions=works||new Map(sql('SELECT challenge,submitted FROM challenge_work WHERE student=?').all(u.id).map(w=>[w.challenge,w]))
+  const rewards=new Map(sql('SELECT challenge,kind,earned FROM challenge_rewards WHERE student=?').all(u.id).map(r=>[r.challenge+':'+r.kind,r.earned]))
+  const earn=(c,kind,points,earned)=>{const key=c+':'+kind;if(!rewards.has(key)){award(u.id,c,kind,points,earned);rewards.set(key,earned)}}
+
   for(const c of tasks){
    const {rounds=0,paragraphs=0}=activity.get(c.release)||{}
-   const w=getWork(c.id,u.id),submitted=!!(w?.submitted&&w.submitted<=at&&w.submitted<c.close)
-   if(submitted&&!c.archived_at)award(u.id,c.id,'submission',200,w.submitted)
+   const w=submissions.get(c.id),submitted=!!(w?.submitted&&w.submitted<=at&&w.submitted<c.close)
+   if(submitted&&!c.archived_at)earn(c.id,'submission',200,w.submitted)
    // Archived weeks are frozen at their earned rewards, never award new points retroactively.
-   const trifecta=c.archived_at?!!sql("SELECT 1 FROM challenge_rewards WHERE student=? AND challenge=? AND kind='trifecta' AND earned<=?").get(u.id,c.id,at):rounds>=3&&paragraphs>=1&&submitted
+   const trifecta=c.archived_at?rewards.has(c.id+':trifecta')&&rewards.get(c.id+':trifecta')<=at:rounds>=3&&paragraphs>=1&&submitted
    if(trifecta&&!qualifyingWeeks.has(c.release)){
     streak++;best=Math.max(best,streak);qualifyingWeeks.add(c.release)
     if(!c.archived_at){
      const earned=Math.min(at,c.close-1)
-     award(u.id,c.id,'trifecta',150,earned)
-     if(milestones[streak])award(u.id,c.id,'streak-'+streak,milestones[streak],earned)
+     earn(c.id,'trifecta',150,earned)
+     if(milestones[streak])earn(c.id,'streak-'+streak,milestones[streak],earned)
     }
    }else if(!c.archived_at&&at>=c.close&&!qualifyingWeeks.has(c.release))streak=0
    if(!c.archived_at&&at<c.close)current={rounds,paragraphs,submitted,trifecta,close:c.close}
@@ -195,10 +217,19 @@ export function createCommunity(db,{clock=Date.now,report,cutover=Infinity,avata
   const total=sql('SELECT COALESCE(SUM(points),0) AS n FROM challenge_rewards WHERE student=? AND earned<=?').get(u.id,at).n
   return {current,streak,best,total}
  }
- function enrich(p,r,at){
-  const u=sql('SELECT id,year,created FROM students WHERE id=?').get(p.uid);if(!u)return r
-  const progress=participation(u,p,at)
-  const rewards=sql('SELECT * FROM challenge_rewards WHERE student=? AND earned<=?').all(u.id,at).filter(x=>weeklyWindow(x.earned,-1,cutover).start===r.start)
+ function prepareEnrichment(p,at){
+  const u=sql('SELECT id,year,created FROM students WHERE id=?').get(p.uid);if(!u)return null
+  const progress=participation(u,p,at),byWeek=new Map()
+  for(const x of sql('SELECT * FROM challenge_rewards WHERE student=? AND earned<=?').all(u.id,at)){
+   const start=weeklyWindow(x.earned,-1,cutover).start
+   if(!byWeek.has(start))byWeek.set(start,[])
+   byWeek.get(start).push(x)
+  }
+  return {progress,byWeek}
+ }
+ function enrich(p,r,at,prepared=prepareEnrichment(p,at)){
+  if(!prepared)return r
+  const {progress,byWeek}=prepared,rewards=byWeek.get(r.start)||[]
   const bonus=rewards.reduce((n,x)=>n+x.points,0)
   const submitted=rewards.some(x=>x.kind==='submission'),trifecta=rewards.some(x=>x.kind==='trifecta')
   if(submitted||bonus){r.engaged=true;r.points+=bonus;r.community={submitted,trifecta,bonus,streak:progress.streak};r.encouragement=[r.encouragement,submitted?'You submitted your Weekly Challenge!':'',trifecta?'You completed your Weekly Trifecta!':''].filter(Boolean).join(' ')}
@@ -209,16 +240,17 @@ export function createCommunity(db,{clock=Date.now,report,cutover=Infinity,avata
   const w=weeklyWindow(at,0,cutover)
   return sql('SELECT earned FROM challenge_rewards WHERE student=? AND earned<=?').all(uid,at).map(x=>(w.start-weeklyWindow(x.earned,-1,cutover).start)/7).filter(x=>Number.isInteger(x)&&x>=0)
  }
- function student(u){
-  const at=clock(),p=report(u.id,at),progress=participation(u,p,at)
-  const tasks=allChallenges().filter(c=>visible(c,u)&&c.release<=at)
-  const own=tasks.filter(c=>c.archived_at?!!getWork(c.id,u.id):c.close>at||getWork(c.id,u.id)?.submitted).map(c=>({id:c.id,title:c.data.title,genre:c.data.genre,release:c.release,close:c.close,slot:c.slot,term:c.label,spec:spec(c,band(u)),work:asWork(getWork(c.id,u.id)),current:!c.archived_at&&at<c.close,archived:!!c.archived_at}))
+ function student(u,imageLinks=false){
+  const at=clock(),p=report(u.id,at),rows=allChallenges(imageLinks),works=new Map(sql('SELECT * FROM challenge_work WHERE student=?').all(u.id).map(w=>[w.challenge,w]))
+  const progress=participation(u,p,at,rows,works)
+  const tasks=rows.filter(c=>visible(c,u)&&c.release<=at),byId=new Map(rows.map(c=>[c.id,c]))
+  const own=tasks.filter(c=>c.archived_at?works.has(c.id):c.close>at||works.get(c.id)?.submitted).map(c=>({id:c.id,title:c.data.title,genre:c.data.genre,release:c.release,close:c.close,slot:c.slot,term:c.label,spec:{...spec(c,band(u)),...(imageLinks?{image:'',...(c.has_image?{imageUrl:'/api/challenge-image/'+c.id+'?v='+c.revision}:{})}:{})},work:asWork(works.get(c.id)),current:!c.archived_at&&at<c.close,archived:!!c.archived_at}))
   const visiblePosts=posts().filter(r=>r.kind!=='event'||r.date>=date(at)).sort((a,b)=>Number(!!b.pinned)-Number(!!a.pinned)||(a.kind==='event'&&b.kind==='event'?a.date.localeCompare(b.date):b.id-a.id))
   // Legacy flags alone are not permission to expose unreviewed original writing.
   // Only the explicitly approved snapshot is sent; private annotations and real names never leave this endpoint.
   const showcased=sql('SELECT w.*,s.year FROM challenge_work w JOIN students s ON s.id=w.student JOIN challenges c ON c.id=w.challenge WHERE w.submitted IS NOT NULL AND (w.showcase=1 OR w.writer=1) AND w.public_copy IS NOT NULL AND s.verified=1 AND s.paused=0 ORDER BY w.submitted DESC').all().map(w=>{
    const copy=parse(w.public_copy)
-   return {first:publicAlias(w.student)||'Young author',avatar:avatar(w.student),body:copy.body,marks:copy.marks,reactions:[],note:copy.note,writer:!!w.writer,showcase:!!w.showcase,title:challenge(w.challenge)?.data.title||'',skills:spec(challenge(w.challenge),Math.floor((w.year-3)/2))?.skills||[]}
+   return {first:publicAlias(w.student)||'Young author',avatar:avatar(w.student),body:copy.body,marks:copy.marks,reactions:[],note:copy.note,writer:!!w.writer,showcase:!!w.showcase,title:byId.get(w.challenge)?.data.title||'',skills:spec(byId.get(w.challenge),Math.floor((w.year-3)/2))?.skills||[]}
   })
   return {tasks:own,progress,posts:visiblePosts,showcased,at}
  }
@@ -267,6 +299,7 @@ export function createCommunity(db,{clock=Date.now,report,cutover=Infinity,avata
   return JSON.stringify({body:marked.body,marks:marked.marks,note})
  }
  function adminAction(b){
+  lightTasks=null
   const at=clock()
   switch(b.action){
    case 'admin':return adminView()
@@ -376,8 +409,17 @@ export function createCommunity(db,{clock=Date.now,report,cutover=Infinity,avata
   }
   return adminView()
  }
+ function challengeImage(task,u){
+  const at=clock(),c=challenge(task)
+  require(c&&visible(c,u)&&c.release<=at,'Challenge image not found.',404)
+  const w=getWork(c.id,u.id)
+  require(c.archived_at?!!w:c.close>at||!!w?.submitted,'Challenge image not found.',404)
+  const image=spec(c,band(u))?.image
+  require(typeof image==='string'&&/^data:image\/(png|jpeg|webp);base64,/.test(image),'Challenge image not found.',404)
+  return image
+ }
  function studentAction(b,u){
-  if(b.action==='view')return student(u)
+  if(b.action==='view')return student(u,b.imageLinks===true)
   if(b.action==='event-flyer'){
    require(id(b.id),'Event not found.',404)
    const row=sql("SELECT data,flyer FROM hub_posts WHERE id=? AND kind='event'").get(b.id)
@@ -385,7 +427,7 @@ export function createCommunity(db,{clock=Date.now,report,cutover=Infinity,avata
    return {image:row.flyer||''}
   }
   require(['draft','submit','feedback-seen'].includes(b.action),'Unknown operation.')
-  const at=clock(),c=challenge(b.id);require(c&&visible(c,u),'Challenge not found.',404)
+  const at=clock(),c=challenge(b.id,true);require(c&&visible(c,u),'Challenge not found.',404)
   const w=getWork(c.id,u.id)
   if(b.action==='feedback-seen'){
    require(w?.submitted&&w.teacher_returned,'Feedback not found.',404)
@@ -411,5 +453,5 @@ export function createCommunity(db,{clock=Date.now,report,cutover=Infinity,avata
   }catch(e){db.exec('ROLLBACK');throw e}
   return {work:asWork(getWork(c.id,u.id)),...(submitted?{progress:participation(u,report(u.id,at),at)}:{})}
  }
- return {studentAction,adminAction,enrich,offsets,participation}
+ return {studentAction,adminAction,enrich,offsets,participation,challengeImage,prepareEnrichment}
 }

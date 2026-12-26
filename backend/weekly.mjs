@@ -17,13 +17,26 @@ export function weeklyWindow(now=Date.now(),offset=0,cutover=Infinity){
  const today=reportingDay(now,cutover), end=today-weekday(today)-1-offset*7,start=end-6;
  return {start,end,from:today-end,to:today-start+1,dates:fmt.format(new Date(start*DAY))+' – '+fmt.format(new Date(end*DAY))};
 }
-export function weeklyReport(p,names,now=Date.now(),offset=0,cutover=Infinity){
- const window=weeklyWindow(now,offset,cutover), rounds=p.rounds||[], events=(p.paragraphs||[]).flatMap(r=>r.events||[]);
+// Bucket report records once per reporting run. Replaying years of awards
+// otherwise rescans the same lifetime records for every historical week.
+export function prepareWeeklyStats(p,now=Date.now(),cutover=Infinity){
+ const base=weeklyWindow(now,0,cutover).from,buckets=new Map()
+ const add=(records,key)=>{for(const r of records){const index=Math.floor((r.day-base)/7);if(!Number.isFinite(index))continue
+  if(!buckets.has(index))buckets.set(index,{rows:[],para:[]})
+  buckets.get(index)[key].push(r)
+ }}
+ add(p.rounds||[],'rows');add((p.paragraphs||[]).flatMap(r=>r.events||[]),'para')
+ return {base,buckets}
+}
+export function weeklyReport(p,names,now=Date.now(),offset=0,cutover=Infinity,prepared=prepareWeeklyStats(p,now,cutover)){
+ const window=weeklyWindow(now,offset,cutover),memo=new Map()
  function stats(offset){
-  const from=window.from+offset*7,to=from+7,within=r=>r.day>=from&&r.day<to;
-  const rows=rounds.filter(within),para=events.filter(within),sum=(a,k)=>a.reduce((n,r)=>n+(r[k]||0),0);
+  if(memo.has(offset))return memo.get(offset)
+  const from=window.from+offset*7,key=(from-prepared.base)/7
+  const {rows,para}=prepared.buckets.get(key)||{rows:[],para:[]},sum=(a,k)=>a.reduce((n,r)=>n+(r[k]||0),0)
   const questions=rows.reduce((n,r)=>n+(r.n??1),0),gaps=sum(para,'gaps'),n=questions+gaps,correct=sum(rows,'correct')+sum(para,'first');
-  return {rows,questions,gaps,n,correct,accuracy:n?Math.round(100*correct/n):null,paragraphs:sum(para,'completed'),checks:sum(para,'checks'),points:sum(rows,'points')+sum(para,'points')};
+  const result={rows,questions,gaps,n,correct,accuracy:n?Math.round(100*correct/n):null,paragraphs:sum(para,'completed'),checks:sum(para,'checks'),points:sum(rows,'points')+sum(para,'points')}
+  memo.set(offset,result);return result
  }
  const c=stats(0),old=stats(1),change=c.accuracy===null||old.accuracy===null?null:c.accuracy-old.accuracy;
  const awards=[];
@@ -31,8 +44,10 @@ export function weeklyReport(p,names,now=Date.now(),offset=0,cutover=Infinity){
  if(c.n>=20&&c.accuracy>=90)awards.push({name:'Precision Writer',detail:c.accuracy+'% accuracy',symbol:'◎',color:'#b78930'});
  if(c.n>=20&&old.n>=20&&change>=10)awards.push({name:'Most Improved',detail:change+' percentage points higher',symbol:'↗',color:'#2455c5'});
  if(c.paragraphs>=3)awards.push({name:'Paragraph Master',detail:c.paragraphs+' paragraphs completed',symbol:'✎',color:'#2455c5'});
+ const bySkill=new Map()
+ for(const r of c.rows){const a=bySkill.get(r.skill)||{n:0,correct:0};a.n+=r.n??1;a.correct+=r.correct;bySkill.set(r.skill,a)}
  const ranked=names.map((name,i)=>{
-  const rows=c.rows.filter(r=>r.skill===i),n=rows.reduce((a,r)=>a+(r.n??1),0),correct=rows.reduce((a,r)=>a+r.correct,0);
+  const {n=0,correct=0}=bySkill.get(i)||{}
   return {name,n,rate:n?Math.round(100*correct/n):null};
  }).filter(x=>x.name&&x.n>=5);
  const strongest=ranked.filter(x=>x.rate>=80).sort((a,b)=>b.rate-a.rate||b.n-a.n).slice(0,3);
