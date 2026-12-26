@@ -48,6 +48,16 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
   student INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE, work INTEGER NOT NULL, chapter INTEGER NOT NULL, save_id TEXT NOT NULL, hash TEXT NOT NULL, revision INTEGER NOT NULL,
   PRIMARY KEY(student,work,chapter)
  );
+ -- Reader activity belongs to a signed-in reader and a real publication. No messages or identities are public.
+ CREATE TABLE IF NOT EXISTS studio_reader_activity(
+  reader INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE, work INTEGER NOT NULL,
+  listed INTEGER NOT NULL DEFAULT 0, saved INTEGER NOT NULL DEFAULT 0, last_chapter INTEGER NOT NULL DEFAULT 0,
+  opened_at INTEGER, updated_at INTEGER NOT NULL, finished_at INTEGER, finished_chapter INTEGER,
+  reactions INTEGER NOT NULL DEFAULT 0, message INTEGER,
+  PRIMARY KEY(reader,work)
+ );
+ CREATE INDEX IF NOT EXISTS studio_reader_work ON studio_reader_activity(work,reader);
+ CREATE INDEX IF NOT EXISTS studio_reader_shelf ON studio_reader_activity(reader,listed,updated_at DESC);
  CREATE INDEX IF NOT EXISTS studio_student ON studio_works(student,updated_at DESC);
  CREATE INDEX IF NOT EXISTS studio_status ON studio_works(status,published_at DESC);
  `)
@@ -79,6 +89,7 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
    else {
     sql('DELETE FROM studio_versions WHERE student=? AND work=?').run(t.student,t.work)
     sql('DELETE FROM studio_save_receipts WHERE student=? AND work=?').run(t.student,t.work)
+    sql('DELETE FROM studio_reader_activity WHERE work=?').run(t.work)
     sql('DELETE FROM studio_trash WHERE student=? AND work=?').run(t.student,t.work)
    }
    sql('DELETE FROM studio_trash WHERE id=?').run(t.id)
@@ -150,14 +161,67 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
   return {author:r.alias,avatar:avatar(r.student),answers:r.approved?JSON.parse(r.approved):null,works}
  }
  function list(uid){return {alias:alias(uid),works:sql('SELECT id,title,genre,theme,status,revision,updated_at,published_at,note,cover IS NOT NULL AS has_cover FROM studio_works WHERE student=? ORDER BY updated_at DESC,id DESC').all(uid).map(r=>({...privateEntry(r),chapterCount:1+sql('SELECT count(*) n FROM studio_chapters WHERE work=?').get(r.id).n,pendingChapters:sql("SELECT count(*) n FROM studio_chapters WHERE work=? AND status='pending'").get(r.id).n}))}}
- function library(latest=false,{follower=null,id=null}={}){
-  const where=id!==null?' AND w.id=?':follower!==null?' AND EXISTS(SELECT 1 FROM studio_follows f WHERE f.follower=? AND f.author=w.student)':'';
-  const order=follower!==null?"MAX(w.published_at,COALESCE((SELECT MAX(c.published_at) FROM studio_chapters c WHERE c.work=w.id AND c.status='published'),0))":"w.published_at";
+ // Existing Discover demo bank: six reactions, eight fixed encouraging phrases. IDs are stable.
+ const reactionCount=6,messageCount=8
+ function published(id){
+  check(safeId(id),'Publication not found.',404)
+  const row=sql("SELECT w.* FROM studio_works w JOIN students s ON s.id=w.student WHERE w.id=? AND w.status='published' AND s.verified=1 AND s.paused=0").get(id)
+  check(row,'Publication not found.',404);return row
+ }
+ function publishedParts(row){
+  return [{id:0,position:1,published_at:row.published_at},...sql("SELECT id,position,published_at FROM studio_chapters WHERE work=? AND status='published' ORDER BY position").all(row.id)]
+ }
+ function readerState(uid,row,parts=publishedParts(row)){
+  const a=sql('SELECT * FROM studio_reader_activity WHERE reader=? AND work=?').get(uid,row.id)
+  const latest=parts.at(-1),current=parts.find(c=>c.id===a?.last_chapter)||parts[0]
+  const publicationDate=Math.max(...parts.map(c=>c.published_at||0))
+  const finished=!!a?.finished_at&&a.finished_chapter===latest.id&&a.finished_at>=publicationDate
+  return {canInteract:uid!==row.student,listed:!!a?.listed,saved:!!a?.saved,started:a?.opened_at!=null,position:current.position,latestPosition:latest.position,finished,newChapter:!!a?.finished_at&&!finished&&latest.id!==a.finished_chapter&&latest.published_at>a.finished_at,reactions:Array.from({length:reactionCount},(_,i)=>i).filter(i=>((a?.reactions||0)&(1<<i))!==0),message:a?.message??null}
+ }
+ function readerAction(uid,b){
+  const row=published(b.id),parts=publishedParts(row);check(uid!==row.student,'You cannot give feedback to your own writing.',403)
+  const a=sql('SELECT * FROM studio_reader_activity WHERE reader=? AND work=?').get(uid,row.id)
+  if(b.action==='reader-state')return {reading:readerState(uid,row,parts)}
+  if(b.action==='reader-open'){
+   const part=parts.find(c=>c.position===(b.position??readerState(uid,row,parts).position));check(part,'Chapter not found.',404)
+   const at=clock()
+   sql('INSERT INTO studio_reader_activity(reader,work,listed,last_chapter,opened_at,updated_at) VALUES(?,?,1,?,?,?) ON CONFLICT(reader,work) DO UPDATE SET listed=1,last_chapter=excluded.last_chapter,opened_at=COALESCE(studio_reader_activity.opened_at,excluded.opened_at),updated_at=excluded.updated_at').run(uid,row.id,part.id,at,at)
+  }else if(b.action==='reader-bookmark'){
+   check(typeof b.enabled==='boolean','Invalid bookmark.')
+   if(b.enabled)sql('INSERT INTO studio_reader_activity(reader,work,listed,saved,updated_at) VALUES(?,?,1,1,?) ON CONFLICT(reader,work) DO UPDATE SET listed=1,saved=1,updated_at=excluded.updated_at').run(uid,row.id,clock())
+   else if(a)sql('UPDATE studio_reader_activity SET saved=0,listed=CASE WHEN opened_at IS NULL THEN 0 ELSE listed END,updated_at=? WHERE reader=? AND work=?').run(clock(),uid,row.id)
+  }else if(b.action==='reader-remove'){
+   if(a)sql('UPDATE studio_reader_activity SET listed=0,saved=0,updated_at=? WHERE reader=? AND work=?').run(clock(),uid,row.id)
+  }else if(b.action==='reader-finish'){
+   check(a?.opened_at!=null&&typeof b.enabled==='boolean','Open the story first.')
+   const latest=parts.at(-1)
+   if(b.enabled){check(b.position===latest.position,'Read the latest published chapter first.');const at=clock();sql('UPDATE studio_reader_activity SET listed=1,last_chapter=?,finished_at=?,finished_chapter=?,updated_at=? WHERE reader=? AND work=?').run(latest.id,at,latest.id,at,uid,row.id)}
+   else sql('UPDATE studio_reader_activity SET finished_at=NULL,finished_chapter=NULL,updated_at=? WHERE reader=? AND work=?').run(clock(),uid,row.id)
+  }else if(b.action==='reader-feedback'){
+   check(a?.opened_at!=null,'Open the story first.')
+   check(Array.isArray(b.reactions)&&b.reactions.length<=reactionCount&&new Set(b.reactions).size===b.reactions.length&&b.reactions.every(x=>Number.isInteger(x)&&x>=0&&x<reactionCount),'Choose from the approved reactions.')
+   check(b.message===null||Number.isInteger(b.message)&&b.message>=0&&b.message<messageCount,'Choose from the approved encouragements.')
+   sql('UPDATE studio_reader_activity SET reactions=?,message=? WHERE reader=? AND work=?').run(b.reactions.reduce((mask,r)=>mask|(1<<r),0),b.message,uid,row.id)
+  }
+  return {reading:readerState(uid,row,parts)}
+ }
+ function authorActivity(uid){
+  // Only aggregate numbers and fixed-bank counts, never reader names, IDs or reading positions.
+  const rows=sql("SELECT a.reader,a.reactions,a.message FROM studio_reader_activity a JOIN studio_works w ON w.id=a.work JOIN students s ON s.id=a.reader WHERE w.student=? AND w.status='published' AND a.reader!=? AND s.verified=1 AND s.paused=0 AND a.opened_at IS NOT NULL").all(uid,uid)
+  const reactions=Array(reactionCount).fill(0),messages=Array(messageCount).fill(0)
+  for(const a of rows){for(let i=0;i<reactionCount;i++)if(a.reactions&(1<<i))reactions[i]++;if(Number.isInteger(a.message)&&a.message>=0&&a.message<messageCount)messages[a.message]++}
+  const followers=sql("SELECT 1 FROM sqlite_master WHERE type='table' AND name='studio_follows'").get()?sql("SELECT COUNT(*) n FROM studio_follows f JOIN students s ON s.id=f.follower WHERE f.author=? AND s.verified=1 AND s.paused=0").get(uid).n:0
+  return {readers:new Set(rows.map(a=>a.reader)).size,followers,reactions:reactions.reduce((a,b)=>a+b,0),reactionCounts:reactions,messageCounts:messages}
+ }
+ function library(latest=false,{follower=null,id=null,viewer=null,shelf=null}={}){
+  const where=id!==null?' AND w.id=?':shelf!==null?' AND EXISTS(SELECT 1 FROM studio_reader_activity x WHERE x.reader=? AND x.work=w.id AND x.listed=1)':follower!==null?' AND EXISTS(SELECT 1 FROM studio_follows f WHERE f.follower=? AND f.author=w.student)':'';
+  const order=latest?"w.published_at":"MAX(w.published_at,COALESCE((SELECT MAX(c.published_at) FROM studio_chapters c WHERE c.work=w.id AND c.status='published'),0))";
   const query=sql(`SELECT w.student,w.id,w.title,${latest?'':'w.body,'}w.genre,w.theme,w.published_at,a.alias,w.cover IS NOT NULL AS has_cover
     FROM studio_works w JOIN studio_aliases a ON a.student=w.student JOIN students s ON s.id=w.student
-    WHERE w.status='published' AND s.verified=1 AND s.paused=0${where} ORDER BY ${order} DESC,w.id DESC LIMIT ${latest?4:100}`)
-  const rows=id!==null?query.all(id):follower!==null?query.all(follower):query.all()
-  return {works:rows.map(r=>{const entry=publicEntry(r);if(latest)delete entry.body;else{entry.avatar=avatar(r.student);entry.chapterCount=1+sql("SELECT count(*) n FROM studio_chapters WHERE work=? AND status='published'").get(r.id).n}return entry})}
+    WHERE w.status='published' AND s.verified=1 AND s.paused=0${where} ORDER BY ${order} DESC,w.id DESC LIMIT ${latest?4:shelf!==null?250:100}`)
+  const rows=id!==null?query.all(id):shelf!==null?query.all(shelf):follower!==null?query.all(follower):query.all()
+  const works=rows.map(r=>{const entry=publicEntry(r);if(latest)delete entry.body;else{entry.avatar=avatar(r.student);entry.chapterCount=1+sql("SELECT count(*) n FROM studio_chapters WHERE work=? AND status='published'").get(r.id).n}return entry})
+  return {works,...(viewer===null?{}:{reading:Object.fromEntries(rows.map(r=>[r.id,readerState(viewer,r)]))})}
  }
  function coverImage(id,user,admin){
   check(safeId(id),'Cover not found.',404)
@@ -242,9 +306,12 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
     })
     return {work:workEntry(own(uid,t.work)),chapterId:t.chapter}
    }
-   case 'library':return library()
-   case 'following':return library(false,{follower:uid})
-   case 'publication':check(safeId(b.id),'Publication not found.',404);return library(false,{id:b.id})
+   case 'library':return library(false,{viewer:uid})
+   case 'following':return library(false,{follower:uid,viewer:uid})
+   case 'bookshelf':return library(false,{shelf:uid,viewer:uid})
+   case 'author-activity':return {activity:authorActivity(uid)}
+   case 'reader-state':case 'reader-open':case 'reader-bookmark':case 'reader-finish':case 'reader-remove':case 'reader-feedback':return readerAction(uid,b)
+   case 'publication':check(safeId(b.id),'Publication not found.',404);return library(false,{id:b.id,viewer:uid})
    case 'latest':return library(true)
    case 'get':return {work:workEntry(own(uid,b.id))}
    case 'read-chapters':return publicChapters(b.id)

@@ -256,5 +256,90 @@ const otherReminder=makeClient(2);otherReminder.reminderWork=reminderWork
 assert.equal(vm.runInContext('studioReminderDue(reminderWork)',otherReminder),true)
 console.log('Manuscript reminder passed: substantial writing, weekly cooldown, device/account separation.')
 
+
+// Real publications: private shelves, fixed reactions and meaningful aggregate author stats.
+let readerBook=user(a,'new').work
+const readerId=readerBook.id,readerBody='A brave writer followed a mysterious path through an ancient garden and discovered a secret world where every wild dream came true.'
+fails(()=>user(b,'reader-bookmark',{id:readerId,enabled:true}),404)
+readerBook=user(a,'submit',{id:readerId,revision:readerBook.revision,title:'The Secret Garden Path',body:readerBody,genre:'Fantasy',theme:'forest',acknowledged:true}).work
+teacher('approve',{id:readerId,revision:readerBook.revision,reviewed:true})
+readerBook=user(a,'get',{id:readerId}).work
+assert.equal(user(b,'library').reading[readerId].canInteract,true)
+assert.equal(user(a,'library').reading[readerId].canInteract,false)
+fails(()=>user(a,'reader-open',{id:readerId}),403)
+fails(()=>user(a,'reader-feedback',{id:readerId,reactions:[0],message:0}),403)
+let reading=user(b,'reader-bookmark',{id:readerId,enabled:true}).reading
+assert.equal(reading.saved,true);assert.equal(reading.started,false)
+assert.equal(user(b,'bookshelf').works[0].id,readerId)
+assert.equal(user(a,'bookshelf').works.length,0)
+assert.equal(user(a,'author-activity').activity.readers,0)
+fails(()=>user(b,'reader-feedback',{id:readerId,reactions:[0],message:0}),400)
+reading=user(b,'reader-open',{id:readerId,position:1}).reading
+assert.equal(reading.started,true);assert.equal(reading.position,1)
+user(b,'reader-open',{id:readerId,position:1})
+assert.equal(user(a,'author-activity').activity.readers,1)
+fails(()=>user(b,'reader-feedback',{id:readerId,reactions:[6],message:null}),400)
+fails(()=>user(b,'reader-feedback',{id:readerId,reactions:[0,0],message:0}),400)
+fails(()=>user(b,'reader-feedback',{id:readerId,reactions:[0],message:'Send your number'}),400)
+reading=user(b,'reader-feedback',{id:readerId,reactions:[0,5],message:7}).reading
+assert.deepEqual(reading.reactions,[0,5]);assert.equal(reading.message,7)
+user(b,'reader-feedback',{id:readerId,reactions:[0,5],message:7})
+let authorStats=user(a,'author-activity').activity
+assert.equal(authorStats.readers,1);assert.equal(authorStats.reactions,2);assert.equal(authorStats.messageCounts[7],1)
+assert.deepEqual(Object.keys(authorStats).sort(),['followers','messageCounts','reactionCounts','reactions','readers'])
+assert.equal(user(b,'author-activity',{id:readerId}).activity.readers,0)
+reading=user(b,'reader-finish',{id:readerId,position:1,enabled:true}).reading;assert(reading.finished)
+const nextReader=user(a,'chapter-add',{id:readerId,revision:readerBook.revision,chapterTitle:'A New World'})
+readerBook=nextReader.work
+readerBook=user(a,'chapter-submit',{id:readerId,revision:readerBook.revision,chapterId:nextReader.chapterId,chapterTitle:'A New World',body:readerBody,acknowledged:true}).work
+fails(()=>user(b,'reader-open',{id:readerId,position:2}),404)
+const reviewReader=teacher('queue').works.find(w=>w.chapterId===nextReader.chapterId)
+teacher('approve',{id:readerId,chapterId:nextReader.chapterId,revision:reviewReader.revision,reviewed:true})
+reading=user(b,'bookshelf').reading[readerId];assert.equal(reading.finished,false);assert.equal(reading.newChapter,true)
+fails(()=>user(b,'reader-finish',{id:readerId,position:1,enabled:true}),400)
+reading=user(b,'reader-open',{id:readerId,position:2}).reading;assert.equal(reading.position,2)
+assert.equal(user(b,'bookshelf').reading[readerId].position,2)
+assert.equal(user(b,'reader-finish',{id:readerId,position:2,enabled:true}).reading.finished,true)
+user(b,'reader-remove',{id:readerId});assert.equal(user(b,'bookshelf').works.length,0)
+assert.equal(user(a,'author-activity').activity.readers,1);assert.equal(user(a,'author-activity').activity.reactions,2)
+user(b,'reader-open',{id:readerId,position:2})
+readerBook=user(a,'get',{id:readerId}).work
+readerBook=user(a,'chapter-withdraw',{id:readerId,revision:readerBook.revision,chapterId:nextReader.chapterId}).work
+fails(()=>user(b,'reader-open',{id:readerId,position:2}),404)
+assert.equal(user(b,'bookshelf').reading[readerId].position,1)
+readerBook=user(a,'withdraw',{id:readerId,revision:readerBook.revision}).work
+assert.equal(user(b,'bookshelf').works.length,0)
+fails(()=>user(b,'reader-feedback',{id:readerId,reactions:[0],message:0}),404)
+assert.equal(user(a,'author-activity').activity.readers,0)
+console.log('Reader community passed: account isolation, bookmarks, chapter resume, finish/new chapter, fixed feedback, no self-reactions, deduplicated private stats, withdrawal privacy.')
+
+
+// Render the actual Discover browser functions with the real API and no browser dependency.
+let clientBook=user(a,'new').work
+clientBook=user(a,'submit',{id:clientBook.id,revision:clientBook.revision,title:'Discover Fixture',body:readerBody,genre:'Fantasy',theme:'forest',acknowledged:true}).work
+teacher('approve',{id:clientBook.id,revision:clientBook.revision,reviewed:true})
+const discoverSource=source.slice(source.indexOf('const discoverBooks='),source.indexOf('const DISCOVER_CSS='))
+const readerCtx=vm.createContext({live:{uid:2},mode:'discover',document:{getElementById:()=>null,querySelectorAll:()=>[],querySelector:()=>null},window:{scrollTo:()=>{}},draw:()=>{},cwE:String,chapterLabel:(n,t)=>'Chapter '+n+(t?' — '+t:''),authorPortrait:()=>'',studioGenres:['Adventure','Fantasy','Mystery','Humour','Poetry','Persuasive','Science fiction','Other'],studioThemes:[['forest','Forest','✦']],studioApi:async(action,data={})=>user(b,action,data),fixtureId:clientBook.id})
+vm.runInContext(discoverSource,readerCtx)
+const readRun=code=>vm.runInContext(code,readerCtx)
+await readRun('openDiscover()')
+assert.match(readRun('renderDiscover()'),/Recently published or updated/)
+assert.match(readRun('renderDiscover()'),/Surprise me/)
+await readRun('discoverChangeReading(discoverBooks.findIndex(b=>b.id===fixtureId),"reader-bookmark",{enabled:true})')
+await readRun('openBookshelf()')
+assert.match(readRun('renderDiscover()'),/Want to read/)
+await readRun('discoverRead(discoverBooks.findIndex(b=>b.id===fixtureId))')
+assert.match(readRun('renderDiscover()'),/Your encouragement|The author can see your encouragement/)
+assert.match(readRun('renderDiscover()'),/Loved it/)
+await readRun('discoverReact(discoverState.book,0)')
+await readRun('discoverEncourage(discoverState.book,7)')
+assert.match(readRun('renderDiscover()'),/data-dc-reaction="0" aria-pressed="true"/)
+assert.match(readRun('renderDiscover()'),/data-dc-message="7" aria-pressed="true"/)
+await readRun('discoverChangeReading(discoverState.book,"reader-finish",{enabled:true,position:1})')
+await readRun('openBookshelf()')
+assert.match(readRun('renderDiscover()'),/Finished reading/)
+assert.equal(user(a,'author-activity').activity.reactions,1)
+console.log('Discover client passed: real bookshelf, approved feedback, finish state and author activity.')
+
 db.close()
 console.log('Studio tests passed: private ownership, revision conflicts, moderation, publishing, withdrawal, alias privacy and paused students.')

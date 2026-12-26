@@ -527,3 +527,28 @@ dialog:has(.author-dialog){width:min(760px,94vw);max-width:94vw;max-height:88vh;
 
 /* Non-modal manuscript download reminder; no badge or animation. */
 #studio-root .st-download-reminder{position:fixed;z-index:30;right:20px;bottom:20px;width:min(390px,calc(100vw - 24px));box-sizing:border-box;background:#fff;color:#102447;border:1px solid #c7d6e8;border-left:4px solid #2d63a6;border-radius:12px;padding:16px;box-shadow:0 5px 24px #10244720}#studio-root .st-download-reminder b{font-size:1rem}#studio-root .st-download-reminder p{margin:6px 0 12px;font-size:.9rem;line-height:1.4;color:#405a7d}#studio-root .st-reminder-actions{display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap}#studio-root .st-reminder-actions button{font-size:.9rem;padding:8px 12px} @media(max-width:600px){#studio-root .st-download-reminder{bottom:12px;right:12px}}
+
+/* Bookshelf and author appreciation use the existing restrained Scribblab palette. */
+#dc-root .dc-book-wrap{display:flex;flex-direction:column;min-width:0;gap:7px}
+#dc-root .dc-book-wrap .dc-book{width:100%;flex:1}
+#dc-root .dc-card-actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+#dc-root .dc-card-actions button{font-size:12px;padding:7px 9px;border-radius:8px;white-space:normal;line-height:1.3}
+#dc-root .dc-save-book{flex:1;background:#fff;color:#24599c}
+#dc-root .dc-save-book[aria-pressed=true]{background:#e8f1fc;color:#24599c;border-color:#a9c6e9}
+#dc-root .dc-remove-book{color:#6c7890;background:transparent}
+#dc-root .dc-reader-tools{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 0}
+#dc-root .dc-reading-note{font-size:12px;color:#28639c;font-weight:650}
+#dc-root .dc-empty{background:#fff;border:1px solid #dce5f1;border-radius:12px;padding:20px}
+#studio-root .st-author-activity{border:1px solid #d8e4f1;background:#fff;border-radius:16px;padding:18px 22px}
+#studio-root .st-author-activity h2{font-size:20px;margin:0 0 12px}
+#studio-root .st-author-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:10px}
+#studio-root .st-author-stats>div{display:flex;flex-direction:column;gap:4px;min-width:0;border-radius:10px;background:#f0f5fd;padding:12px 14px}
+#studio-root .st-author-stats strong{font-size:clamp(24px,4vw,36px);line-height:1.1;color:#164886}
+#studio-root .st-author-stats span{font-size:13px;font-weight:650;color:#425b7e}
+#studio-root .st-author-activity small{color:#57718e;font-size:12px}
+#studio-root .st-reader-appreciation{border-top:1px solid #e4eaf3;margin-top:12px;padding-top:12px}
+#studio-root .st-reader-appreciation summary{font-weight:650;cursor:pointer;color:#24599c}
+#studio-root .st-reader-reactions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+#studio-root .st-reader-reactions span{background:#eff5fb;padding:8px 10px;border-radius:8px;font-size:13px}
+#studio-root .st-reader-message{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #ecf1f7;font-size:14px}
+@media(max-width:600px){#studio-root .st-author-activity{padding:14px}#studio-root .st-author-stats{gap:6px}#studio-root .st-author-stats>div{padding:10px 8px}#studio-root .st-author-stats span{font-size:12px}#dc-root .dc-card-actions button{font-size:11px;padding:6px}}
