@@ -244,5 +244,17 @@ denyStorage=true;vm.runInContext('studioState.work=initial;studioEdit("body","Qu
 assert.equal(vm.runInContext('studioState.local',quotaClient),false);assert.match(vm.runInContext('studioState.status',quotaClient),/backup unavailable/)
 denyStorage=false;assert.equal(await vm.runInContext('studioSave()',quotaClient),true)
 console.log('Studio client recovery passed: offline persistence, account isolation, lost response retry, continued typing, conflict and unavailable storage.')
+const reminder=makeClient(1)
+assert.equal(vm.runInContext('studioReminderDue({body:"short draft",chapters:[]})',reminder),false)
+const reminderWork={body:'word '.repeat(200),chapters:[{position:2,title:'Next',body:'more '.repeat(50)}]}
+reminder.reminderWork=reminderWork
+assert.equal(vm.runInContext('studioReminderDue(reminderWork)',reminder),true)
+vm.runInContext('studioDismissDownloadReminder()',reminder)
+assert.equal(vm.runInContext('studioReminderDue(reminderWork)',reminder),false)
+assert.equal(vm.runInContext('studioReminderDue(reminderWork,Date.now()+7*86400000+1000)',reminder),true)
+const otherReminder=makeClient(2);otherReminder.reminderWork=reminderWork
+assert.equal(vm.runInContext('studioReminderDue(reminderWork)',otherReminder),true)
+console.log('Manuscript reminder passed: substantial writing, weekly cooldown, device/account separation.')
+
 db.close()
 console.log('Studio tests passed: private ownership, revision conflicts, moderation, publishing, withdrawal, alias privacy and paused students.')

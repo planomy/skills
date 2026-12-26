@@ -5,6 +5,7 @@ import { promisify } from 'node:util'
 import { readFileSync, createReadStream } from 'node:fs'
 import { pipeline } from 'node:stream/promises'
 import { createBackupManager } from './backups.mjs'
+import { createOffsiteBackupManager } from './offsite-backups.mjs'
 import { createCommunity } from './community.mjs'
 import { createStudio } from './studio.mjs'
 import { createFollowing } from './following.mjs'
@@ -356,9 +357,21 @@ const customMailouts=createCustomMailouts(db,{
 })
 function runCustomMailout(){customMailouts.tick().catch(e=>console.error('Custom mailout failed:',e.message))}
 runCustomMailout();setInterval(runCustomMailout,15000).unref();
-const backups=createBackupManager(db,DB_PATH)
-let backupNotice=''
-function runBackup(){backups.ensureDaily().then(file=>{const message=file?'Local database snapshot verified: '+file.name:'Local database snapshot unavailable: '+(backups.status().error||'unknown error');if(message!==backupNotice){backupNotice=message;console.log(message)}}).catch(e=>console.error('Database snapshot failed:',e.message))}
+const backups=createBackupManager(db,DB_PATH),offsite=createOffsiteBackupManager()
+const backupStatus=()=>({...backups.status(),offsite:offsite.status()})
+let backupNotice='',offsiteNotice=''
+async function runBackup(){
+ try{
+  const file=await backups.ensureDaily()
+  const message=file?'Local database snapshot verified: '+file.name:'Local database snapshot unavailable: '+(backups.status().error||'unknown error')
+  if(message!==backupNotice){backupNotice=message;console.log(message)}
+  if(offsite.status().enabled){
+   await offsite.ensureDaily(file)
+   const status=offsite.status(),notice=status.error|| (status.lastVerified?'Encrypted offsite backup verified: '+status.lastVerified.date:'Offsite backup waiting for a verified local snapshot.')
+   if(notice!==offsiteNotice){offsiteNotice=notice;console.log(notice)}
+  }
+ }catch{console.error('Database snapshot task failed.')}
+}
 // Start after the server is ready, and recheck once per hour. One snapshot per Brisbane date.
 setTimeout(runBackup,1000).unref();setInterval(runBackup,3600000).unref();
 const server=http.createServer(async(req,res)=>{
@@ -430,7 +443,7 @@ const server=http.createServer(async(req,res)=>{
   }
   if(req.method==='GET'&&path==='/'){
    if(new URL(req.url,'http://localhost').searchParams.get('account')==='1'||!admin&&!active)return reply(authPage,200,true)
-   const info=admin?{admin:true,owner,adminName:teacher?.name||'Admin',adminTeacherId:teacher?.id||0,groups:visibleGroups(),roster:report(true),waiting:adminWaitingCounts(),ready:mailReady,...(owner?{backup:backups.status()}:{})}:{name:user.name,band:Math.floor((user.year-3)/2),uid:user.id,avatar:avatars.get(user.id),state:JSON.parse(user.state),rev:user.revision,lastSaveId:sql('SELECT save_id FROM save_receipts WHERE student=? AND revision=?').get(user.id,user.revision)?.save_id||null}
+   const info=admin?{admin:true,owner,adminName:teacher?.name||'Admin',adminTeacherId:teacher?.id||0,groups:visibleGroups(),roster:report(true),waiting:adminWaitingCounts(),ready:mailReady,...(owner?{backup:backupStatus()}:{})}:{name:user.name,band:Math.floor((user.year-3)/2),uid:user.id,avatar:avatars.get(user.id),state:JSON.parse(user.state),rev:user.revision,lastSaveId:sql('SELECT save_id FROM save_receipts WHERE student=? AND revision=?').get(user.id,user.revision)?.save_id||null}
    info.packs=JSON.parse(setting('packs')||'[]')
    return reply(app.replace('<script>',()=>'<script>window.LAB='+safe(info)+';'),200,true)
   }
@@ -481,7 +494,7 @@ const server=http.createServer(async(req,res)=>{
   }
   if(path==='/api/backup-status'){
    check(owner,'Owner access required',403)
-   return reply(backups.status())
+   return reply(backupStatus())
   }
   if(path==='/api/teacher-invite-email'){
    check(owner,'Owner access required',403)

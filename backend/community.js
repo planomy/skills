@@ -1020,7 +1020,30 @@ function studioDownloadText(title,parts){
  a.href=url;a.download=(String(title||'My writing').replace(/[\\/:*?"<>|]/g,'_').slice(0,90)||'My writing')+'.rtf';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)
 }
 function studioManuscriptParts(w){const multi=w.chapters?.length;return [{title:multi?chapterLabel(1,w.chapterTitle):w.chapterTitle||'',body:w.body},...(w.chapters||[]).map(c=>({title:chapterLabel(c.position,c.title),body:c.body}))]}
-function studioDownload(){const w=studioState.work;if(w)studioDownloadText(w.title||'Untitled',studioManuscriptParts(w))}
+// A gentle personal-backup reminder, once per device/account per week.
+const studioReminderSeen=new Map()
+const studioReminderKey=()=>live?.uid&&!live.admin?'scribblab-manuscript-reminder:'+live.uid:''
+function studioReminderDue(w,at=Date.now()){
+ const key=studioReminderKey();if(!key||!w||studioManuscriptParts(w).reduce((n,p)=>n+studioWords(p.body||''),0)<250)return false
+ let previous=studioReminderSeen.get(key)||0
+ try{previous=Math.max(previous,Number(localStorage.getItem(key))||0)}catch{}
+ return !previous||at-previous>=7*86400000
+}
+function studioDismissDownloadReminder(){
+ const key=studioReminderKey();if(key){const at=Date.now();studioReminderSeen.set(key,at);try{localStorage.setItem(key,String(at))}catch{}}
+ document.getElementById('st-download-reminder')?.remove()
+}
+function studioMaybePromptDownload(){
+ try{
+  const root=document.getElementById('studio-root'),w=studioState.work
+  if(mode!=='studio'||!root||document.getElementById('st-download-reminder')||!studioReminderDue(w))return
+  const toast=document.createElement('aside');toast.id='st-download-reminder';toast.className='st-download-reminder';toast.setAttribute('aria-label','Manuscript backup reminder')
+  toast.innerHTML='<div role="status"><b>Keep a copy of your writing</b><p>Your work is saved on Scribblab. Keep a copy on your own device, too.</p></div><div class="st-reminder-actions"><button type="button" onclick="studioDismissDownloadReminder()">Later</button><button type="button" class="blue" onclick="studioDownload()">Download manuscript</button></div>'
+  root.append(toast)
+  const key=studioReminderKey(),at=Date.now();studioReminderSeen.set(key,at);try{localStorage.setItem(key,String(at))}catch{}
+ }catch{} // a reminder must never interfere with saving
+}
+function studioDownload(){const w=studioState.work;if(w){studioDownloadText(w.title||'Untitled',studioManuscriptParts(w));studioDismissDownloadReminder()}}
 function studioPrint(){
  const w=studioState.work;if(!w)return;
  const page=window.open('','_blank');if(!page){alert('Allow pop-ups to print or save a PDF. You can still download the Word-compatible copy.');return}
@@ -1126,7 +1149,7 @@ async function studioSave(){
    const changed=c?c.title!==snapshot.chapterTitle||c.body!==snapshot.body:['title','body','genre','theme','chapterTitle'].some(k=>(w[k]||'')!==snapshot[k]);
    w.revision=result.work.revision;w.updatedAt=result.work.updatedAt;if(c){const saved=result.work.chapters?.find(x=>x.id===c.id);if(saved)c.revision=saved.revision}
    studioState.attempt=null;studioState.retries=0;studioState.started=changed?Date.now():0;studioState.dirty=changed;
-   if(changed){studioJournal();studioStatus('Saving changes…');studioSchedule()}else{studioClearJournal();studioStatus('Saved privately.')}
+   if(changed){studioJournal();studioStatus('Saving changes…');studioSchedule()}else{studioClearJournal();studioStatus('Saved privately.');studioMaybePromptDownload()}
    return !changed
   }catch(e){
    studioState.conflict=e.status===409;const local=studioJournal();
