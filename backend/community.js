@@ -207,11 +207,30 @@ async function followInboxAction(action,extra={}){
  finally{followInbox.busy=false;if(mode==='notifications')draw('notifications')}
 }
 async function openPublicationNotice(id){
- const note=followInbox.data?.items.find(n=>n.id===id&&n.kind!=='follower');if(!note||followInbox.busy)return;
+ const note=followInbox.data?.items.find(n=>n.id===id&&n.kind==='publication');if(!note||followInbox.busy)return;
  if(await followInboxAction('read',{id}))openDiscover(note.workId,note.chapter);
 }
 function openFollowerNotice(id){return followInboxAction('read',{kind:'follower',id})}
+async function openReviewNotice(id){
+ const note=followInbox.data?.items.find(n=>n.kind==='review'&&n.id===id);if(!note||followInbox.busy)return;
+ if(!await followInboxAction('read',{kind:'review',id}))return;
+ // Never replace an editor with unsaved work. Existing Studio recovery remains in control.
+ await openStudio();
+ if(mode!=='studio'||studioState.loading||studioState.work||studioState.error)return;
+ if(note.topic==='profile'||note.topic==='pen-name'){await authorEditOpen();return}
+ if(!studioState.works.some(w=>w.id===note.workId))return;
+ await studioOpen(note.workId);
+ if(note.chapterId&&studioState.work?.id===note.workId)await studioSelectChapter(note.chapterId);
+}
+function renderReviewNotice(n){
+ const topic={'work':'writing','chapter':'chapter','profile':'author profile','pen-name':'pen name'}[n.topic]||'submission';
+ const approved=n.outcome==='approved',removed=n.outcome==='removed';
+ const title=approved?'Your '+topic+' has been approved!':removed?'Your author profile has been removed':'Your '+topic+' was returned for changes';
+ const detail=approved&&['work','chapter'].includes(n.topic)?'Now published in Discover.':approved&&n.topic==='pen-name'?'Your new pen name is ready to use.':approved?'Your author profile is ready.':removed?'Open your author profile to check its status.':'Open My Studio to review the feedback.';
+ return '<button type=button class="publication-notice-row review-notice'+(n.read?'':' unread')+'" onclick="openReviewNotice('+n.id+')"><span class=publication-notice-icon>'+rewardIcon(approved?'check':'paragraph')+'</span><span class=publication-notice-copy><strong>'+cwE(title)+'</strong>'+(n.title?'<span>'+cwE(n.title)+'</span>':'')+'<span>'+cwE(detail)+'</span><small>'+cwDate(n.created)+'</small></span>'+(n.read?'':'<span class=publication-unread-dot aria-label="Unread"></span>')+'<span aria-hidden=true>›</span></button>';
+}
 function renderNoticeRow(n){
+ if(n.kind==='review')return renderReviewNotice(n);
  if(n.kind==='follower')return '<button type=button class="publication-notice-row follower-notice'+(n.read?'':' unread')+'" onclick="openFollowerNotice('+n.id+')"><span class="publication-notice-icon follower-notice-icon">'+rewardIcon('reader')+'</span><span class=publication-notice-copy><strong>You’ve gained a new follower!</strong><span>Someone is looking forward to your next publication.</span><small>'+cwDate(n.created)+'</small></span>'+(n.read?'':'<span class=publication-unread-dot aria-label="Unread"></span>')+'</button>';
  return '<button type=button class="publication-notice-row'+(n.read?'':' unread')+'" onclick="openPublicationNotice('+n.id+')"><span class=publication-notice-icon>'+rewardIcon('book')+'</span><span class=publication-notice-copy><strong>'+cwE(n.author)+(n.chapter?' published Chapter '+n.chapter:' published a new work')+'</strong><span>'+cwE(n.title)+(n.chapterTitle?' · '+cwE(n.chapterTitle):'')+'</span><small>'+cwDate(n.created)+'</small></span>'+(n.read?'':'<span class=publication-unread-dot aria-label="Unread"></span>')+'<span aria-hidden=true>›</span></button>';
 }

@@ -39,6 +39,15 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
   approved TEXT, status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','pending','published')),
   revision INTEGER NOT NULL DEFAULT 0, note TEXT NOT NULL DEFAULT '', updated_at INTEGER NOT NULL
  );
+ -- Private, durable verdicts. No public feeds or email use this table.
+ CREATE TABLE IF NOT EXISTS studio_review_notices(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,student INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+  topic TEXT NOT NULL CHECK(topic IN ('work','chapter','profile','pen-name')),
+  outcome TEXT NOT NULL CHECK(outcome IN ('approved','returned','removed')),
+  work INTEGER NOT NULL DEFAULT 0,chapter INTEGER NOT NULL DEFAULT 0,
+  title TEXT NOT NULL DEFAULT '',created INTEGER NOT NULL,read_at INTEGER
+ );
+ CREATE INDEX IF NOT EXISTS studio_review_notices_inbox ON studio_review_notices(student,created DESC);
  CREATE TABLE IF NOT EXISTS studio_versions(
   id INTEGER PRIMARY KEY AUTOINCREMENT, student INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE, work INTEGER NOT NULL, chapter INTEGER NOT NULL,
   saved_at INTEGER NOT NULL, payload BLOB NOT NULL
@@ -116,9 +125,13 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
   if(b.saveId===undefined)return
   sql('INSERT INTO studio_save_receipts VALUES(?,?,?,?,?,?) ON CONFLICT(student,work,chapter) DO UPDATE SET save_id=excluded.save_id,hash=excluded.hash,revision=excluded.revision').run(row.student,row.id,chapter,b.saveId,createHash('sha256').update(JSON.stringify(b)).digest('hex'),row.revision+1)
  }
- function chapterReturn(row,c,note=''){
+ function reviewNotice(student,topic,outcome,{work=0,chapter=0,title=''}={}){
+  sql('INSERT INTO studio_review_notices(student,topic,outcome,work,chapter,title,created) VALUES(?,?,?,?,?,?,?)').run(student,topic,outcome,work,chapter,title,clock())
+ }
+ const reviewChapterTitle=(row,c)=>row.title+' · Chapter '+c.position+(c.title?' — '+c.title:'')
+ function chapterReturn(row,c,note='',adminReview=false){
   // Returning an earlier chapter also hides subsequent chapters, keeping a contiguous public story.
-  transact(()=>{sql("UPDATE studio_chapters SET status='draft',published_at=NULL,revision=revision+1,updated_at=? WHERE work=? AND position>=? AND status!='draft'").run(clock(),row.id,c.position);sql('UPDATE studio_chapters SET note=? WHERE id=?').run(note,c.id);touch(row.id)})
+  transact(()=>{sql("UPDATE studio_chapters SET status='draft',published_at=NULL,revision=revision+1,updated_at=? WHERE work=? AND position>=? AND status!='draft'").run(clock(),row.id,c.position);sql('UPDATE studio_chapters SET note=? WHERE id=?').run(note,c.id);touch(row.id);if(adminReview)reviewNotice(row.student,'chapter','returned',{work:row.id,chapter:c.id,title:reviewChapterTitle(row,c)})})
  }
  function publicChapters(id){
   check(safeId(id),'Writing not found.',404)
@@ -480,10 +493,11 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
      check(nameAvailable(r.requested,b.id),'That pen name is no longer available.',409)
      sql('UPDATE studio_aliases SET alias=? WHERE student=?').run(r.requested,b.id)
      sql("UPDATE studio_pen_names SET status='approved',note='',revision=revision+1,updated_at=? WHERE student=?").run(clock(),b.id)
+     reviewNotice(b.id,'pen-name','approved',{title:r.requested})
     })
    }else{
     check(text(b.note,1000),'Feedback is too long.')
-    sql("UPDATE studio_pen_names SET status='returned',note=?,revision=revision+1,updated_at=? WHERE student=?").run(b.note.trim(),clock(),b.id)
+    transact(()=>{sql("UPDATE studio_pen_names SET status='returned',note=?,revision=revision+1,updated_at=? WHERE student=?").run(b.note.trim(),clock(),b.id);reviewNotice(b.id,'pen-name','returned')})
    }
    return {ok:true}
   }
@@ -497,13 +511,13 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
    if(b.action==='profile-approve'){
     check(r.status==='pending'&&r.verified&&!r.paused,'Only pending profiles from active students can be approved.',409)
     check(b.reviewed===true,'Confirm that you have reviewed the profile for personal information.')
-    sql("UPDATE studio_profiles SET approved=draft,status='published',note='',revision=revision+1,updated_at=? WHERE student=?").run(clock(),b.id)
+    transact(()=>{sql("UPDATE studio_profiles SET approved=draft,status='published',note='',revision=revision+1,updated_at=? WHERE student=?").run(clock(),b.id);reviewNotice(b.id,'profile','approved')})
    }else if(b.action==='profile-return'){
     check(r.status==='pending','Profile is not awaiting review.',409);check(text(b.note,1000),'Feedback is too long.')
-    sql("UPDATE studio_profiles SET status='draft',note=?,revision=revision+1,updated_at=? WHERE student=?").run(b.note.trim(),clock(),b.id)
+    transact(()=>{sql("UPDATE studio_profiles SET status='draft',note=?,revision=revision+1,updated_at=? WHERE student=?").run(b.note.trim(),clock(),b.id);reviewNotice(b.id,'profile','returned')})
    }else{
     check(r.approved!==null,'No published profile.',409)
-    sql("UPDATE studio_profiles SET approved=NULL,status=CASE WHEN status='published' THEN 'draft' ELSE status END,revision=revision+1,updated_at=? WHERE student=?").run(clock(),b.id)
+    transact(()=>{sql("UPDATE studio_profiles SET approved=NULL,status=CASE WHEN status='published' THEN 'draft' ELSE status END,revision=revision+1,updated_at=? WHERE student=?").run(clock(),b.id);reviewNotice(b.id,'profile','removed')})
    }
    return {ok:true}
   }
@@ -523,8 +537,8 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
    if(b.action==='approve'){
     check(c.status==='pending'&&row.verified&&!row.paused&&ready(row,c),'Publish the previous chapter first.',409)
     check(b.reviewed===true,'Confirm you reviewed the chapter and its titles.')
-    transact(()=>{sql("UPDATE studio_chapters SET status='published',published_at=?,updated_at=?,note='',revision=revision+1 WHERE id=?").run(clock(),clock(),c.id);if(c.position===2)sql('UPDATE studio_works SET public_chapter_title=chapter_title WHERE id=?').run(row.id);touch(row.id)})
-   }else{check(text(b.note,1000),'Review note must be 1,000 characters or fewer.');chapterReturn(row,c,b.note.trim())}
+    transact(()=>{sql("UPDATE studio_chapters SET status='published',published_at=?,updated_at=?,note='',revision=revision+1 WHERE id=?").run(clock(),clock(),c.id);if(c.position===2)sql('UPDATE studio_works SET public_chapter_title=chapter_title WHERE id=?').run(row.id);touch(row.id);reviewNotice(row.student,'chapter','approved',{work:row.id,chapter:c.id,title:reviewChapterTitle(row,c)})})
+   }else{check(text(b.note,1000),'Review note must be 1,000 characters or fewer.');chapterReturn(row,c,b.note.trim(),true)}
    return {ok:true}
   }
   current(row,b)
@@ -532,10 +546,10 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
   if(b.action==='approve'){
    check(row.status==='pending'&&row.verified&&!row.paused,'Only pending work from an active student can be published.',409)
    check(b.reviewed===true&&(!hasCover(row)||b.reviewedCover===true),'Confirm that you have reviewed the writing and cover and checked them for personal information.')
-   sql("UPDATE studio_works SET status='published',public_chapter_title=chapter_title,published_at=?,updated_at=?,note='',revision=revision+1 WHERE id=?").run(clock(),clock(),row.id)
+   transact(()=>{sql("UPDATE studio_works SET status='published',public_chapter_title=chapter_title,published_at=?,updated_at=?,note='',revision=revision+1 WHERE id=?").run(clock(),clock(),row.id);reviewNotice(row.student,'work','approved',{work:row.id,title:row.title})})
   }else{
    check(text(b.note,1000),'Review note must be 1,000 characters or fewer.')
-   sql("UPDATE studio_works SET status='draft',published_at=NULL,note=?,updated_at=?,revision=revision+1 WHERE id=?").run(b.note.trim(),clock(),row.id)
+   transact(()=>{sql("UPDATE studio_works SET status='draft',published_at=NULL,note=?,updated_at=?,revision=revision+1 WHERE id=?").run(b.note.trim(),clock(),row.id);reviewNotice(row.student,'work','returned',{work:row.id,title:row.title})})
   }
   return {ok:true}
  }

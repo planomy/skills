@@ -43,7 +43,7 @@ export function createFollowing(db,{clock=Date.now,ready=()=>false,send=async()=
  const modeFor=uid=>sql('SELECT mode FROM studio_notice_preferences WHERE student=?').get(uid)?.mode||'none'
  // The reader's identity is used only to suppress duplicate alerts, never returned to the author.
  const visibleFollowers='FROM studio_follower_notices n JOIN studio_follows f ON f.author=n.author AND f.follower=n.follower'
- function unread(uid){return sql('SELECT count(*) n '+visible+' AND n.follower=? AND n.read_at IS NULL').get(uid).n+sql('SELECT count(*) n '+visibleFollowers+' WHERE n.author=? AND n.read_at IS NULL').get(uid).n}
+ function unread(uid){return sql('SELECT count(*) n '+visible+' AND n.follower=? AND n.read_at IS NULL').get(uid).n+sql('SELECT count(*) n '+visibleFollowers+' WHERE n.author=? AND n.read_at IS NULL').get(uid).n+sql('SELECT count(*) n FROM studio_review_notices WHERE student=? AND read_at IS NULL').get(uid).n}
  function following(uid){return sql('SELECT a.alias FROM studio_follows f JOIN studio_aliases a ON a.student=f.author WHERE f.follower=? ORDER BY a.alias').all(uid).map(r=>r.alias)}
  function profile(uid,id){
   const w=sql("SELECT w.student,a.alias FROM studio_works w JOIN students s ON s.id=w.student JOIN studio_aliases a ON a.student=w.student WHERE w.id=? AND w.status='published' AND s.verified=1 AND s.paused=0").get(id)
@@ -53,7 +53,8 @@ export function createFollowing(db,{clock=Date.now,ready=()=>false,send=async()=
  function list(uid){
   const items=sql('SELECT n.id,n.work,n.created,n.read_at,a.alias,w.title,CASE WHEN n.chapter=0 THEN NULL ELSE c.position END chapter,CASE WHEN n.chapter=0 THEN NULL ELSE c.title END chapter_title '+visible+' AND n.follower=? ORDER BY n.created DESC,n.id DESC LIMIT 100').all(uid)
   const readerNotices=sql('SELECT n.id,n.created,n.read_at '+visibleFollowers+' WHERE n.author=? ORDER BY n.created DESC,n.id DESC LIMIT 100').all(uid)
-  const all=items.map(r=>({kind:'publication',id:r.id,workId:r.work,created:r.created,read:r.read_at!==null,author:r.alias,title:r.title,chapter:r.chapter,chapterTitle:r.chapter_title})).concat(readerNotices.map(r=>({kind:'follower',id:r.id,created:r.created,read:r.read_at!==null})))
+  const decisions=sql('SELECT id,topic,outcome,work,chapter,title,created,read_at FROM studio_review_notices WHERE student=? ORDER BY created DESC,id DESC LIMIT 100').all(uid)
+  const all=items.map(r=>({kind:'publication',id:r.id,workId:r.work,created:r.created,read:r.read_at!==null,author:r.alias,title:r.title,chapter:r.chapter,chapterTitle:r.chapter_title})).concat(readerNotices.map(r=>({kind:'follower',id:r.id,created:r.created,read:r.read_at!==null}))).concat(decisions.map(r=>({kind:'review',id:r.id,topic:r.topic,outcome:r.outcome,workId:r.work,chapterId:r.chapter,title:r.title,created:r.created,read:r.read_at!==null})))
   return {items:all.sort((a,b)=>b.created-a.created||b.id-a.id).slice(0,100),unread:unread(uid),following:following(uid),emailMode:modeFor(uid),emailAvailable:!!ready()}
  }
  function remove(uid,author){
@@ -82,11 +83,15 @@ export function createFollowing(db,{clock=Date.now,ready=()=>false,send=async()=
      const n=sql('SELECT n.id '+visibleFollowers+' WHERE n.author=? AND n.id=?').get(uid,b.id);check(n,'Notification not found.',404)
      sql('UPDATE studio_follower_notices SET read_at=COALESCE(read_at,?) WHERE author=? AND id=?').run(clock(),uid,b.id);return list(uid)
     }
+    if(b.kind==='review'){
+     const n=sql('SELECT id FROM studio_review_notices WHERE student=? AND id=?').get(uid,b.id);check(n,'Notification not found.',404)
+     sql('UPDATE studio_review_notices SET read_at=COALESCE(read_at,?) WHERE student=? AND id=?').run(clock(),uid,b.id);return list(uid)
+    }
     check(b.kind===undefined||b.kind==='publication','Notification not found.',404)
     const n=sql('SELECT n.id '+visible+' AND n.follower=? AND n.id=?').get(uid,b.id);check(n,'Notification not found.',404)
     sql('UPDATE studio_notices SET read_at=COALESCE(read_at,?) WHERE follower=? AND id=?').run(clock(),uid,b.id);return list(uid)
    }
-   case 'read-all':sql('UPDATE studio_notices SET read_at=COALESCE(read_at,?) WHERE follower=?').run(clock(),uid);sql('UPDATE studio_follower_notices SET read_at=COALESCE(read_at,?) WHERE author=?').run(clock(),uid);return list(uid)
+   case 'read-all':sql('UPDATE studio_notices SET read_at=COALESCE(read_at,?) WHERE follower=?').run(clock(),uid);sql('UPDATE studio_follower_notices SET read_at=COALESCE(read_at,?) WHERE author=?').run(clock(),uid);sql('UPDATE studio_review_notices SET read_at=COALESCE(read_at,?) WHERE student=?').run(clock(),uid);return list(uid)
    case 'email':{
     check(modes.includes(b.mode),'Invalid alert preference.')
     check(b.mode==='none'||ready(),'Email alerts are currently unavailable.',503)
