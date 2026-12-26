@@ -143,6 +143,17 @@ body.student-shell #student-shell-nav{background:#25354b;position:relative;borde
 .ss-profile-points{display:flex;gap:4px;align-items:center;font-size:11px;font-weight:700;white-space:nowrap;color:#ffe28c}
 .ss-points-coin{flex:none;width:13px;height:13px;display:grid;place-items:center;background:#ffcf48;color:#92590a;border:1px solid #ffed9c;border-radius:50%;font-size:9px;line-height:1}
 #student-shell-nav nav{gap:3px}
+.ss-nav-group,.ss-nav-group-items{display:grid;gap:3px;min-width:0}
+.ss-nav-heading{font-size:10px;line-height:1.25;font-weight:650;letter-spacing:.09em;text-transform:uppercase;color:#c0ccda;margin:7px 9px 2px}
+.ss-nav-account{border-top:1px solid #516175;margin-top:5px;padding-top:5px}
+@media(max-width:900px){
+ #student-shell-nav nav{align-items:flex-end}
+ .ss-nav-group{flex:none;gap:3px}
+ .ss-nav-group-items{display:flex;gap:3px}
+ .ss-nav-heading{margin:0 3px;font-size:10px}
+ .ss-nav-account{margin:0;padding:0 0 0 4px;border-top:0;border-left:1px solid #516175}
+}
+
 #student-shell-nav .ss-nav-button{position:relative;min-height:44px;padding:10px 9px;gap:9px;font-size:14px;font-weight:600;border-radius:10px;border:0;background:transparent;color:#e6edf6;box-shadow:none;text-shadow:none;transition:background .15s;white-space:normal}
 #student-shell-nav .ss-nav-button:hover{background:#354862;color:#fff}
 #student-shell-nav .ss-nav-button.active,#student-shell-nav .ss-nav-button.active:hover{background:#104ed2;color:#fff;box-shadow:none;border:0}
@@ -204,6 +215,18 @@ body.student-shell #student-shell-nav{background:#25354b;position:relative;borde
 .hub-book-caption small{font-size:11px;font-weight:500;color:#53698e;overflow-wrap:anywhere}
 .hub-shelf-empty{display:flex;align-items:center;gap:10px;color:#527296;margin:12px 0 0;padding:12px 0;font-size:14px}
 .hub-shelf-empty svg{width:25px;height:25px;color:#739fce}
+.hub-ghost{display:flex;flex-direction:column;align-items:stretch;text-align:center;gap:6px;min-width:0;width:100%;max-width:185px;padding:0;border:0;background:transparent;color:#32577e;box-shadow:none;border-radius:10px}
+.hub-ghost-cover{width:100%;aspect-ratio:4/5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;border:1.5px dashed #9bb1cb;border-radius:10px;background:#f0f5fa;padding:12px;overflow-wrap:anywhere}
+.hub-ghost-cover svg{width:30px;height:30px;flex:none;color:#51769f}
+.hub-ghost-cover b{font-size:clamp(13px,1.3vw,16px);font-weight:650;line-height:1.3}
+.hub-ghost-plus{display:grid;place-items:center;width:24px;height:24px;font-size:22px;line-height:1;font-weight:500;border:1px solid #b2c6dd;color:#51769f;border-radius:50%}
+.hub-ghost small{font-size:11px;color:#627995;font-weight:500;padding:3px 5px}
+.hub-ghost:hover{background:transparent}
+.hub-ghost:hover .hub-ghost-cover{background:#e7f0fa;border-color:#527fba}
+.hub-ghost:focus-visible{outline:3px solid #4287d7;outline-offset:3px}
+@media(max-width:900px){.hub-ghost{max-width:165px}}
+@media(max-width:650px){.hub-ghost{max-width:unset}.hub-ghost-cover{gap:8px;padding:9px}.hub-ghost-cover b{font-size:14px}}
+
 .hub-feature-grid,.hub-community-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:stretch}
 .hub-feature-grid .hub-panel,.hub-community-grid .hub-panel{padding:16px 18px}
 .hub-writer h3,.hub-panel h3{font-weight:680}
@@ -252,14 +275,28 @@ body.student-shell #student-shell-nav{background:#25354b;position:relative;borde
 @media(max-width:380px){.hub-stat-grid .hub-ring{width:48px;height:48px;flex-basis:48px}.hub-stat-grid .hub-ring span{font-size:15px}.hub-stat-grid .hub-checks{grid-template-columns:1fr;gap:3px}.hub-stat-grid .hub-streak-main{flex-wrap:wrap}.hub-stat-grid .hub-next{border:0;padding-left:0}}
 @media(prefers-reduced-motion:reduce){.hub-book{transition:none}.hub-book:hover{transform:none}}
 
-/* Writer of the Week: let the student be the centre of attention. */
-.hub-writers-list{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:18px 28px;padding:12px 4px 9px}
-.hub-featured-writer{display:flex;flex-direction:column;align-items:center;gap:7px;min-width:0;max-width:100%;text-align:center}
-.hub-featured-portrait{display:grid;place-items:center;width:82px;height:82px;flex:none;border-radius:50%;overflow:hidden;background:#d8e8ff;border:2px solid #ffdc83;box-shadow:0 0 18px #ffdc8340;color:#174b94;font-size:27px;font-weight:700}
+/* Spotlight: celebrate the approved writing rather than rankings or publication counts. */
+.hub-panel.hub-writer{background:#fff;border-color:#d6e3f2;color:#17325a}
+.hub-panel.hub-writer h3{color:#18365d;margin-bottom:14px}
+.hub-spotlight{display:grid;gap:11px;min-width:0}
+.hub-spotlight-author{display:flex;align-items:center;gap:12px;min-width:0}
+.hub-featured-portrait{display:grid;place-items:center;width:62px;height:62px;flex:none;border-radius:50%;overflow:hidden;background:#e9f0fb;border:2px solid #c3d6ee;color:#174b94;font-size:22px;font-weight:700}
 .hub-featured-portrait .hub-winner-avatar{display:block;width:100%;height:100%;border-radius:50%}
-.hub-featured-writer b{font-size:21px;font-weight:650;color:#fff;overflow-wrap:anywhere}
-.hub-writer .hub-writer-placeholder{color:#e0edff;margin:16px 0;text-align:center}
-@media(max-width:650px){.hub-featured-portrait{width:72px;height:72px}.hub-featured-writer b{font-size:19px}}
+.hub-spotlight-author>div{display:grid;gap:4px;min-width:0}
+.hub-spotlight-author b{font-size:22px;font-weight:700;color:#17365e;line-height:1.2;overflow-wrap:anywhere}
+.hub-spotlight-author small{font-size:12px;color:#58718f;overflow-wrap:anywhere;line-height:1.4}
+.hub-spotlight-excerpt{margin:0;padding:10px 12px;border-left:3px solid #8eb2dc;background:#f2f6fb;border-radius:0 8px 8px 0;font:italic 15px/1.5 Georgia,serif;overflow-wrap:anywhere;color:#28476e}
+.hub-spotlight-read{justify-self:start;border:0;background:transparent;color:#1756ac;font-size:14px;font-weight:650;text-align:left;padding:5px 0}
+.hub-spotlight-read:hover{background:transparent;color:#0e3b8b;text-decoration:underline}
+.hub-previous-writers{border-top:1px solid #e0e8f2;margin-top:12px;padding-top:9px;font-size:12px;color:#58718f}
+.hub-previous-writers summary{cursor:pointer}
+.hub-previous-writers button{display:block;margin:6px 0 0;padding:5px 0;background:transparent;border:0;color:#1756ac;text-align:left;white-space:normal;overflow-wrap:anywhere}
+.hub-writer .hub-writer-placeholder{color:#58718f;margin:16px 0;text-align:left}
+.hub-featured-reading{text-align:left;min-width:0}
+.hub-featured-reading h3{overflow-wrap:anywhere}
+.hub-featured-feedback{padding:10px 12px;border-radius:8px;background:#eef4fc;color:#28476e}
+.hub-featured-feedback p{margin:6px 0 0;overflow-wrap:anywhere}
+@media(max-width:650px){.hub-featured-portrait{width:54px;height:54px}.hub-spotlight-author b{font-size:19px}}
 
 /* The author identity stays secondary to the story. */
 .author-hero-actions{display:flex;gap:10px;flex-wrap:wrap}
@@ -378,6 +415,14 @@ dialog:has(.author-dialog){width:min(760px,94vw);max-width:94vw;max-height:88vh;
 .hub-stat-grid .hub-streak-goal{color:#70522c;font-size:13px;margin:6px 0 9px}
 .hub-streak-track{background:#e8dcc7}
 .hub-streak-track>span{background:#b47740}
+.hub-stat-grid .hub-streak-start{font-size:clamp(20px,2vw,30px);font-weight:700;line-height:1.15;letter-spacing:-.025em;white-space:normal;overflow-wrap:normal}
+.hub-first-bonus{display:block;color:#70522c;font-size:11px;font-weight:650;margin:2px 0 5px}
+.hub-streak-milestones{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:7px}
+.hub-streak-milestones span{display:block;text-align:center;padding:3px 0;border-radius:4px;background:#eee4d5;color:#77582f;font-size:11px;font-weight:650;line-height:1.25}
+.hub-streak-milestones span.is-next{border:1px solid #b47740;padding:2px 0;background:#fff9ef}
+.hub-streak-milestones span.is-earned{background:#b47740;color:white}
+@media(max-width:650px){.hub-stat-grid .hub-streak-start{font-size:19px}.hub-streak-milestones span{font-size:10px}}
+
 .hub-stat-grid .hub-stat-foot{margin-top:9px;font-size:11px}
 .hub-stat-grid .hub-points-panel .hub-text-button{margin-top:5px}
 .reward-collection-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:8px 0 14px;color:#16365e}

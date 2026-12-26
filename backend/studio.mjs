@@ -452,9 +452,11 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
     return {work:workEntry(own(uid,row.id))}
    }
    case 'new':{
+    const genre=b.genre===undefined?'Adventure':b.genre
+    check(studioGenres.includes(genre),'Choose a valid genre.')
     check(sql('SELECT count(*) n FROM studio_works WHERE student=?').get(uid).n<30,'You have reached the 30-piece Studio limit.',409)
     alias(uid)
-    const id=Number(sql('INSERT INTO studio_works(student,genre,theme,updated_at) VALUES(?,?,?,?)').run(uid,'Adventure','midnight',clock()).lastInsertRowid)
+    const id=Number(sql('INSERT INTO studio_works(student,genre,theme,updated_at) VALUES(?,?,?,?)').run(uid,genre,'midnight',clock()).lastInsertRowid)
     return {work:workEntry(own(uid,id))}
    }
    case 'cover':{

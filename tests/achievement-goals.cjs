@@ -10,13 +10,17 @@ const render=p=>vm.runInContext('cwTrifecta(p)+hubStreak(p)+hubPoints()',Object.
 const html=render(p);
 assert.match(html,/3 more goals to earn your badge and 150 bonus points/);
 assert.match(html,/aria-valuenow=0/);
-assert.match(html,/2 more weeks until your next bonus/);
+assert.match(html,/Start your streak!/);
+assert.match(html,/Complete this week’s three writing goals/);
+assert.match(html,/First bonus at 2 weeks/);
+assert.doesNotMatch(html,/Personal best: 0 weeks|>0 <span>weeks/);
+for(const milestone of [2,4,8,10])assert.match(html,new RegExp('>'+milestone+'w<'));
 assert.match(html,/1,320/);
 const partial=render({...p,current:{rounds:3,paragraphs:1,submitted:false,trifecta:false},streak:1,best:2});
 assert.match(partial,/1 more goal to earn/);assert.match(partial,/aria-valuenow=2/);assert.match(partial,/Open weekly challenge/);assert.match(partial,/1 more week until your next bonus/);
 const done=render({...p,current:{rounds:3,paragraphs:1,submitted:true,trifecta:true},streak:2,best:2});
 assert.match(done,/Badge earned this week/);assert.match(done,/is-earned/);assert.match(done,/You earned your badge and 150 bonus points/);assert.doesNotMatch(done,/hub-next-action/);
-const no=render({...p,current:null});assert.match(no,/when a Weekly Challenge opens/);assert.doesNotMatch(no,/aria-label="Weekly badge goals completed"/);for(const destination of ['Skills','Paragraphs','Weekly Challenge'])assert.ok(no.includes('aria-label="Go to '+destination+'"'));
+const no=render({...p,current:null});assert.match(no,/when a Weekly Challenge opens/);assert.match(no,/when the next challenge opens/);assert.doesNotMatch(no,/aria-label="Weekly badge goals completed"/);for(const destination of ['Skills','Paragraphs','Weekly Challenge'])assert.ok(no.includes('aria-label="Go to '+destination+'"'));
 assert.match(render(undefined),/Progress unavailable/);
 assert.match(render({...p,streak:10,best:10}),/All streak milestones achieved/);
 const awardHtml=vm.runInContext("myAwards=[{id:1,name:'Weekly Trifecta',detail:'Weekly goals',dates:'1 Dec'},{id:2,name:'Practice Champion',detail:'50 answers',dates:'1 Dec'}];renderMyAchievements()",context);
@@ -26,4 +30,37 @@ assert.match(tierHtml,/400 more skill answers to unlock Seasoned Writer/);
 assert.match(tierHtml,/3 of 7 unlocked/);
 assert.match(tierHtml,/reward-tier-bronze is-earned/);
 assert.match(tierHtml,/reward-tier-silver"/);
-console.log('Achievement state and collection tests passed');
+// Focused Home UI assertions, using the actual rendering and navigation functions.
+const hubSource=s.slice(s.indexOf('const hubPrompts='),s.indexOf('function hubEvents('));
+const menuSource=s.slice(s.indexOf('const ssItems='),s.indexOf('const ssMenuPaths='));
+const escaped=x=>String(x??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const hubContext=vm.createContext({hubLibrary:{works:[],loading:false,error:false},cw:{data:{showcased:[]}},cwE:escaped,ssInitials:n=>n[0],discoverCover:()=>'<div>Cover</div>',cwMarked:body=>escaped(body),cwModal:(title,body)=>{hubContext.modal={title,body}},mode:'hub',studioState:{work:null,error:'',loading:false},openStudio:async()=>{hubContext.mode='studio'},studioNew:async genre=>{hubContext.created=genre}});
+vm.runInContext(hubSource+menuSource,hubContext);
+const hubRun=code=>vm.runInContext(code,hubContext);
+for(let n=0;n<=4;n++){
+ hubContext.hubLibrary.works=Array.from({length:n},(_,i)=>({id:i+1,title:'Book '+i,author:'Author'}));
+ const shelf=hubRun('hubPublications()');
+ assert.equal((shelf.match(/class=hub-book type=button/g)||[]).length,n);
+ assert.equal((shelf.match(/class=hub-ghost data-genre/g)||[]).length,Math.min(3,4-n));
+ if(n<4)assert.match(shelf,/data-genre="Mystery"/);
+}
+hubContext.hubLibrary.loading=true;assert.doesNotMatch(hubRun('hubPublications()'),/class=hub-ghost/);
+hubContext.hubLibrary.loading=false;hubContext.hubLibrary.error=true;assert.doesNotMatch(hubRun('hubPublications()'),/class=hub-ghost/);
+const currentWriter={first:'Jed',title:'I Looked Up',body:'The world beyond the window shimmered like a thousand scattered stars. '+ 'A hidden door opened in the clouds. '.repeat(8),writer:true,note:'Excellent imagery.',marks:[],skills:[]};
+const priorWriter={first:'Previous',title:'Earlier challenge',body:'Earlier approved writing.',writer:true,marks:[],skills:[]};
+hubContext.cw.data.showcased=[{...currentWriter,first:'Showcase only',body:'Not a spotlight',writer:false},currentWriter,priorWriter];
+const spotlight=hubRun('hubRecognition(cw.data.showcased.filter(w=>w.writer))');
+assert.match(spotlight,/Jed/);assert.match(spotlight,/I Looked Up/);assert.match(spotlight,/The world beyond the window/);
+assert.match(spotlight,/Previous featured writers/);assert.doesNotMatch(spotlight,/Not a spotlight/);
+assert.match(hubRun('hubRecognition([])'),/Our next featured writer/);
+assert.ok(hubRun('hubWriterExcerpt(cw.data.showcased[1].body)').length<=156);
+hubRun('hubFeaturedWriter(0)');assert.match(hubContext.modal.title,/Jed/);assert.match(hubContext.modal.body,/Excellent imagery/);assert.match(hubContext.modal.body,/hidden door/);
+hubRun('hubFeaturedWriter(1)');assert.match(hubContext.modal.body,/Earlier approved writing/);
+hubRun('hubFeaturedWriter(99)');assert.match(hubContext.modal.title,/Previous/);
+assert.equal(hubRun("ssItems.map(x=>x[0]).join(',')"),',Write,Read,Practise,');
+assert.equal(hubRun("ssItems.flatMap(x=>x[1].map(y=>y[0])).join(',')"),'hub,studio,challenge,discover,bookshelf,skills,paragraphs,notifications,achievements,avatar');
+(async()=>{
+ await hubRun("hubNewWriting('Mystery')");assert.equal(hubContext.created,'Mystery');
+ hubContext.studioState.work={id:2};hubContext.created=null;await hubRun("hubNewWriting('Fantasy')");assert.equal(hubContext.created,null);
+ console.log('Achievement state, grouped menu, spotlight, ghost cover and collection tests passed');
+})().catch(e=>{console.error(e);process.exitCode=1});

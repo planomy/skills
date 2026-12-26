@@ -531,6 +531,15 @@ await empty.run('openStudio(true)')
 assert.equal(empty.run('studioState.work'),null)
 assert.equal(empty.run('studioState.loading'),false)
 assert.deepEqual(empty.calls,['resume','list','author-activity'])
+// Genre prompt drafts are created atomically, under the requesting student only.
+assert.equal(other.genre,'Adventure')
+const genreDraft=resumeUser(2,'new',{genre:'Mystery'}).work
+assert.equal(genreDraft.genre,'Mystery');assert.equal(genreDraft.status,'draft')
+assert.equal(genreDraft.body,'');assert.equal(genreDraft.title,'')
+assert.equal(resumeUser(2,'get',{id:genreDraft.id}).work.genre,'Mystery')
+assert.equal(latest().work,null)
+fails(()=>resumeUser(1,'new',{genre:'Invalid'}),400)
+assert.equal(resumeUser(1,'list').works.filter(w=>w.status==='draft').length,0)
 resumeDb.close()
 console.log('Continue writing passed: draft ordering, student isolation, published books with draft chapters, pending exclusion, Chapter 1 edits and deletion.')
 }
