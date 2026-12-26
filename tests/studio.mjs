@@ -442,5 +442,74 @@ assert(!gemUser(1,'library').hiddenGems.includes(oldest))
 gemsDb.close()
 console.log('Hidden Gems passed: moderated visibility, less-read priority, no private reader counts, different authors, daily rotation, older works, read exclusion and withdrawal.')
 
+
+// Continue writing is private, skips submitted/published work, and resumes the latest editable chapter.
+{
+const resumeDb=new DatabaseSync(':memory:')
+resumeDb.exec("CREATE TABLE students(id INTEGER PRIMARY KEY,name TEXT,verified INTEGER,paused INTEGER); INSERT INTO students VALUES(1,'First',1,0),(2,'Second',1,0)")
+let resumeClock=1000
+const resumeStudio=createStudio(resumeDb,{clock:()=>++resumeClock})
+const resumeUser=(uid,action,params={})=>resumeStudio.studentAction({action,...params},{id:uid})
+const latest=()=>resumeUser(1,'resume')
+const saveResume=(w,title,action='save')=>resumeUser(1,action,{id:w.id,revision:w.revision,title,body:readerBody,genre:'Fantasy',theme:'forest',acknowledged:true}).work
+assert.equal(latest().work,null)
+let draft=saveResume(resumeUser(1,'new').work,'Earlier draft')
+let newer=saveResume(resumeUser(1,'new').work,'Most recent draft')
+const other=resumeUser(2,'new').work
+assert.equal(latest().work.id,newer.id)
+assert.equal(latest().chapterId,0)
+assert.equal(resumeUser(2,'resume').work.id,other.id)
+newer=saveResume(newer,'Most recent draft','submit')
+assert.equal(latest().work.id,draft.id)
+resumeStudio.adminAction({action:'approve',id:newer.id,revision:newer.revision,reviewed:true})
+newer=resumeUser(1,'get',{id:newer.id}).work
+assert.equal(latest().work.id,draft.id)
+const added=resumeUser(1,'chapter-add',{id:newer.id,revision:newer.revision,chapterTitle:'Next chapter'})
+newer=added.work
+assert.equal(latest().work.id,newer.id)
+assert.equal(latest().chapterId,added.chapterId)
+newer=resumeUser(1,'chapter-submit',{id:newer.id,revision:newer.revision,chapterId:added.chapterId,chapterTitle:'Next chapter',body:readerBody,acknowledged:true}).work
+assert.equal(latest().work.id,draft.id)
+const later=resumeUser(1,'chapter-add',{id:draft.id,revision:draft.revision,chapterTitle:'Another chapter'})
+draft=later.work
+assert.equal(latest().chapterId,later.chapterId)
+draft=saveResume(draft,'Edited Chapter 1')
+assert.equal(latest().chapterId,0)
+draft=resumeUser(1,'chapter-save',{id:draft.id,revision:draft.revision,chapterId:later.chapterId,chapterTitle:'Another chapter',body:readerBody}).work
+assert.equal(latest().chapterId,later.chapterId)
+// Drive the actual client entry point against the isolated Studio, without a browser.
+function resumeClient(deviceCopy=false){
+ const key='scribblab-studio-v1:1:recovery-test',data=JSON.stringify({payload:{id:draft.id,body:'Unsaved words'},title:draft.title,savedAt:123})
+ const calls=[]
+ const context=vm.createContext({live:{uid:1},mode:'hub',document:{getElementById:()=>({})},window:{scrollTo:()=>{}},draw:view=>{context.mode=view},clearTimeout:()=>{},localStorage:{length:deviceCopy?1:0,key:()=>key,getItem:()=>data},request:async(_,params)=>{calls.push(params.action);return resumeUser(1,params.action,params)}})
+ vm.runInContext(client,context)
+ return {run:code=>vm.runInContext(code,context),calls}
+}
+const direct=resumeClient()
+await direct.run('openStudio(true)')
+assert.equal(direct.run('studioState.work.id'),draft.id)
+assert.equal(direct.run('studioState.chapter'),later.chapterId)
+assert.deepEqual(direct.calls,['resume'])
+direct.run('studioState.dirty=true;studioChapter().body="Unsaved in memory";mode="hub"')
+await direct.run('openStudio(true)')
+assert.equal(direct.run('studioChapter().body'),'Unsaved in memory')
+assert.deepEqual(direct.calls,['resume'])
+const device=resumeClient(true)
+await device.run('openStudio(true)')
+assert.equal(device.run('studioState.work'),null)
+assert.equal(device.run('studioRecoveryItems().length'),1)
+assert(!device.calls.includes('resume'))
+resumeUser(1,'delete',{id:draft.id,revision:draft.revision})
+assert.equal(latest().work,null)
+assert.equal(resumeUser(2,'resume').work.id,other.id)
+const empty=resumeClient()
+await empty.run('openStudio(true)')
+assert.equal(empty.run('studioState.work'),null)
+assert.equal(empty.run('studioState.loading'),false)
+assert.deepEqual(empty.calls,['resume','list','author-activity'])
+resumeDb.close()
+console.log('Continue writing passed: draft ordering, student isolation, published books with draft chapters, pending exclusion, Chapter 1 edits and deletion.')
+}
+
 db.close()
 console.log('Studio tests passed: private ownership, revision conflicts, moderation, publishing, withdrawal, alias privacy and paused students.')

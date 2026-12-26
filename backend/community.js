@@ -296,7 +296,7 @@ function hubPoints(){
 }
 function hubHero(){
  const first=String(live.name||'').trim().split(/\s+/)[0]||'writer';
- return '<section class="hub-hero hub-welcome has-stimulus"><img class=hub-stimulus alt="" src="/assets/challenge-fallback-v1.webp"><div class=hub-hero-shade></div><div class=hub-hero-content><h1>Write your next book here, '+cwE(first)+'.</h1><div class=hub-hero-actions><button class=hub-hero-button onclick="hubNewWriting()">'+ssIcon('challenge')+' New writing</button><button class=hub-hero-secondary onclick="openDiscover()">Explore publications <span>→</span></button></div></div></section>';
+ return '<section class="hub-hero hub-welcome has-stimulus"><img class=hub-stimulus alt="" src="/assets/challenge-fallback-v1.webp"><div class=hub-hero-shade></div><div class=hub-hero-content><h1>Write your next book here, '+cwE(first)+'.</h1><div class=hub-hero-actions><button class=hub-hero-button onclick="hubNewWriting()">'+ssIcon('challenge')+' New writing</button><button class=hub-hero-secondary onclick="openStudio(true)">Continue writing <span aria-hidden=true>→</span></button></div></div></section>';
 }
 async function hubNewWriting(){await openStudio();if(mode==='studio'&&!studioState.work&&!studioState.error&&!studioState.loading)await studioNew()}
 function hubPublications(){
@@ -1015,12 +1015,21 @@ function studioInstallStyle(){
  if(document.getElementById('studio-style'))return;
  const el=document.createElement('style');el.id='studio-style';el.textContent=STUDIO_CSS+DISCOVER_CSS.replaceAll('#dc-root','#studio-root');document.head.append(el);
 }
-async function openStudio(){
+async function openStudio(resume=false){
  if(!live||live.admin)return;
  studioInstallStyle();
- if(studioState.work&&(studioState.dirty||studioState.inflight||studioState.acting)){draw('studio');return}
+ if(studioState.work&&(studioState.dirty||studioState.inflight||studioState.acting||studioState.conflict)){draw('studio');return}
+ if(studioState.loading&&mode==='studio')return;
  studioResetRecovery();studioState.work=null;studioState.chapter=0;studioState.error='';studioState.loading=true;draw('studio');window.scrollTo(0,0);
- try{const [r,a]=await Promise.all([studioApi('list'),studioApi('author-activity').catch(()=>null)]);studioState.works=r.works;studioState.alias=r.alias;studioState.activity=a?.activity||null}
+ try{
+  // Recovery copies take priority over opening an older server-saved draft.
+  if(resume&&!studioRecoveryItems().length){
+   const r=await studioApi('resume');
+   if(mode!=='studio')return;
+   if(r.work){studioState.alias=r.alias;studioState.work=r.work;studioState.chapter=r.chapterId;studioState.dirty=false;studioState.conflict=false;studioState.status='';return}
+  }
+  const [r,a]=await Promise.all([studioApi('list'),studioApi('author-activity').catch(()=>null)]);studioState.works=r.works;studioState.alias=r.alias;studioState.activity=a?.activity||null
+ }
  catch(e){studioState.error=e.message}
  finally{studioState.loading=false;studioDraw()}
 }

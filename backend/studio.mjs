@@ -351,6 +351,16 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
     sql("UPDATE studio_profiles SET approved=NULL,status='draft',revision=revision+1,updated_at=? WHERE student=?").run(clock(),uid)
     return {profile:profile(uid)}
    }
+   case 'resume':{
+    // A book can have private draft chapters even after its opening chapter is published.
+    const row=sql("SELECT w.* FROM studio_works w WHERE w.student=? AND (w.status='draft' OR EXISTS(SELECT 1 FROM studio_chapters c WHERE c.work=w.id AND c.status='draft')) ORDER BY w.updated_at DESC,w.id DESC LIMIT 1").get(uid)
+    if(!row)return {work:null,chapterId:0}
+    const chapter=sql("SELECT id,updated_at FROM studio_chapters WHERE work=? AND status='draft' ORDER BY updated_at DESC,id DESC LIMIT 1").get(row.id)
+    // Chapter edits also touch the parent book, so use saved root versions to distinguish an actual Chapter 1 edit.
+    const rootSaved=chapter&&row.status==='draft'?sql('SELECT MAX(saved_at) AS at FROM studio_versions WHERE student=? AND work=? AND chapter=0').get(uid,row.id).at:null
+    const chapterId=chapter&&(row.status!=='draft'||rootSaved===null||chapter.updated_at>=rootSaved)?chapter.id:0
+    return {work:workEntry(row),chapterId,alias:alias(uid)}
+   }
    case 'list':purgeTrash();return list(uid)
    case 'history':case 'version-preview':case 'version-restore':{
     const row=own(uid,b.id),c=b.chapterId?ownChapter(row,b.chapterId):null,args=[uid,row.id,c?.id||0]
