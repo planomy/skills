@@ -9,9 +9,11 @@ const safeId=x=>Number.isSafeInteger(x)&&x>0
 const validRevision=x=>Number.isSafeInteger(x)&&x>=0
 const text=(x,max)=>typeof x==='string'&&x.length<=max
 const words=s=>(s.trim().match(/\S+/gu)||[]).length
-const hasCover=r=>!!(r.has_cover||r.cover)
-const publicEntry=r=>({hasCover:hasCover(r),id:r.id,title:r.title,body:r.body,genre:r.genre,theme:r.theme,author:r.alias,publishedAt:r.published_at})
-const privateEntry=r=>({hasCover:hasCover(r),id:r.id,title:r.title,body:r.body,genre:r.genre,theme:r.theme,status:r.status,revision:r.revision,updatedAt:r.updated_at,publishedAt:r.published_at,note:r.note})
+const validCoverTemplate=x=>Number.isInteger(x)&&x>=1&&x<=100
+const templateField=r=>validCoverTemplate(r.cover_template)?{coverTemplate:r.cover_template}:{}
+const hasCover=r=>!!(r.has_cover||r.cover||validCoverTemplate(r.cover_template))
+const publicEntry=r=>({hasCover:hasCover(r),...templateField(r),id:r.id,title:r.title,body:r.body,genre:r.genre,theme:r.theme,author:r.alias,publishedAt:r.published_at})
+const privateEntry=r=>({hasCover:hasCover(r),...templateField(r),id:r.id,title:r.title,body:r.body,genre:r.genre,theme:r.theme,status:r.status,revision:r.revision,updatedAt:r.updated_at,publishedAt:r.published_at,note:r.note})
 export const profileFields=['genre','favourite','superpower','inspiration','world','project','threeWords','bio']
 export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
  db.exec(`
@@ -80,6 +82,7 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
  CREATE INDEX IF NOT EXISTS studio_status ON studio_works(status,published_at DESC);
  `)
  if(!db.prepare('PRAGMA table_info(studio_works)').all().some(c=>c.name==='cover'))db.exec('ALTER TABLE studio_works ADD COLUMN cover BLOB')
+ if(!db.prepare('PRAGMA table_info(studio_works)').all().some(c=>c.name==='cover_template'))db.exec('ALTER TABLE studio_works ADD COLUMN cover_template INTEGER')
  for(const column of ['chapter_title','public_chapter_title'])if(!db.prepare('PRAGMA table_info(studio_works)').all().some(c=>c.name===column))db.exec("ALTER TABLE studio_works ADD COLUMN "+column+" TEXT NOT NULL DEFAULT ''")
  const sql=q=>db.prepare(q)
  const chapterEntry=r=>({id:r.id,position:r.position,title:r.title,body:r.body,status:r.status,revision:r.revision,updatedAt:r.updated_at,publishedAt:r.published_at,note:r.note})
@@ -214,10 +217,10 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
   check(safeId(id),'Author not found.',404)
   const r=sql("SELECT w.student,a.alias,p.approved FROM studio_works w JOIN students s ON s.id=w.student JOIN studio_aliases a ON a.student=w.student LEFT JOIN studio_profiles p ON p.student=w.student WHERE w.id=? AND w.status='published' AND s.verified=1 AND s.paused=0").get(id)
   check(r,'Author not found.',404)
-  const works=sql("SELECT id,title,genre,theme,published_at,cover IS NOT NULL AS has_cover FROM studio_works WHERE student=? AND status='published' ORDER BY published_at DESC,id DESC").all(r.student).map(w=>{const out=publicEntry({...w,alias:r.alias});delete out.body;return out})
+  const works=sql("SELECT id,title,genre,theme,published_at,cover_template,cover IS NOT NULL AS has_cover FROM studio_works WHERE student=? AND status='published' ORDER BY published_at DESC,id DESC").all(r.student).map(w=>{const out=publicEntry({...w,alias:r.alias});delete out.body;return out})
   return {author:r.alias,avatar:avatar(r.student),answers:r.approved?JSON.parse(r.approved):null,works}
  }
- function list(uid){return {alias:alias(uid),works:sql('SELECT id,title,genre,theme,status,revision,updated_at,published_at,note,cover IS NOT NULL AS has_cover FROM studio_works WHERE student=? ORDER BY updated_at DESC,id DESC').all(uid).map(r=>({...privateEntry(r),chapterCount:1+sql('SELECT count(*) n FROM studio_chapters WHERE work=?').get(r.id).n,pendingChapters:sql("SELECT count(*) n FROM studio_chapters WHERE work=? AND status='pending'").get(r.id).n}))}}
+ function list(uid){return {alias:alias(uid),works:sql('SELECT id,title,genre,theme,status,revision,updated_at,published_at,note,cover_template,cover IS NOT NULL AS has_cover FROM studio_works WHERE student=? ORDER BY updated_at DESC,id DESC').all(uid).map(r=>({...privateEntry(r),chapterCount:1+sql('SELECT count(*) n FROM studio_chapters WHERE work=?').get(r.id).n,pendingChapters:sql("SELECT count(*) n FROM studio_chapters WHERE work=? AND status='pending'").get(r.id).n}))}}
  // Existing Discover demo bank: six reactions, eight fixed encouraging phrases. IDs are stable.
  const reactionCount=6,messageCount=8
  function published(id){
@@ -296,7 +299,7 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
  function library(latest=false,{follower=null,id=null,viewer=null,shelf=null}={}){
   const where=id!==null?' AND w.id=?':shelf!==null?' AND EXISTS(SELECT 1 FROM studio_reader_activity x WHERE x.reader=? AND x.work=w.id AND x.listed=1)':follower!==null?' AND EXISTS(SELECT 1 FROM studio_follows f WHERE f.follower=? AND f.author=w.student)':'';
   const order=latest?"w.published_at":"MAX(w.published_at,COALESCE((SELECT MAX(c.published_at) FROM studio_chapters c WHERE c.work=w.id AND c.status='published'),0))";
-  const query=sql(`SELECT w.student,w.id,w.title,${latest?'':'w.body,'}w.genre,w.theme,w.published_at,a.alias,w.cover IS NOT NULL AS has_cover
+  const query=sql(`SELECT w.student,w.id,w.title,${latest?'':'w.body,'}w.genre,w.theme,w.published_at,a.alias,w.cover_template,w.cover IS NOT NULL AS has_cover
     FROM studio_works w JOIN studio_aliases a ON a.student=w.student JOIN students s ON s.id=w.student
     WHERE w.status='published' AND s.verified=1 AND s.paused=0${where} ORDER BY ${order} DESC,w.id DESC LIMIT ${latest?4:shelf!==null?250:100}`)
   const rows=id!==null?query.all(id):shelf!==null?query.all(shelf):follower!==null?query.all(follower):query.all()
@@ -304,7 +307,7 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
   const hiddenGems=allDiscover?hiddenGemIds(viewer):null
   // Gems can be older than the main library's 100 most recent books.
   if(hiddenGems){
-   const have=new Set(rows.map(r=>r.id)),extra=sql(`SELECT w.student,w.id,w.title,w.body,w.genre,w.theme,w.published_at,a.alias,w.cover IS NOT NULL AS has_cover
+   const have=new Set(rows.map(r=>r.id)),extra=sql(`SELECT w.student,w.id,w.title,w.body,w.genre,w.theme,w.published_at,a.alias,w.cover_template,w.cover IS NOT NULL AS has_cover
     FROM studio_works w JOIN studio_aliases a ON a.student=w.student JOIN students s ON s.id=w.student
     WHERE w.id=? AND w.status='published' AND s.verified=1 AND s.paused=0`)
    for(const gem of hiddenGems)if(!have.has(gem)){const row=extra.get(gem);if(row){rows.push(row);have.add(gem)}}
@@ -413,7 +416,7 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
      }else{
       check(sql('SELECT count(*) n FROM studio_works WHERE student=?').get(uid).n<30,'You have reached the 30-piece Studio limit.',409)
       const r=data.work
-      sql("INSERT INTO studio_works(id,student,title,body,genre,theme,status,revision,updated_at,note,cover,chapter_title,public_chapter_title) VALUES(?,?,?,?,?,?,'draft',?,?,?,?,?,?)").run(r.id,uid,r.title,r.body,r.genre,r.theme,r.revision+1,clock(),r.note,r.cover?Buffer.from(r.cover,'base64'):null,r.chapter_title,r.public_chapter_title)
+      sql("INSERT INTO studio_works(id,student,title,body,genre,theme,status,revision,updated_at,note,cover,chapter_title,public_chapter_title,cover_template) VALUES(?,?,?,?,?,?,'draft',?,?,?,?,?,?,?)").run(r.id,uid,r.title,r.body,r.genre,r.theme,r.revision+1,clock(),r.note,r.cover?Buffer.from(r.cover,'base64'):null,r.chapter_title,r.public_chapter_title,r.cover_template??null)
       for(const c of data.chapters)sql("INSERT INTO studio_chapters(id,work,position,title,body,status,revision,updated_at,note) VALUES(?,?,?,?,?,'draft',?,?,?)").run(c.id,r.id,c.position,c.title,c.body,c.revision+1,clock(),c.note)
      }
      sql('DELETE FROM studio_trash WHERE id=?').run(t.id)
@@ -474,12 +477,14 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
    case 'create':{
     const prior=creationReceipt(uid,b);if(prior)return prior
     check(text(b.title,100)&&text(b.body,20000)&&studioGenres.includes(b.genre)&&studioThemes.includes(b.theme)&&text(b.chapterTitle??'',100),'Check the title, genre, cover and writing length.')
-    const cover=b.image==null?null:cleanCover(b.image)
-    check(b.title.trim()||b.body.trim()||cover,'Add a title, writing or a cover before saving.')
+    const cover=b.image==null?null:cleanCover(b.image),template=b.coverTemplate??null
+    check(template===null||validCoverTemplate(template),'Choose a valid book cover.')
+    check(!template||!cover,'Choose one book cover.')
+    check(b.title.trim()||b.body.trim()||cover||template,'Add a title, writing or a cover before saving.')
     check(sql('SELECT count(*) n FROM studio_works WHERE student=?').get(uid).n<30,'You have reached the 30-piece Studio limit.',409)
     const id=transact(()=>{
      alias(uid)
-     const id=Number(sql('INSERT INTO studio_works(student,title,body,genre,theme,chapter_title,cover,revision,updated_at) VALUES(?,?,?,?,?,?,?,1,?)').run(uid,b.title.trim(),b.body,b.genre,b.theme,(b.chapterTitle||'').trim(),cover,clock()).lastInsertRowid)
+     const id=Number(sql('INSERT INTO studio_works(student,title,body,genre,theme,chapter_title,cover,cover_template,revision,updated_at) VALUES(?,?,?,?,?,?,?,?,1,?)').run(uid,b.title.trim(),b.body,b.genre,b.theme,(b.chapterTitle||'').trim(),cover,template,clock()).lastInsertRowid)
      version(own(uid,id));recordCreation(uid,b,id,0);return id
     })
     return {work:workEntry(own(uid,id)),chapterId:0}
@@ -495,7 +500,7 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
    case 'cover':{
     const row=own(uid,b.id);current(row,b);check(row.status==='draft','Only drafts can be edited.',409)
     const cover=b.image===null?null:cleanCover(b.image)
-    sql('UPDATE studio_works SET cover=?,updated_at=?,revision=revision+1 WHERE id=?').run(cover,clock(),row.id)
+    sql('UPDATE studio_works SET cover=?,cover_template=NULL,updated_at=?,revision=revision+1 WHERE id=?').run(cover,clock(),row.id)
     return {work:workEntry(own(uid,row.id))}
    }
    case 'save':case 'submit':{
@@ -508,9 +513,12 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
      check(b.acknowledged===true,'Confirm that your writing does not contain personal or contact information.')
     }
     const status=b.action==='submit'?'pending':'draft'
-    if(Object.hasOwn(b,'image'))check(b.acknowledged===true,'Confirm there are no real names or personal details.')
-    const cover=Object.hasOwn(b,'image')?(b.image===null?null:cleanCover(b.image)):row.cover
-    transact(()=>{version(row);sql('UPDATE studio_works SET title=?,body=?,genre=?,theme=?,chapter_title=?,cover=?,status=?,updated_at=?,revision=revision+1 WHERE id=?').run(title,body,b.genre,b.theme,(b.chapterTitle??row.chapter_title).trim(),cover,status,clock(),row.id);version(own(uid,row.id));if(b.action==='save')recordReceipt(row,b)})
+    if(Object.hasOwn(b,'image')||Object.hasOwn(b,'coverTemplate'))check(b.acknowledged===true,'Confirm there are no real names or personal details.')
+    const template=Object.hasOwn(b,'coverTemplate')?b.coverTemplate:Object.hasOwn(b,'image')?null:row.cover_template
+    check(template===null||validCoverTemplate(template),'Choose a valid book cover.')
+    check(!template||b.image==null,'Choose one book cover.')
+    const cover=template?null:Object.hasOwn(b,'image')?(b.image===null?null:cleanCover(b.image)):row.cover
+    transact(()=>{version(row);sql('UPDATE studio_works SET title=?,body=?,genre=?,theme=?,chapter_title=?,cover=?,cover_template=?,status=?,updated_at=?,revision=revision+1 WHERE id=?').run(title,body,b.genre,b.theme,(b.chapterTitle??row.chapter_title).trim(),cover,template,status,clock(),row.id);version(own(uid,row.id));if(b.action==='save')recordReceipt(row,b)})
     return {work:workEntry(own(uid,row.id))}
    }
    case 'withdraw':{

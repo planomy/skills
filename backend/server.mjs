@@ -148,6 +148,7 @@ const questionSet=id=>id>=2000000?2:1
 const app=readFileSync('index.html','utf8')
 const certificateArtwork=readFileSync('backend/certificate-navy-gold-v1.png')
 const brandingAssets=new Map([
+ ...['mystery','fantasy','adventure','science','mixed'].map(key=>['/assets/writing-covers-'+key+'-v1.webp',{type:'image/webp',bytes:readFileSync('backend/writing-covers-'+key+'-v1.webp')}]),
  ...['midnight-express','last-guardian','map-of-nowhere','school-without-bells','robot-who-hated-tidying','small-things','seventh-door','postcard-from-mars'].map(key=>['/assets/exemplar-'+key+'-v1.webp',{type:'image/webp',bytes:readFileSync('backend/exemplar-'+key+'-v1.webp')}]),
  ['/assets/challenge-fallback-v1.webp',{type:'image/webp',bytes:readFileSync('backend/challenge-fallback-v1.webp')}],
  ['/assets/landing-lab-v1.webp',{type:'image/webp',bytes:readFileSync('backend/landing-lab-v1.webp')}],

@@ -874,7 +874,7 @@ async function openDiscover(publicationId=null,chapterPosition=null,scope='all')
 }
 function openBookshelf(){return openDiscover(null,null,'bookshelf')}
 const studioCoverUrl=w=>'/api/studio-cover/'+Number(w.id)+'.png?v='+Number(w.revision||0);
-function discoverCover(b){if(!b.real&&b.sampleCover)return '<div class="dc-cover dc-upload" aria-hidden="true"><img src="'+cwE(b.sampleCover)+'" alt="" loading="lazy"></div>';if(b.hasCover&&Number.isSafeInteger(b.id)&&b.id>0)return '<div class="dc-cover dc-upload" aria-hidden="true"><img src="'+studioCoverUrl(b)+'" alt="" loading="lazy"></div>';return '<div class="dc-cover dc-'+b.theme+'" aria-hidden="true"><span class=dc-cover-symbol>'+cwE(b.symbol)+'</span><span class=dc-cover-title>'+cwE(b.title)+'</span><span class=dc-cover-author>'+cwE(b.author)+'</span></div>'}
+function discoverCover(b){if(b.coverTemplate&&typeof studioTemplateCover==='function')return studioTemplateCover(b.coverTemplate,b.title,b.author);if(!b.real&&b.sampleCover)return '<div class="dc-cover dc-upload" aria-hidden="true"><img src="'+cwE(b.sampleCover)+'" alt="" loading="lazy"></div>';if(b.hasCover&&Number.isSafeInteger(b.id)&&b.id>0)return '<div class="dc-cover dc-upload" aria-hidden="true"><img src="'+studioCoverUrl(b)+'" alt="" loading="lazy"></div>';return '<div class="dc-cover dc-'+b.theme+'" aria-hidden="true"><span class=dc-cover-symbol>'+cwE(b.symbol)+'</span><span class=dc-cover-title>'+cwE(b.title)+'</span><span class=dc-cover-author>'+cwE(b.author)+'</span></div>'}
 function discoverCard(b,featured=false){
  const i=discoverBooks.indexOf(b),r=b.reading,shelf=discoverState.scope==='bookshelf'
  const card='<button type=button class=dc-book onclick="discoverRead('+i+')">'+discoverCover(b)+'<span class=dc-card-info><span class=dc-card-title>'+cwE(b.title)+'</span><small>'+cwE(b.author)+' · '+cwE(b.genre)+(b.real?' · Student publication'+((b.chapterCount||1)>1?' · '+b.chapterCount+' chapters':''):' · Sample')+'</small>'+(featured?'<span class=dc-excerpt>'+cwE(b.body.split('\n\n')[0])+'</span>':'')+(shelf&&r?.started?'<span class=dc-reading-note>'+cwE(r.finished?'Finished reading':r.newChapter?'New chapter available':'Continue · Chapter '+r.position+' of '+r.latestPosition)+'</span>':'')+'<span class=dc-read>'+(shelf&&r?.started&&!r.finished?'Continue reading →':'Read →')+'</span></span></button>'
@@ -976,10 +976,34 @@ const DISCOVER_CSS="#student-shell-nav .dc-menu-icon{display:grid;place-items:ce
 const studioGenres=['Adventure','Fantasy','Mystery','Humour','Poetry','Persuasive','Science fiction','Other'];
 const studioThemes=[['midnight','Midnight','☾'],['forest','Forest','✦'],['sun','Golden','!'],['ocean','Ocean','◇'],['berry','Berry','⚙'],['dusk','Dusk','❋'],['violet','Violet','Ⅶ'],['ember','Ember','✺'],["storm","Storm","ϟ"],["rose","Rose","✿"],["gold","Gilded","♛"],["glacier","Glacier","❄"],["space","Galaxy","✧"],["desert","Desert","△"],["jungle","Jungle","❋"],["noir","Noir","◐"],["coral","Coral","≈"],["electric","Electric","↯"],["lavender","Lavender","✾"],["crimson","Crimson","◆"],["teal","Lagoon","◈"],["copper","Copper","✦"],["slate","Slate","○"],["verdant","Meadow","✳"]];
 const studioState={works:[],activity:null,alias:'',work:null,loading:false,error:'',status:'',dirty:false,conflict:false,timer:null,inflight:null,seq:0,acting:false,chapter:0,attempt:null,key:null,local:false,started:0,retries:0,coverChange:undefined,firstTitle:undefined};
+// Original curated story-cover artwork; IDs are stable and stored, not duplicated per child.
+const studioCoverSheets=[["Mystery","mystery",["The Forbidden Door","The Clock That Stopped","The Missing Lighthouse","The Library at Midnight","The Letter in the Floorboards","The House With No Windows","The Secret of Platform Nine","The Silent Suitcase","A Footprint in the Snow","The Vanishing Violin","The Map Under the Bed","The Key in the Rain","The Last Train Home","The Empty Portrait","The Mystery of Room 13","The Whispering Bell","The Case of the Silver Feather","The Unmarked Envelope","The Shadow in the Attic","The Hidden Staircase"]],["Fantasy","fantasy",["The Dragon in My Pocket","The Paper Kingdom","The Island Above the Clouds","The Moon’s Apprentice","The Forest of Lost Wishes","The Girl Who Spoke to Stars","The Crown of Thorns and Gold","The Last Spell","The Secret of the Glass Castle","The River That Ran Backwards","The Fox and the Silver Moon","The Castle on the Whale","The Forgotten Garden","The Little Giant","The Mountain That Walked","The Wish Collector","The Lantern of Dreams","The Enchanted Tailor","The City Beneath the Roots","When the Sky Turned Green"]],["Adventure","adventure",["The Edge of the Map","The Lost Valley","The River of Gold","Beyond the Last Mountain","Shipwrecked!","The Race Against the Storm","The Compass That Lied","The Treasure Beneath the Tide","The Wildest Road","Into the Blue","The Forgotten Expedition","The Secret Island","The Bridge to Nowhere","The Boy Who Followed the Wind","Escape from the Glacier","The Cave of Echoes","The Journey Home","The Desert of Hidden Cities","The Mountain of the Sun","The Wooden Submarine"]],["Science fiction","science",["The Last Human","A Postcard from Saturn","The Robot Who Dreamed","The Door to Tomorrow","The Girl Who Stole Gravity","The Other Earth","The Moon Station","The Timekeeper","The Planet with Two Suns","The Alien in the Garden Shed","The Signal from Nowhere","The City of Tomorrow","The Pocket Universe","The Midnight Rocket","The Day the Machines Slept","The Worst Superhero Ever","The Penguin Principal","My Teacher Is a Time Traveller","The Invisible Homework","The Great Biscuit Heist"]],["Humour","mixed",["The Day My Dog Became Mayor","The Great Sock Escape","The Duck Who Hated Water","The Lunchbox of Doom","How to Train Your Grandma","The Extremely Unlucky Wizard","The World’s Smallest Giant","The Homework-Eating Hamster","The Cat Who Ran the School","The Most Boring Adventure Ever","The Footsteps Upstairs","The Forgotten Doll","The House at the End of the Lane","The Mirror That Blinked","The Thing Under the Stairs","The Midnight Visitor","The Graveyard of Broken Toys","The Tree That Remembered","The Door That Knocked Back","The Fog That Followed Me"]]];
+const studioCoverTemplates=studioCoverSheets.flatMap(([genre,sheet,titles],si)=>titles.map((title,i)=>({id:si*20+i+1,title,sheet,cell:i,genre:sheet==='science'&&i>=15?'Humour':sheet==='mixed'&&i>=10?'Spooky':genre})));
+const studioTemplate=id=>studioCoverTemplates.find(c=>c.id===id);
+const studioGallery={open:false,genre:'All'};
+function studioTemplateCover(id,title,author='',review=false,gallery=false){
+ const t=studioTemplate(id);if(!t)return '';
+ const type=t.genre==='Science fiction'?'science':t.genre.toLowerCase(),index=t.cell;
+ return '<div class="st-template-cover st-template-'+type+' st-template-type-'+(id%3)+(review?' st-template-review':'')+'"'+(review?'':' aria-hidden=true')+'><img '+(review?'id=st-review-cover ':'')+'src="/assets/writing-covers-'+t.sheet+'-v1.webp" alt="" '+(review?'':'loading=lazy ')+'style="left:-'+(index%4*100)+'%;top:-'+(Math.floor(index/4)*100)+'%"><span class=st-template-shade></span><span class="st-template-title'+(title.length>30?' st-template-long':'')+'">'+cwE(title||'Untitled')+'</span><span class=st-template-author>'+cwE(author)+'</span></div>'
+}
+function studioGalleryOpen(){if(studioState.loading||studioState.acting||studioState.work)return;studioGallery.open=true;studioGallery.genre='All';studioDraw();window.scrollTo(0,0)}
+function studioGalleryClose(){studioGallery.open=false;studioDraw();window.scrollTo(0,0)}
+function studioGalleryFilter(genre){if(!['All',...new Set(studioCoverTemplates.map(t=>t.genre))].includes(genre))return;studioGallery.genre=genre;studioDraw()}
+function studioGalleryView(){
+ const genres=['All','Mystery','Fantasy','Adventure','Science fiction','Humour','Spooky'],covers=studioCoverTemplates.filter(t=>studioGallery.genre==='All'||t.genre===studioGallery.genre);
+ return '<div id=studio-root class=st-gallery><div class=st-gallery-head><button type=button onclick="studioGalleryClose()">← My Studio</button><h1>Your Story Awaits</h1><p>Choose a cover, then imagine the story behind it.</p></div><div class=st-gallery-filters aria-label="Filter book covers">'+genres.map(g=>'<button type=button data-genre="'+cwE(g)+'" aria-pressed="'+(studioGallery.genre===g)+'" onclick="studioGalleryFilter(this.dataset.genre)">'+cwE(g)+'</button>').join('')+'<span role=status>'+covers.length+' covers</span></div><div class=st-gallery-grid>'+covers.map(t=>'<button type=button class=st-gallery-book aria-label="'+cwE('Write '+t.title)+'" onclick="studioChooseCover('+t.id+')">'+studioTemplateCover(t.id,t.title,'',false,true)+'</button>').join('')+'</div></div>'
+}
+async function studioChooseCover(id){
+ const t=studioTemplate(id);if(!t||studioState.loading||studioState.acting||studioState.work)return;
+ studioGallery.open=false;await studioNew(t.genre==='Spooky'?'Mystery':t.genre);
+ const w=studioState.work;if(!w)return;
+ w.title=t.title;w.coverTemplate=t.id;w.hasCover=true;studioPanelState.cover=true;
+ studioState.dirty=true;studioStatus('Unsaved story — click Save draft when ready.');studioDraw();window.scrollTo(0,0);document.getElementById('st-body')?.focus()
+}
 const studioApi=(action,data={})=>request('studio',{action,...data});
 const studioWords=s=>(s.trim().match(/\S+/gu)||[]).length;
 const studioLabel=s=>({draft:'Private draft',pending:'Awaiting review',published:'Published'}[s]||s);
-const studioBook=w=>({id:w.id,revision:w.revision,hasCover:w.hasCover,title:w.title||'Untitled',author:studioState.alias,theme:w.theme,symbol:studioThemes.find(x=>x[0]===w.theme)?.[2]||'✦'});
+const studioBook=w=>({id:w.id,revision:w.revision,hasCover:w.hasCover,coverTemplate:w.coverTemplate,title:w.title||'Untitled',author:studioState.alias,theme:w.theme,symbol:studioThemes.find(x=>x[0]===w.theme)?.[2]||'✦'});
 function studioDraw(){if(mode==='studio')draw('studio')}
 function studioStatus(message){studioState.status=message;const el=document.getElementById('studio-status');if(el)el.textContent=message}
 const studioRecoveryPrefix=()=>live?.uid&&!live.admin?'scribblab-studio-v1:'+live.uid+':':'';
@@ -1026,7 +1050,7 @@ async function studioRecover(i){
   }
   if(!result){
    if(!confirm('The original may have changed or been deleted. Recover this writing as a separate private draft?'))return;
-   result=await studioApi('create',{id:0,revision:0,title:((p.chapterId?item.title+' — '+(p.chapterTitle||'Chapter'):p.title||item.title)+' (recovered)').slice(0,100),body:p.body,genre:p.genre||item.genre||'Adventure',theme:p.theme||item.theme||'midnight',chapterTitle:p.chapterTitle||'',...(p.image!=null?{image:p.image}:{}),saveId:studioUnique(),acknowledged:true});
+   result=await studioApi('create',{id:0,revision:0,title:((p.chapterId?item.title+' — '+(p.chapterTitle||'Chapter'):p.title||item.title)+' (recovered)').slice(0,100),body:p.body,genre:p.genre||item.genre||'Adventure',theme:p.theme||item.theme||'midnight',chapterTitle:p.chapterTitle||'',...(p.image!=null?{image:p.image}:{}),...(p.coverTemplate?{coverTemplate:p.coverTemplate}:{}),saveId:studioUnique(),acknowledged:true});
   }
   localStorage.removeItem(item.key);studioResetEditor();studioState.work=result.work;studioState.chapter=result.chapterId||((p.chapterId>0&&result.work.id===p.id)?p.chapterId:0);studioState.dirty=false;studioState.conflict=false;studioStatus('Recovered and saved privately.');
  }catch(e){alert(e.message+' Your device copy has not been discarded.')}finally{studioState.acting=false;studioDraw()}
@@ -1046,7 +1070,7 @@ async function openStudio(resume=false){
  studioInstallStyle();
  if(studioState.work&&(studioState.dirty||studioState.inflight||studioState.acting||studioState.conflict)){draw('studio');return}
  if(studioState.loading&&mode==='studio')return;
- studioResetEditor();studioState.work=null;studioState.chapter=0;studioState.error='';studioState.loading=true;draw('studio');window.scrollTo(0,0);
+ studioGallery.open=false;studioResetEditor();studioState.work=null;studioState.chapter=0;studioState.error='';studioState.loading=true;draw('studio');window.scrollTo(0,0);
  try{
   // Recovery copies take priority over opening an older server-saved draft.
   if(resume&&!studioRecoveryItems().length){
@@ -1071,12 +1095,13 @@ function studioAuthorActivity(){
 }
 function studioView(){
  if(studioState.work)return studioEditor();
- return '<div id="studio-root"><section class=st-hero><div><h1>My Studio</h1><p>Let your imagination run wild.</p>'+(studioState.alias?'<p class=st-alias>Pen name: <b>'+cwE(studioState.alias)+'</b></p>':'')+'</div><div class=author-hero-actions><button type=button class=st-new onclick="authorEditOpen()" '+(studioState.loading?'disabled':'')+'>My author profile</button><button type=button class=st-new onclick="studioTrashOpen()">Recycle bin</button><button class=st-new onclick="studioNew()" '+(studioState.loading?'disabled':'')+'>+ New writing</button></div></section>'+
+ if(studioGallery.open)return studioGalleryView();
+ return '<div id="studio-root"><section class=st-hero><div><h1>My Studio</h1><p>Let your imagination run wild.</p>'+(studioState.alias?'<p class=st-alias>Pen name: <b>'+cwE(studioState.alias)+'</b></p>':'')+'</div><div class=author-hero-actions><button type=button class=st-new onclick="authorEditOpen()" '+(studioState.loading?'disabled':'')+'>My author profile</button><button type=button class=st-new onclick="studioTrashOpen()">Recycle bin</button><button type=button class=st-new onclick="studioGalleryOpen()" '+(studioState.loading?'disabled':'')+'>Choose a cover</button><button type=button class=st-new onclick="studioNew()" '+(studioState.loading?'disabled':'')+'>+ New writing</button></div></section>'+
  studioRecoveryPanel()+(!studioState.loading&&!studioState.error?studioAuthorActivity():'')+(studioState.loading?'<p role=status>Loading your writing…</p>':studioState.error?'<p role=alert>'+cwE(studioState.error)+'</p><button onclick="openStudio()">Retry</button>':studioState.works.length?['draft','pending','published'].map(status=>{const list=studioState.works.filter(w=>w.status===status);return list.length?'<section><h2>'+({draft:'My drafts',pending:'Awaiting review',published:'My publications'}[status])+'</h2><div class=st-grid>'+list.map(studioCard).join('')+'</div></section>':''}).join(''):'<section class=st-empty><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7C9 4 5 4 2 5v15c4-1 7-1 10 2 3-3 6-3 10-2V5c-3-1-7-1-10 2z M12 7v15"/></svg><h2>No writing yet</h2><p>Create your first piece using + New writing.</p></section>')+'</div>'
 }
 async function studioNew(genre='Adventure'){
  if(studioState.loading||studioState.acting||studioState.work)return;
- studioResetEditor();studioResetPanels();studioState.work={id:0,revision:0,title:'',body:'',genre:studioGenres.includes(genre)?genre:'Adventure',theme:'midnight',status:'draft',hasCover:false,chapters:[],chapterTitle:'',note:''};
+ studioGallery.open=false;studioResetEditor();studioResetPanels();studioState.work={id:0,revision:0,title:'',body:'',genre:studioGenres.includes(genre)?genre:'Adventure',theme:'midnight',status:'draft',hasCover:false,chapters:[],chapterTitle:'',note:''};
  studioState.chapter=0;studioState.status='Not saved. Click Save draft to keep your writing.';studioState.conflict=false;studioState.dirty=false;studioDraw()
 }
 async function studioOpen(id){
@@ -1280,7 +1305,7 @@ async function studioPrepareCover(file){
 async function studioChangeCover(file){
  const w=studioState.work;if(!w||w.status!=='draft'||studioState.acting||studioState.conflict)return;
  studioState.acting=true;studioStatus(file?'Preparing cover…':'Removing cover…');studioLock();
- try{studioState.coverChange=file?await studioPrepareCover(file):null;w.hasCover=!!studioState.coverChange;studioState.dirty=true;studioStatus('Unsaved cover — click Save draft.')}
+ try{studioState.coverChange=file?await studioPrepareCover(file):null;w.coverTemplate=null;w.hasCover=!!studioState.coverChange;studioState.dirty=true;studioStatus('Unsaved cover — click Save draft.')}
  catch(e){studioStatus(e.message)}
  finally{studioState.acting=false;studioDraw()}
 }
@@ -1292,7 +1317,7 @@ function studioEdit(field,value){
  const count=document.getElementById('st-count');if(count)count.textContent=studioWords((c||w).body)+' words';
  if(!c&&(field==='title'||field==='theme')){const cover=document.getElementById('st-cover-preview');if(cover)cover.innerHTML=studioCoverPreview(w);document.querySelectorAll('#studio-root .st-palette button').forEach(b=>b.setAttribute('aria-pressed',String(b.classList.contains('dc-'+w.theme))))}
 }
-function studioPayload(w){return {id:w.id,revision:w.revision,title:w.title,body:w.body,genre:w.genre,theme:w.theme,chapterTitle:w.chapterTitle||''}}
+function studioPayload(w){return {id:w.id,revision:w.revision,title:w.title,body:w.body,genre:w.genre,theme:w.theme,chapterTitle:w.chapterTitle||'',...(w.coverTemplate!==undefined?{coverTemplate:w.coverTemplate}:{})}}
 async function studioSave(){
  if(studioState.inflight)return studioState.inflight;
  const w=studioState.work,c=studioChapter();if(!w||(c||w).status!=='draft'||!studioState.dirty)return true;
@@ -1308,7 +1333,7 @@ async function studioSave(){
    if(changed){
     w.id=result.work.id;w.revision=result.work.revision;w.updatedAt=result.work.updatedAt;
     if(c){const saved=result.work.chapters?.find(x=>x.id===selected);if(saved){c.id=saved.id;c.revision=saved.revision;studioState.chapter=c.id}studioState.firstTitle=undefined}
-    else if(studioState.coverChange===snapshot.image){studioState.coverChange=undefined;w.hasCover=result.work.hasCover}
+    else if(studioState.coverChange===snapshot.image){studioState.coverChange=undefined;w.hasCover=result.work.hasCover;w.coverTemplate=result.work.coverTemplate}
    }else{studioState.work=result.work;studioState.chapter=selected;studioState.coverChange=undefined;studioState.firstTitle=undefined}
    studioClearJournal();studioState.dirty=changed;studioStatus(changed?'Unsaved changes — click Save draft.':'Saved privately.');
    return !changed
@@ -1531,7 +1556,7 @@ async function studioReviewOpen(){
 }
 function studioReviewRender(first=false){
  const w=studioReview.works.find(x=>x.reviewKey===studioReview.selected);
- const inner='<div class=studio-admin>'+(studioReview.error?'<p role=alert>'+cwE(studioReview.error)+'</p>':'')+(studioReview.busy?'<p role=status>Loading…</p>':w?'<button onclick="studioReviewSelect(null)">← Publication queue</button><h2>'+cwE(w.title)+(w.chapterNumber?' · '+cwE(chapterLabel(w.chapterNumber,w.chapterTitle)):w.chapterTitle?' · '+cwE(chapterLabel(1,w.chapterTitle)):'')+'</h2>'+(w.firstTitle!==null&&w.firstTitle!==undefined?'<p>Proposed Chapter 1 title: '+cwE(w.firstTitle||'Chapter 1')+'</p>':'')+'<p><b>'+cwE(w.studentName)+'</b> · '+cwE(w.author)+' · '+cwE(w.genre)+' · '+studioLabel(w.status)+'</p>'+(w.hasCover?'<img id=st-review-cover class=st-review-cover src="'+studioCoverUrl(w)+'" alt="Submitted cover">':'')+'<div class=st-review-body>'+cwE(w.body)+'</div>'+(w.status==='pending'?'<label class=st-check><input id=st-reviewed type=checkbox> I have reviewed the writing and cover for suitability, personal details and photos.</label><button class=blue onclick="studioReviewDecision(\'approve\')">Approve &amp; publish</button>':'')+'<label for=st-review-note>Private feedback (optional)</label><textarea id=st-review-note maxlength=1000 rows=4 placeholder="Feedback for the student"></textarea><button onclick="studioReviewDecision(\'return\')">'+(w.status==='published'?'Remove from Discover':'Return to draft')+'</button>':studioReview.works.length?['pending','published'].map(status=>{const rows=studioReview.works.filter(x=>x.status===status);return rows.length?'<h3>'+ (status==='pending'?'Awaiting review':'Published')+'</h3><div class=st-review-list>'+rows.map(x=>'<button onclick="studioReviewSelect(\''+x.reviewKey+'\')"><b>'+cwE(x.title)+(x.chapterNumber?' · '+cwE(chapterLabel(x.chapterNumber,x.chapterTitle)):x.chapterTitle?' · '+cwE(chapterLabel(1,x.chapterTitle)):'')+'</b><small>'+cwE(x.studentName)+' · '+cwE(x.genre)+' · '+cwE(x.author)+'</small></button>').join('')+'</div>':''}).join(''):'<p>No publications awaiting review or published yet.</p>')+'</div>';
+ const inner='<div class=studio-admin>'+(studioReview.error?'<p role=alert>'+cwE(studioReview.error)+'</p>':'')+(studioReview.busy?'<p role=status>Loading…</p>':w?'<button onclick="studioReviewSelect(null)">← Publication queue</button><h2>'+cwE(w.title)+(w.chapterNumber?' · '+cwE(chapterLabel(w.chapterNumber,w.chapterTitle)):w.chapterTitle?' · '+cwE(chapterLabel(1,w.chapterTitle)):'')+'</h2>'+(w.firstTitle!==null&&w.firstTitle!==undefined?'<p>Proposed Chapter 1 title: '+cwE(w.firstTitle||'Chapter 1')+'</p>':'')+'<p><b>'+cwE(w.studentName)+'</b> · '+cwE(w.author)+' · '+cwE(w.genre)+' · '+studioLabel(w.status)+'</p>'+(w.coverTemplate?studioTemplateCover(w.coverTemplate,w.title,w.author,true):w.hasCover?'<img id=st-review-cover class=st-review-cover src="'+studioCoverUrl(w)+'" alt="Submitted cover">':'')+'<div class=st-review-body>'+cwE(w.body)+'</div>'+(w.status==='pending'?'<label class=st-check><input id=st-reviewed type=checkbox> I have reviewed the writing and cover for suitability, personal details and photos.</label><button class=blue onclick="studioReviewDecision(\'approve\')">Approve &amp; publish</button>':'')+'<label for=st-review-note>Private feedback (optional)</label><textarea id=st-review-note maxlength=1000 rows=4 placeholder="Feedback for the student"></textarea><button onclick="studioReviewDecision(\'return\')">'+(w.status==='published'?'Remove from Discover':'Return to draft')+'</button>':studioReview.works.length?['pending','published'].map(status=>{const rows=studioReview.works.filter(x=>x.status===status);return rows.length?'<h3>'+ (status==='pending'?'Awaiting review':'Published')+'</h3><div class=st-review-list>'+rows.map(x=>'<button onclick="studioReviewSelect(\''+x.reviewKey+'\')"><b>'+cwE(x.title)+(x.chapterNumber?' · '+cwE(chapterLabel(x.chapterNumber,x.chapterTitle)):x.chapterTitle?' · '+cwE(chapterLabel(1,x.chapterTitle)):'')+'</b><small>'+cwE(x.studentName)+' · '+cwE(x.genre)+' · '+cwE(x.author)+'</small></button>').join('')+'</div>':''}).join(''):'<p>No publications awaiting review or published yet.</p>')+'</div>';
  const d=document.querySelector('dialog');if(first||!d.open)cwModal('Publication review',inner);else d.innerHTML='<form method=dialog class=cw-close><button>Close</button></form><h2>Publication review</h2>'+inner;
 }
 function studioReviewSelect(id){studioReview.selected=id;studioReview.error='';studioReviewRender()}

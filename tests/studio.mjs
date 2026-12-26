@@ -316,6 +316,51 @@ assert.equal(user(b,'chapter-create',{...chapterData,acknowledged:true}).chapter
 fails(()=>user(a,'get',{id:manualId}),404)
 user(b,'delete',{id:manualId,revision:savedChapter.work.revision})
 console.log('Explicit saves passed: no empty drafts, confirmation, discarded edits, idempotent creation and staged chapters.')
+// Curated covers store a validated shared asset ID, never a public draft or a name baked into a bitmap.
+const gallery=makeClient(2),gx=code=>vm.runInContext(code,gallery)
+gallery.window={scrollTo(){}}
+assert.equal(gx('studioCoverTemplates.length'),100)
+for(const sheet of ['mystery','fantasy','adventure','science','mixed']){
+ const asset=readFileSync(new URL('../backend/writing-covers-'+sheet+'-v1.webp',import.meta.url))
+ assert.equal(asset.toString('ascii',0,4),'RIFF');assert.equal(asset.toString('ascii',8,12),'WEBP')
+ assert.ok(asset.length<350*1024)
+}
+assert.equal(gx('new Set(studioCoverTemplates.map(t=>t.title)).size'),100)
+assert.deepEqual(Array.from(gx("['Mystery','Fantasy','Adventure','Science fiction','Humour','Spooky'].map(g=>studioCoverTemplates.filter(t=>t.genre===g).length)")),[20,20,20,15,15,10])
+const galleryBefore=user(b,'list').works.length
+await gx('studioChooseCover(21)')
+assert.equal(gx('studioState.work.id'),0)
+assert.equal(gx('studioState.work.coverTemplate'),21)
+assert.equal(gx('studioState.work.title'),'The Dragon in My Pocket')
+assert.equal(gx('studioState.work.genre'),'Fantasy')
+assert.equal(user(b,'list').works.length,galleryBefore)
+assert.match(gx('studioTemplateCover(21,"The Dragon in My Pocket","Silver Fox")'),/Silver Fox/)
+gx('studioEdit("title","A Dragon for Tomorrow");studioEdit("body","A young traveller found a sleepy little dragon in their pocket and wondered whether it could breathe fire or fly away.")')
+await gx('studioSaveManual()')
+let chosen=user(b,'get',{id:gx('studioState.work.id')}).work
+assert.equal(chosen.coverTemplate,21);assert.equal(chosen.title,'A Dragon for Tomorrow');assert.equal(chosen.hasCover,true)
+assert.equal(user(b,'list').works.find(w=>w.id===chosen.id).coverTemplate,21)
+assert.equal(db.prepare('SELECT cover FROM studio_works WHERE id=?').get(chosen.id).cover,null)
+fails(()=>user(a,'get',{id:chosen.id}),404)
+fails(()=>user(b,'save',{...chosen,coverTemplate:101,acknowledged:true}),400)
+fails(()=>user(b,'save',{...chosen,coverTemplate:3}),400)
+chosen=user(b,'submit',{...chosen,acknowledged:true}).work
+assert.equal(teacher('queue').works.find(w=>w.id===chosen.id).coverTemplate,21)
+fails(()=>teacher('approve',{id:chosen.id,revision:chosen.revision,reviewed:true}),400)
+teacher('approve',{id:chosen.id,revision:chosen.revision,reviewed:true,reviewedCover:true})
+const shown=user(a,'library').works.find(w=>w.id===chosen.id)
+assert.equal(shown.coverTemplate,21);assert.equal(shown.author,user(b,'list').alias)
+chosen=user(b,'get',{id:chosen.id}).work
+chosen=user(b,'withdraw',{id:chosen.id,revision:chosen.revision}).work
+user(b,'delete',{id:chosen.id,revision:chosen.revision})
+const chosenTrash=user(b,'trash-list').items.find(t=>t.work===chosen.id)
+chosen=user(b,'trash-restore',{trashId:chosenTrash.id}).work
+assert.equal(chosen.coverTemplate,21)
+chosen=user(b,'save',{...chosen,coverTemplate:null,image:null,acknowledged:true}).work
+assert.equal(chosen.coverTemplate,undefined);assert.equal(chosen.hasCover,false)
+user(b,'delete',{id:chosen.id,revision:chosen.revision})
+console.log('Cover gallery passed: 100 unique prompts, explicit saving, shared art, private moderation, publication and recycle retention.')
+
 console.log('Studio client recovery passed: offline persistence, account isolation, lost response retry, continued typing, conflict and unavailable storage.')
 const reminder=makeClient(1)
 assert.equal(vm.runInContext('studioReminderDue({body:"short draft",chapters:[]})',reminder),false)
