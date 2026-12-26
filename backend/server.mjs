@@ -17,6 +17,7 @@ import { weeklyReport, weeklyEmail, completedAwardWeeks, reportingDay, nextSunda
 import { createMailoutEngine } from './mailouts.mjs'
 import { createCustomMailouts } from './custom-mailouts.mjs'
 import { certificatePDF, certificateFilename, certificateAttachments } from './certificates.mjs'
+import progressDelta from './progress-delta.js'
 import { checkProgressContinuity } from './progress-guard.mjs'
 const {APP_URL,DB_PATH,ADMIN_PASSWORD,MAIL_FROM,RESEND_API_KEY,PORT=8080}=process.env
 if(!APP_URL || !DB_PATH || !ADMIN_PASSWORD) throw Error('Missing service configuration')
@@ -152,7 +153,7 @@ const avatarAssets=new Map([['/backend/avatar-options.js','application/javascrip
 const communityScript=readFileSync('backend/community.js','utf8'),communityStyle=readFileSync('backend/community.css','utf8')
 const questionOffset=id=>id>=2000000?2000000:1000000
 const questionSet=id=>id>=2000000?2:1
-const app=readFileSync('index.html','utf8')
+const app=readFileSync('index.html','utf8'),progressDeltaScript=readFileSync('backend/progress-delta.js','utf8')
 const certificateArtwork=readFileSync('backend/certificate-navy-gold-v1.png')
 const brandingAssets=new Map([
  ...['mystery','fantasy','adventure','science','mixed'].map(key=>['/assets/writing-covers-'+key+'-v1.webp',{type:'image/webp',bytes:readFileSync('backend/writing-covers-'+key+'-v1.webp')}]),
@@ -425,6 +426,7 @@ const server=http.createServer(async(req,res)=>{
   if(req.method==='GET'&&path==='/backend/custom-mail.js'){res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8'});return res.end(customMailScript)}
   if(req.method==='GET'&&avatarAssets.has(path)){const asset=avatarAssets.get(path);res.writeHead(200,{'Content-Type':asset.type+'; charset=utf-8'});return res.end(asset.body)}
   if(req.method==='GET'&&path==='/backend/landing.js'){res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8'});return res.end(landingScript)}
+  if(req.method==='GET'&&path==='/backend/progress-delta.js'){res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8'});return res.end(progressDeltaScript)}
   if(req.method==='GET'&&path==='/backend/community.js'){res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8'});return res.end(communityScript)}
   if(req.method==='GET'&&path==='/backend/community.css'){res.writeHead(200,{'Content-Type':'text/css; charset=utf-8'});return res.end(communityStyle)}
   if(path==='/backend/sets.js'||path==='/backend/set2.js'){res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8'});return res.end(path.endsWith('/set2.js')?secondSets:sets)}
@@ -481,7 +483,7 @@ const server=http.createServer(async(req,res)=>{
    const query=new URL(req.url,'http://localhost').searchParams
    if(query.get('account')==='1'||!admin&&!active&&(query.has('accounts')||session))return reply(authPage,200,true)
    if(!admin&&!active)return reply(landingPage,200,true)
-   const info=admin?{admin:true,owner,adminName:teacher?.name||'Admin',adminTeacherId:teacher?.id||0,groups:visibleGroups(),roster:report(true),waiting:adminWaitingCounts(),ready:mailReady,...(owner?{backup:backupStatus()}:{})}:{name:user.name,band:Math.floor((user.year-3)/2),uid:user.id,avatar:avatars.get(user.id),state:JSON.parse(user.state),rev:user.revision,lastSaveId:sql('SELECT save_id FROM save_receipts WHERE student=? AND revision=?').get(user.id,user.revision)?.save_id||null}
+   const info=admin?{admin:true,owner,adminName:teacher?.name||'Admin',adminTeacherId:teacher?.id||0,groups:visibleGroups(),roster:report(true),waiting:adminWaitingCounts(),ready:mailReady,...(owner?{backup:backupStatus()}:{})}:{name:user.name,band:Math.floor((user.year-3)/2),uid:user.id,avatar:avatars.get(user.id),state:JSON.parse(user.state),progressDelta:1,rev:user.revision,lastSaveId:sql('SELECT save_id FROM save_receipts WHERE student=? AND revision=?').get(user.id,user.revision)?.save_id||null}
    info.packs=JSON.parse(setting('packs')||'[]')
    return reply(app.replace('<script>',()=>'<script>window.LAB='+safe(info)+';'),200,true)
   }
@@ -654,7 +656,9 @@ const server=http.createServer(async(req,res)=>{
    check(active&&user.id===b.uid,'Session ended. Please log in again.',401)
    check(b.saveId===undefined||(typeof b.saveId==='string'&&/^[a-zA-Z0-9-]{16,80}$/.test(b.saveId)),'Invalid save identifier.')
    check(validNumber(b.rev),'Invalid progress revision.')
-   const payloadHash=b.saveId?hash(JSON.stringify(b.state)):null
+   const isDelta=Object.hasOwn(b,'delta')
+   check(isDelta?(!Object.hasOwn(b,'state')&&!!b.saveId):Object.hasOwn(b,'state'),'Invalid save payload.')
+   const payloadHash=b.saveId?hash(JSON.stringify(isDelta?{delta:b.delta}:b.state)):null
    db.exec('BEGIN IMMEDIATE')
    try{
     const current=getUser(user.id)
@@ -667,7 +671,8 @@ const server=http.createServer(async(req,res)=>{
      return reply({rev:receipt.revision})
     }
     check(current.revision===b.rev,'Progress changed in another session.',409,'save_conflict')
-    const state=validateState(b.state,JSON.parse(current.state),Math.floor((current.year-3)/2))
+    const previous=JSON.parse(current.state)
+    const state=validateState(isDelta?progressDelta.apply(previous,b.delta):b.state,previous,Math.floor((current.year-3)/2))
     const rev=b.rev+1
     check(sql('UPDATE students SET state=?,revision=?,seen=? WHERE id=? AND revision=?').run(state,rev,now(),user.id,b.rev).changes,'Progress changed in another session.',409,'save_conflict')
     if(b.saveId)sql('INSERT OR REPLACE INTO save_receipts VALUES(?,?,?,?)').run(user.id,b.saveId,rev,payloadHash)

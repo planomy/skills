@@ -142,6 +142,15 @@ async function openPublicationNotice(id){
  const note=followInbox.data?.items.find(n=>n.id===id&&n.kind==='publication');if(!note||followInbox.busy)return;
  if(await followInboxAction('read',{id}))openDiscover(note.workId,note.chapter);
 }
+async function openFeedbackNotice(id){
+ const note=followInbox.data?.items.find(n=>n.id===id&&n.kind==='feedback');if(!note||followInbox.busy)return;
+ if(await followInboxAction('read',{kind:'feedback',id}))openDiscover(note.workId);
+}
+function renderFeedbackNotice(n){
+ const emojis=(n.reactions||[]).map(i=>discoverReactions[i]?.[0]).filter(Boolean).join(' ');
+ const message=Number.isInteger(n.message)?discoverMessages[n.message]||'':'';
+ return '<button type=button class="publication-notice-row feedback-notice'+(n.read?'':' unread')+'" onclick="openFeedbackNotice('+n.id+')"><span class=publication-notice-icon>'+rewardIcon('reader')+'</span><span class=publication-notice-copy><strong>Someone enjoyed your writing!</strong><span>'+cwE(n.title)+'</span>'+(emojis?'<span>'+cwE(emojis)+'</span>':'')+(message?'<span>'+cwE(message)+'</span>':'')+'<small>'+cwDate(n.created)+'</small></span>'+(n.read?'':'<span class=publication-unread-dot aria-label="Unread"></span>')+'<span aria-hidden=true>›</span></button>';
+}
 function openFollowerNotice(id){return followInboxAction('read',{kind:'follower',id})}
 async function openReviewNotice(id){
  const note=followInbox.data?.items.find(n=>n.kind==='review'&&n.id===id);if(!note||followInbox.busy)return;
@@ -163,6 +172,7 @@ function renderReviewNotice(n){
 }
 function renderNoticeRow(n){
  if(n.kind==='review')return renderReviewNotice(n);
+ if(n.kind==='feedback')return renderFeedbackNotice(n);
  if(n.kind==='follower')return '<button type=button class="publication-notice-row follower-notice'+(n.read?'':' unread')+'" onclick="openFollowerNotice('+n.id+')"><span class="publication-notice-icon follower-notice-icon">'+rewardIcon('reader')+'</span><span class=publication-notice-copy><strong>You’ve gained a new follower!</strong><span>Someone is looking forward to your next publication.</span><small>'+cwDate(n.created)+'</small></span>'+(n.read?'':'<span class=publication-unread-dot aria-label="Unread"></span>')+'</button>';
  return '<button type=button class="publication-notice-row'+(n.read?'':' unread')+'" onclick="openPublicationNotice('+n.id+')"><span class=publication-notice-icon>'+rewardIcon('book')+'</span><span class=publication-notice-copy><strong>'+cwE(n.author)+(n.chapter?' published Chapter '+n.chapter:' published a new work')+'</strong><span>'+cwE(n.title)+(n.chapterTitle?' · '+cwE(n.chapterTitle):'')+'</span><small>'+cwDate(n.created)+'</small></span>'+(n.read?'':'<span class=publication-unread-dot aria-label="Unread"></span>')+'<span aria-hidden=true>›</span></button>';
 }

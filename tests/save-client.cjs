@@ -1,16 +1,17 @@
 const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict'),{webcrypto}=require('node:crypto')
+const progressDelta=require('../backend/progress-delta.js')
 const html=fs.readFileSync('index.html','utf8'),code=html.slice(html.indexOf('let saving=null,confirmedState='),html.indexOf('async function manage(data)'))
 function storage(){const s={};return new Proxy(s,{get(t,k){if(k==='getItem')return key=>t[key]??null;if(k==='setItem')return(key,v)=>t[key]=String(v);if(k==='removeItem')return key=>delete t[key];return t[k]}})}
 const session=storage(),local=storage(),state=n=>({levels:{0:{log:Array.from({length:n},(_,i)=>({id:i,ok:true,p:10})),miss:[],rounds:{},run:null}},practiceBand:0})
 let serverRev=0,lastId=null,serverState=state(0),drop=false,requests=[],timers=new Map(),seq=0
 function setup(){
  let current=serverState
- const live={uid:1,rev:serverRev,lastSaveId:lastId},status={dataset:{},innerHTML:''}
- const ctx=vm.createContext({live,crypto:webcrypto,sessionStorage:session,localStorage:local,document:{getElementById:()=>status},window:{addEventListener(){}},progressState:()=>current,AbortController,console,setTimeout:(f,t)=>{const id=++seq;timers.set(id,{f,t});return id},clearTimeout:id=>timers.delete(id),fetch:async(url,config)=>{
+ const live={uid:1,rev:serverRev,lastSaveId:lastId,state:serverState,progressDelta:1},status={dataset:{},innerHTML:''}
+ const ctx=vm.createContext({live,crypto:webcrypto,sessionStorage:session,localStorage:local,document:{getElementById:()=>status},window:{addEventListener(){}},progressState:()=>current,progressDelta,AbortController,console,setTimeout:(f,t)=>{const id=++seq;timers.set(id,{f,t});return id},clearTimeout:id=>timers.delete(id),fetch:async(url,config)=>{
  const b=JSON.parse(config.body);requests.push(b)
  if(b.saveId===lastId&&b.rev+1===serverRev)return {ok:true,json:async()=>({rev:serverRev})}
  if(b.rev!==serverRev)return {ok:false,status:409,json:async()=>({code:'save_conflict',error:'conflict'})}
- serverRev++;lastId=b.saveId;serverState=b.state
+ serverRev++;lastId=b.saveId;serverState=b.delta?progressDelta.apply(serverState,b.delta):b.state
  if(drop){drop=false;throw Error('response lost')}
  return {ok:true,json:async()=>({rev:serverRev})}
  }})
@@ -26,6 +27,7 @@ async function settle(c){for(let i=0;i<20;i++){const p=c.run('saving');if(!p)bre
  drop=true;c.set(1);c.run('syncProgress()');await settle(c)
  assert.equal(serverRev,1);assert.equal(c.run('dirtySave()'),true);assert.match(c.status.innerHTML,/retrying automatically/)
  const first=JSON.parse(JSON.stringify(requests[0]))
+ assert(first.delta);assert(!first.state)
  c.set(2);c.run('syncProgress()');assert.equal(requests.length,1)
  c.run('retrySaveNow()');await settle(c);assert.equal(requests.length,3);assert.deepEqual(requests[1],first);assert.equal(serverRev,2);assert.equal(serverState.levels[0].log.length,2);assert.equal(c.run('dirtySave()'),false);assert.equal(Object.keys(local).length,0)
  // Simulate loss of response then a reload, with an additional local answer.

@@ -14,6 +14,33 @@ export function createFollowing(db,{clock=Date.now,ready=()=>false,send=async()=
  INSERT OR IGNORE INTO studio_follower_notices(author,follower,created) SELECT author,follower,created FROM studio_follows;
  CREATE TRIGGER IF NOT EXISTS studio_notify_new_follower AFTER INSERT ON studio_follows
  BEGIN INSERT OR IGNORE INTO studio_follower_notices(author,follower,created) VALUES(NEW.author,NEW.follower,NEW.created); END;
+ -- One anonymous feedback card per reader and book. Remember previous selections
+ -- so removing/re-adding a reaction or retrying a request cannot spam its author.
+ CREATE TABLE IF NOT EXISTS studio_feedback_notices(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, author INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+  reader INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE, work INTEGER NOT NULL,
+  seen_reactions INTEGER NOT NULL DEFAULT 0, seen_messages INTEGER NOT NULL DEFAULT 0,
+  created INTEGER NOT NULL, read_at INTEGER, UNIQUE(reader,work), CHECK(author!=reader),
+  FOREIGN KEY(reader,work) REFERENCES studio_reader_activity(reader,work) ON DELETE CASCADE
+ );
+ CREATE INDEX IF NOT EXISTS studio_feedback_notices_inbox ON studio_feedback_notices(author,created DESC);
+ -- Existing feedback remains visible in author activity but is not a flood of new alerts.
+ INSERT OR IGNORE INTO studio_feedback_notices(author,reader,work,seen_reactions,seen_messages,created,read_at)
+ SELECT w.student,a.reader,a.work,a.reactions,CASE WHEN a.message IS NULL THEN 0 ELSE 1<<a.message END,a.updated_at,a.updated_at
+ FROM studio_reader_activity a JOIN studio_works w ON w.id=a.work
+ WHERE a.reader!=w.student AND (a.reactions!=0 OR a.message IS NOT NULL);
+ CREATE TRIGGER IF NOT EXISTS studio_notify_feedback AFTER UPDATE OF reactions,message ON studio_reader_activity
+ WHEN (NEW.reactions!=0 OR NEW.message IS NOT NULL) AND (NEW.reactions IS NOT OLD.reactions OR NEW.message IS NOT OLD.message)
+ BEGIN
+ INSERT INTO studio_feedback_notices(author,reader,work,seen_reactions,seen_messages,created)
+ SELECT w.student,NEW.reader,NEW.work,NEW.reactions,CASE WHEN NEW.message IS NULL THEN 0 ELSE 1<<NEW.message END,NEW.updated_at
+ FROM studio_works w JOIN students s ON s.id=NEW.reader
+ WHERE w.id=NEW.work AND w.status='published' AND w.student!=NEW.reader AND s.verified=1 AND s.paused=0
+ ON CONFLICT(reader,work) DO UPDATE SET
+  read_at=CASE WHEN (excluded.seen_reactions & ~seen_reactions)!=0 OR (excluded.seen_messages & ~seen_messages)!=0 THEN NULL ELSE read_at END,
+  created=CASE WHEN (excluded.seen_reactions & ~seen_reactions)!=0 OR (excluded.seen_messages & ~seen_messages)!=0 THEN excluded.created ELSE created END,
+  seen_reactions=seen_reactions|excluded.seen_reactions,seen_messages=seen_messages|excluded.seen_messages;
+ END;
  CREATE TABLE IF NOT EXISTS studio_notice_preferences(student INTEGER PRIMARY KEY REFERENCES students(id) ON DELETE CASCADE,mode TEXT NOT NULL CHECK(mode IN ('none','instant','digest')));
  CREATE TABLE IF NOT EXISTS studio_notices(id INTEGER PRIMARY KEY AUTOINCREMENT,follower INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,author INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,work INTEGER NOT NULL,chapter INTEGER NOT NULL DEFAULT 0,created INTEGER NOT NULL,read_at INTEGER,mail_mode TEXT NOT NULL DEFAULT 'none',mail_batch INTEGER,UNIQUE(follower,work,chapter));
  CREATE INDEX IF NOT EXISTS studio_notices_inbox ON studio_notices(follower,created DESC);
@@ -43,7 +70,12 @@ export function createFollowing(db,{clock=Date.now,ready=()=>false,send=async()=
  const modeFor=uid=>sql('SELECT mode FROM studio_notice_preferences WHERE student=?').get(uid)?.mode||'none'
  // The reader's identity is used only to suppress duplicate alerts, never returned to the author.
  const visibleFollowers='FROM studio_follower_notices n JOIN studio_follows f ON f.author=n.author AND f.follower=n.follower'
- function unread(uid){return sql('SELECT count(*) n '+visible+' AND n.follower=? AND n.read_at IS NULL').get(uid).n+sql('SELECT count(*) n '+visibleFollowers+' WHERE n.author=? AND n.read_at IS NULL').get(uid).n+sql('SELECT count(*) n FROM studio_review_notices WHERE student=? AND read_at IS NULL').get(uid).n}
+ const visibleFeedback=`FROM studio_feedback_notices n
+ JOIN studio_reader_activity a ON a.reader=n.reader AND a.work=n.work
+ JOIN studio_works w ON w.id=n.work AND w.student=n.author AND w.status='published'
+ JOIN students reader ON reader.id=n.reader AND reader.verified=1 AND reader.paused=0
+ WHERE (a.reactions!=0 OR a.message IS NOT NULL)`
+ function unread(uid){return sql('SELECT count(*) n '+visible+' AND n.follower=? AND n.read_at IS NULL').get(uid).n+sql('SELECT count(*) n '+visibleFollowers+' WHERE n.author=? AND n.read_at IS NULL').get(uid).n+sql('SELECT count(*) n FROM studio_review_notices WHERE student=? AND read_at IS NULL').get(uid).n+sql('SELECT count(*) n '+visibleFeedback+' AND n.author=? AND n.read_at IS NULL').get(uid).n}
  function following(uid){return sql('SELECT a.alias FROM studio_follows f JOIN studio_aliases a ON a.student=f.author WHERE f.follower=? ORDER BY a.alias').all(uid).map(r=>r.alias)}
  function profile(uid,id){
   const w=sql("SELECT w.student,a.alias FROM studio_works w JOIN students s ON s.id=w.student JOIN studio_aliases a ON a.student=w.student WHERE w.id=? AND w.status='published' AND s.verified=1 AND s.paused=0").get(id)
@@ -54,7 +86,9 @@ export function createFollowing(db,{clock=Date.now,ready=()=>false,send=async()=
   const items=sql('SELECT n.id,n.work,n.created,n.read_at,a.alias,w.title,CASE WHEN n.chapter=0 THEN NULL ELSE c.position END chapter,CASE WHEN n.chapter=0 THEN NULL ELSE c.title END chapter_title '+visible+' AND n.follower=? ORDER BY n.created DESC,n.id DESC LIMIT 100').all(uid)
   const readerNotices=sql('SELECT n.id,n.created,n.read_at '+visibleFollowers+' WHERE n.author=? ORDER BY n.created DESC,n.id DESC LIMIT 100').all(uid)
   const decisions=sql('SELECT id,topic,outcome,work,chapter,title,created,read_at FROM studio_review_notices WHERE student=? ORDER BY created DESC,id DESC LIMIT 100').all(uid)
+  const feedback=sql('SELECT n.id,n.work,n.created,n.read_at,w.title,a.reactions,a.message '+visibleFeedback+' AND n.author=? ORDER BY n.created DESC,n.id DESC LIMIT 100').all(uid)
   const all=items.map(r=>({kind:'publication',id:r.id,workId:r.work,created:r.created,read:r.read_at!==null,author:r.alias,title:r.title,chapter:r.chapter,chapterTitle:r.chapter_title})).concat(readerNotices.map(r=>({kind:'follower',id:r.id,created:r.created,read:r.read_at!==null}))).concat(decisions.map(r=>({kind:'review',id:r.id,topic:r.topic,outcome:r.outcome,workId:r.work,chapterId:r.chapter,title:r.title,created:r.created,read:r.read_at!==null})))
+  all.push(...feedback.map(r=>({kind:'feedback',id:r.id,workId:r.work,title:r.title,created:r.created,read:r.read_at!==null,reactions:Array.from({length:6},(_,i)=>i).filter(i=>(r.reactions&(1<<i))!==0),message:r.message})))
   return {items:all.sort((a,b)=>b.created-a.created||b.id-a.id).slice(0,100),unread:unread(uid),following:following(uid),emailMode:modeFor(uid),emailAvailable:!!ready()}
  }
  function remove(uid,author){
@@ -83,6 +117,10 @@ export function createFollowing(db,{clock=Date.now,ready=()=>false,send=async()=
      const n=sql('SELECT n.id '+visibleFollowers+' WHERE n.author=? AND n.id=?').get(uid,b.id);check(n,'Notification not found.',404)
      sql('UPDATE studio_follower_notices SET read_at=COALESCE(read_at,?) WHERE author=? AND id=?').run(clock(),uid,b.id);return list(uid)
     }
+    if(b.kind==='feedback'){
+     const n=sql('SELECT n.id '+visibleFeedback+' AND n.author=? AND n.id=?').get(uid,b.id);check(n,'Notification not found.',404)
+     sql('UPDATE studio_feedback_notices SET read_at=COALESCE(read_at,?) WHERE author=? AND id=?').run(clock(),uid,b.id);return list(uid)
+    }
     if(b.kind==='review'){
      const n=sql('SELECT id FROM studio_review_notices WHERE student=? AND id=?').get(uid,b.id);check(n,'Notification not found.',404)
      sql('UPDATE studio_review_notices SET read_at=COALESCE(read_at,?) WHERE student=? AND id=?').run(clock(),uid,b.id);return list(uid)
@@ -91,7 +129,7 @@ export function createFollowing(db,{clock=Date.now,ready=()=>false,send=async()=
     const n=sql('SELECT n.id '+visible+' AND n.follower=? AND n.id=?').get(uid,b.id);check(n,'Notification not found.',404)
     sql('UPDATE studio_notices SET read_at=COALESCE(read_at,?) WHERE follower=? AND id=?').run(clock(),uid,b.id);return list(uid)
    }
-   case 'read-all':sql('UPDATE studio_notices SET read_at=COALESCE(read_at,?) WHERE follower=?').run(clock(),uid);sql('UPDATE studio_follower_notices SET read_at=COALESCE(read_at,?) WHERE author=?').run(clock(),uid);sql('UPDATE studio_review_notices SET read_at=COALESCE(read_at,?) WHERE student=?').run(clock(),uid);return list(uid)
+   case 'read-all':sql('UPDATE studio_feedback_notices SET read_at=COALESCE(read_at,?) WHERE author=?').run(clock(),uid);sql('UPDATE studio_notices SET read_at=COALESCE(read_at,?) WHERE follower=?').run(clock(),uid);sql('UPDATE studio_follower_notices SET read_at=COALESCE(read_at,?) WHERE author=?').run(clock(),uid);sql('UPDATE studio_review_notices SET read_at=COALESCE(read_at,?) WHERE student=?').run(clock(),uid);return list(uid)
    case 'email':{
     check(modes.includes(b.mode),'Invalid alert preference.')
     check(b.mode==='none'||ready(),'Email alerts are currently unavailable.',503)

@@ -6,6 +6,7 @@ import {mkdtempSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {createServer} from 'node:net'
+import progressDelta from '../backend/progress-delta.js'
 import {nextSundayCutoff} from '../backend/weekly.mjs'
 const listener=createServer();await new Promise(resolve=>listener.listen(0,'127.0.0.1',resolve));const freePort=listener.address().port;await new Promise(resolve=>listener.close(resolve))
 const dir=mkdtempSync(join(tmpdir(),'skills-save-test-')),dbPath=join(dir,'test.sqlite'),port=freePort,origin='http://127.0.0.1:'+port
@@ -40,8 +41,8 @@ try{
  assert.equal((await save({...first,state:state(2,true)},400)).error,'Invalid save identifier.')
  await stop();await start();await save(first,200,1)
  const page=await (await fetch(origin,{headers:{Cookie:'lab='+token}})).text();assert.match(page,new RegExp('"lastSaveId":"'+id1+'"'))
- const second={uid:1,rev:1,saveId:id2,state:state(2,true)}
- await save(second,200,2);assert.equal((await save(first,409)).code,'save_conflict')
+ const second={uid:1,rev:1,saveId:id2,delta:progressDelta.encode(state(1,true),state(2,true))}
+ await save(second,200,2);await save(second,200,2);assert.equal((await save(first,409)).code,'save_conflict')
  assert.equal((await save({...second,saveId:'33333333-3333-4333-8333-333333333333'},409)).code,'save_conflict')
  await save({uid:1,rev:2,state:state(3,true)},200,3)
  assert.equal((await save({uid:1,rev:3,state:state(1,true)},400)).code,'progress_integrity')
@@ -50,7 +51,24 @@ try{
  assert.equal((await save({uid:1,rev:3,state:corrupted},400)).code,'progress_integrity')
  const bad=state(4,true);bad.levels[0].log[3].id=999999999
  assert.equal((await save({uid:1,rev:3,state:bad},400)).code,'progress_integrity')
+ const invalidDelta={uid:1,rev:3,saveId:'44444444-4444-4444-8444-444444444444',delta:{v:1,ops:[[['levels','0','log','0','time'],baseTime+5]]}}
+ assert.equal((await save(invalidDelta,400)).code,'progress_integrity')
+ assert.equal((await save({...invalidDelta,delta:{v:1,ops:[[['levels','__proto__','x'],1]]}},400)).code,'invalid_progress_delta')
+ await save({...invalidDelta,state:state(3,true)},400)
  const account=await (await fetch(origin+'/?account=1',{headers:{Cookie:'lab='+token}})).text();assert.match(account,/const pages=\{login:/);assert(!account.includes('window.LAB='))
  d=new DatabaseSync(dbPath);row=d.prepare('SELECT revision,state FROM students WHERE id=1').get();assert.equal(row.revision,3);assert.equal(JSON.parse(row.state).levels[0].log.length,3);d.close()
+ // Exercise the actual HTTP limit with an established account, not merely a
+ // unit-test reconstruction: its existing history is larger than the limit.
+ const big=state(60000,true)
+ big.levels[0].log.forEach((r,i)=>{r.id=1000000+(i%350);r.time=baseTime-60000+i})
+ assert(JSON.stringify(big).length>3000000)
+ d=new DatabaseSync(dbPath);d.prepare('UPDATE students SET state=? WHERE id=1').run(JSON.stringify(big));d.close()
+ const bigNext=structuredClone(big);bigNext.levels[0].log.push({id:1000000,time:baseTime,ok:true,p:10})
+ const largeUpdate={uid:1,rev:3,saveId:'55555555-5555-4555-8555-555555555555',delta:progressDelta.encode(big,bigNext)}
+ assert(JSON.stringify(largeUpdate).length<1000)
+ await save(largeUpdate,200,4);await save(largeUpdate,200,4)
+ await stop();await start();await save(largeUpdate,200,4)
+ d=new DatabaseSync(dbPath);row=d.prepare('SELECT revision,state FROM students WHERE id=1').get();assert.equal(row.revision,4);assert.deepEqual(JSON.parse(row.state).levels[0].log,bigNext.levels[0].log);d.close()
+ console.log('Large-history HTTP save passed: 60,001 answers, small delta, persisted across restart')
  console.log('Server: duplicate save, changed-payload rejection, retry after restart, receipt metadata, conflicting sessions, older client and paragraph points passed')
 }finally{await stop();rmSync(dir,{recursive:true,force:true})}

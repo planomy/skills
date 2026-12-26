@@ -261,7 +261,8 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
    check(a?.opened_at!=null,'Open the story first.')
    check(Array.isArray(b.reactions)&&b.reactions.length<=reactionCount&&new Set(b.reactions).size===b.reactions.length&&b.reactions.every(x=>Number.isInteger(x)&&x>=0&&x<reactionCount),'Choose from the approved reactions.')
    check(b.message===null||Number.isInteger(b.message)&&b.message>=0&&b.message<messageCount,'Choose from the approved encouragements.')
-   sql('UPDATE studio_reader_activity SET reactions=?,message=? WHERE reader=? AND work=?').run(b.reactions.reduce((mask,r)=>mask|(1<<r),0),b.message,uid,row.id)
+   const mask=b.reactions.reduce((bits,r)=>bits|(1<<r),0)
+   if(mask!==a.reactions||b.message!==a.message)sql('UPDATE studio_reader_activity SET reactions=?,message=?,updated_at=? WHERE reader=? AND work=?').run(mask,b.message,clock(),uid,row.id)
   }
   return {reading:readerState(uid,row,parts)}
  }

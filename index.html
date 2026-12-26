@@ -345,7 +345,7 @@ body:has(.dashboard) header{background:#fff}
 .set2-feedback{display:block;line-height:1.45;color:#526274;flex-basis:100%;text-align:left;padding:.3rem .1rem}.choices:has(.set2-feedback){flex-wrap:wrap}
 
 .custom-mail-workspace{display:grid;gap:16px;margin-top:12px}.custom-mail-compose{display:grid;grid-template-columns:minmax(245px,1fr) minmax(0,2fr);gap:14px;align-items:start}.custom-mail-recipients,.custom-mail-editor{display:grid;gap:10px;min-width:0}.custom-mail-recipients h3,.custom-mail-editor h3,.custom-mail-history h3{margin:0}.custom-mail-recipients .bar,.custom-mail-editor .bar{margin:0;gap:8px}.custom-mail-recipient-list{max-height:430px;overflow:auto;border:1px solid #dbe5f6;border-radius:10px}.custom-mail-group{padding:6px 8px;border-bottom:1px solid #e1e7f0}.custom-mail-group-head,.custom-mail-student{display:flex;gap:8px;align-items:center;padding:6px 3px;cursor:pointer}.custom-mail-group-head{background:#edf4ff;border-radius:6px;padding:7px}.custom-mail-group-head small{margin-left:auto}.custom-mail-student{padding-left:17px}.custom-mail-group input{width:18px;height:18px;flex:none;accent-color:#1251cb}.custom-mail-editor label{display:grid;gap:6px;font-weight:650}.custom-mail-editor input,.custom-mail-editor textarea,.custom-mail-recipients>input{width:100%;box-sizing:border-box;border:1px solid #b8cce9;border-radius:8px;padding:10px;font:inherit;background:white;color:inherit}.custom-mail-editor textarea{min-height:240px;resize:vertical;line-height:1.55}.custom-mail-history-scroll{overflow:auto}.custom-mail-history table{width:100%;border-collapse:collapse;min-width:530px}.custom-mail-history td,.custom-mail-history th{padding:10px;text-align:left;border-bottom:1px solid #e1e7f0}.custom-mail-history td small{display:block}.custom-mail-subject{font-weight:800;color:#1251cb;text-align:left;border:0;background:none;padding:0}.custom-mail-message{white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;border:1px solid #dbe5f6;border-radius:10px}.custom-mail-history .bar{flex-wrap:wrap} @media(max-width:900px){.custom-mail-compose{grid-template-columns:1fr}.custom-mail-recipient-list{max-height:270px}}
-</style><aside id=student-shell-nav hidden></aside><header></header><main><div role="status" style="text-align:center;padding:12vh 16px;color:#245dcc"><p>Loading scribblab...</p></div><noscript><style>main [role=status]{display:none}</style><p>Please enable JavaScript in your browser to use scribblab.</p></noscript></main><dialog></dialog><script src="backend/sets.js"></script><script src="backend/set2.js"></script><link rel="stylesheet" href="/backend/community.css"><script src="/backend/community.js"></script><script src="/backend/custom-mail.js"></script><link rel="stylesheet" href="/backend/avatar.css"><script src="/backend/avatar-options.js"></script><script src="/backend/avatar.js"></script><script>
+</style><aside id=student-shell-nav hidden></aside><header></header><main><div role="status" style="text-align:center;padding:12vh 16px;color:#245dcc"><p>Loading scribblab...</p></div><noscript><style>main [role=status]{display:none}</style><p>Please enable JavaScript in your browser to use scribblab.</p></noscript></main><dialog></dialog><script src="backend/sets.js"></script><script src="backend/set2.js"></script><link rel="stylesheet" href="/backend/community.css"><script src="/backend/community.js"></script><script src="/backend/custom-mail.js"></script><link rel="stylesheet" href="/backend/avatar.css"><script src="/backend/avatar-options.js"></script><script src="/backend/avatar.js"></script><script src="/backend/progress-delta.js"></script><script>
 // Old activation/reset links use a fragment that is invisible to the server.
 // Route them to the account form even if an admin or another student is signed in.
 if(/^#(?:activate|reset)=[a-f0-9]{64}$/.test(location.hash))location.replace('/?account=1'+location.hash)
@@ -635,13 +635,13 @@ function libraryView(){
  return '<div class=bar><h2>Set 1 · 350 questions</h2>'+selectMenu('Preview year band',bands,bands[auditBand],'auditBand=this.selectedIndex;teacherView()')+selectMenu('Preview set',['Set 1','Set 2'],'Set 1','auditSet=this.selectedIndex+1;teacherView()')+'</div>'+preview+'<h2>Extra packs · Years 5–6</h2><section id=imports></section>'+packs.map(s=>'<details><summary>'+s.skill+' · '+s.setId+'</summary>'+s.items.map(q=>'<p>'+q.prompt+' → <b>'+q.answer+'</b></p>').join('')+'</details>').join('')
 }
 
-let saving=null,confirmedState='',latestState='',saveAttempt=null,saveBaseRev=live?.rev,saveError='',retryTimer=0,retryCount=0,backupAvailable=false,loadedDraft=null,recoveryCandidate=null,sourceBackup=null
+let saving=null,confirmedState='',deltaBaseline='',latestState='',saveAttempt=null,saveBaseRev=live?.rev,saveError='',retryTimer=0,retryCount=0,backupAvailable=false,loadedDraft=null,recoveryCandidate=null,sourceBackup=null
 const newSaveId=()=>typeof crypto.randomUUID==='function'?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('')
 const draftPrefix=live&&!live.admin?'skillslab.unsaved.v1.'+live.uid+'.':''
 const tabDraftKey=draftPrefix+'tab'
 const draftKey=draftPrefix?draftPrefix+newSaveId():''
 function readDraft(raw){
- try{const v=JSON.parse(raw);return v&&v.uid===live.uid&&typeof v.latest==='string'&&Number.isInteger(v.baseRev)?v:null}catch{return null}
+ try{const v=JSON.parse(raw);if(v?.attempt?.sameLatest){v.attempt.state=v.latest;delete v.attempt.sameLatest}return v&&v.uid===live.uid&&typeof v.latest==='string'&&Number.isInteger(v.baseRev)?v:null}catch{return null}
 }
 function localDraftCandidates(){
  try{return Object.keys(localStorage).filter(k=>k.startsWith(draftPrefix)).map(key=>({key,raw:localStorage.getItem(key)})).map(x=>({...x,draft:readDraft(x.raw)})).filter(x=>x.draft).sort((a,b)=>b.draft.at-a.draft.at)}catch{return []}
@@ -672,7 +672,8 @@ function clearDraft(){
 function dirtySave(){return !!saveAttempt||latestState!==confirmedState}
 function persistDraft(){
  if(!draftPrefix||!dirtySave())return
- const raw=JSON.stringify({uid:live.uid,key:draftKey,at:Date.now(),baseRev:saveBaseRev,latest:latestState,attempt:saveAttempt})
+ const attempt=saveAttempt?.state===latestState?{...saveAttempt,state:undefined,sameLatest:true}:saveAttempt
+ const raw=JSON.stringify({uid:live.uid,key:draftKey,at:Date.now(),baseRev:saveBaseRev,latest:latestState,attempt})
  let backed=false
  try{sessionStorage.setItem(tabDraftKey,raw);backed=true}catch{}
  try{localStorage.setItem(draftKey,raw);backed=true;removeSourceBackup()}catch{}
@@ -743,6 +744,7 @@ function prepareDraft(){
 function initializeSaving(){
  if(!draftPrefix)return
  latestState=JSON.stringify(progressState())
+ deltaBaseline=live.state?.levels?JSON.stringify(live.state):''
  if(!loadedDraft){confirmedState=latestState;return}
  confirmedState=''
  saveBaseRev=loadedDraft.baseRev
@@ -763,16 +765,22 @@ function retrySaveNow(){
 }
 function startSaving(){
  if(saving||saveError||!dirtySave())return
- if(!saveAttempt)saveAttempt={id:newSaveId(),rev:live.rev,state:latestState}
+ if(!saveAttempt){
+  saveAttempt={id:newSaveId(),rev:live.rev,state:latestState}
+  if(live.progressDelta===1&&deltaBaseline&&typeof progressDelta!=='undefined'){
+   const delta=progressDelta.encode(JSON.parse(deltaBaseline),JSON.parse(latestState))
+   if(delta&&JSON.stringify(delta).length<latestState.length)saveAttempt.delta=delta
+  }
+ }
  persistDraft()
  showSaveStatus()
  const attempt=saveAttempt
  saving=(async()=>{
   try{
-   const out=await request('save',{uid:live.uid,rev:attempt.rev,saveId:attempt.id,state:JSON.parse(attempt.state)})
+   const out=await request('save',{uid:live.uid,rev:attempt.rev,saveId:attempt.id,...(attempt.delta?{delta:attempt.delta}:{state:JSON.parse(attempt.state)})})
    live.rev=out.rev??attempt.rev+1
    saveBaseRev=live.rev
-   confirmedState=attempt.state
+   confirmedState=attempt.state;deltaBaseline=attempt.state
    saveAttempt=null;retryCount=0
    if(dirtySave())persistDraft();else clearDraft()
   }catch(err){

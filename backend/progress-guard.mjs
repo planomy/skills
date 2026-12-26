@@ -51,8 +51,9 @@ export function checkProgressContinuity(next,previous,{registeredBand=1,legacyCo
    if(Array.isArray(p.history)){
     const history=rounds[key].history;
     requireProgress(Array.isArray(history),'Saved round history cannot be removed.');
+    const byNumber=new Map(history.map(x=>[x?.number,x]));
     for(const result of p.history){
-     const r=history.find(x=>x?.number===result.number);
+     const r=byNumber.get(result.number);
      requireProgress(r&&scoreValid(r)&&r.correct*result.total>=result.correct*r.total,'Saved best round results cannot be reduced.');
     }
    }
