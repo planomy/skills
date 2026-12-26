@@ -38,6 +38,11 @@ const hubContext=vm.createContext({hubLibrary:{works:[],loading:false,error:fals
 const samples=s.slice(s.indexOf('const discoverBooks='),s.indexOf('const discoverReactions='));
 vm.runInContext(samples+hubSource+menuSource,hubContext);
 const hubRun=code=>vm.runInContext(code,hubContext);
+// Every built-in exemplar has its own distinct, locally served book cover.
+const sampleCovers=Array.from(hubRun('discoverBooks.slice(0,discoverSampleCount).map(b=>b.sampleCover)'));
+assert.equal(sampleCovers.length,8);assert.equal(new Set(sampleCovers).size,8);
+for(const cover of sampleCovers)assert.match(cover,/^\/assets\/exemplar-[a-z-]+-v1\.webp$/);
+
 for(let n=0;n<=4;n++){
  hubContext.hubLibrary.works=Array.from({length:n},(_,i)=>({id:i+1,title:'Book '+i,author:'Author'}));
  const shelf=hubRun('hubPublications()');

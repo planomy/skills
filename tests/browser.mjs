@@ -112,7 +112,7 @@ try{
  assert.equal(await student.locator('#hub-publications .hub-book').count(),4)
  assert.equal(await student.locator('#hub-publications .hub-book[data-exemplar]').count(),4)
  assert.equal(await student.locator('#hub-publications .hub-ghost').count(),1)
- await poll(student,()=>Array.from(document.querySelectorAll('#hub-publications .hub-book[data-exemplar] img')).length===3&&Array.from(document.querySelectorAll('#hub-publications .hub-book[data-exemplar] img')).every(img=>img.naturalWidth>0))
+ await poll(student,()=>Array.from(document.querySelectorAll('#hub-publications .hub-book[data-exemplar] img')).length===4&&Array.from(document.querySelectorAll('#hub-publications .hub-book[data-exemplar] img')).every(img=>img.naturalWidth>0))
  const firstPrompt=await student.locator('.hub-ghost').getAttribute('data-genre')
  await poll(student,g=>document.querySelector('.hub-ghost')?.dataset.genre!==g,firstPrompt)
  await student.locator('.hub-book[data-exemplar]').filter({hasText:'The Midnight Express'}).click()
