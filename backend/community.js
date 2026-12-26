@@ -221,19 +221,19 @@ function studentShell(v){
  side.hidden=!enabled;if(!enabled)return;
  discoverInstallStyle();
  const key=['home','play'].includes(v)?'skills':v==='paragraph'?'paragraphs':v;
- const points=stats(allLog())[2]+lifetimeParagraphPoints()+cw.total,yearBand=bands[bandNumber];
+ const points=stats(allLog())[2]+lifetimeParagraphPoints()+cw.total;
  const unread=(cw.data?.tasks||[]).filter(t=>t.work?.returned?.unread).length;
  const pending=Number((cw.data?.tasks||[]).some(t=>t.current&&!t.work?.submitted));
  const notices=unread+pending;
  const first=String(live.name||'').trim().split(/\s+/)[0]||'Student';
- const signature=JSON.stringify([key,live.name,live.avatar,points,yearBand,unread,pending,publicationUnread]);
+ const signature=JSON.stringify([key,live.name,live.avatar,points,unread,pending,publicationUnread]);
  if(side.dataset.signature!==signature){
   side.dataset.signature=signature;
   const portrait=live.avatar?avatarCanvas(live.avatar,'',192):cwE(ssInitials(live.name));
-  side.innerHTML='<div class=ss-nav-inner><div class=ss-brand><img class="brand-wordmark" src="/assets/scribblab-brand-v1.png" alt="scribblab" width="768" height="256"></div><div class=ss-profile><button type=button class="ss-profile-avatar" aria-label="Edit my avatar" onclick="openAvatar()">'+portrait+'</button><div class=ss-profile-info><strong title="'+cwE(live.name)+'">'+cwE(first)+'</strong><span class=ss-profile-level>Years '+cwE(yearBand||'')+'</span><span class=ss-profile-points><span class=ss-points-coin aria-hidden=true>★</span> '+points.toLocaleString('en-AU')+' points</span></div></div><nav aria-label="Student menu">'+ssItems.map(([k,label,action])=>'<button type=button class="ss-nav-button'+(k===key?' active':'')+'" '+(k===key?'aria-current="page"':'')+(k==='notifications'?' data-publication-nav aria-description="'+publicationUnread+' unread notifications"':'')+(k==='challenge'&&notices?' aria-description="'+(unread?unread+' unread feedback. ':'')+(pending?'Current challenge available.':'')+'"':'')+' onclick="'+action+'">'+ssMenuIcon(k)+'<span class=ss-menu-label>'+label+'</span>'+(k==='challenge'&&notices?'<span class=ss-notice-count aria-hidden=true>'+notices+'</span>':'')+(k==='notifications'&&publicationUnread?'<span class=ss-notice-count aria-hidden=true>'+publicationUnread+'</span>':'')+'</button>').join('')+'</nav></div>';
+  side.innerHTML='<div class=ss-nav-inner><div class=ss-brand><img class="brand-wordmark" src="/assets/scribblab-brand-v1.png" alt="scribblab" width="768" height="256"><span class=ss-brand-tagline>Imaginations running wild.</span></div><div class=ss-profile><button type=button class="ss-profile-avatar" aria-label="Edit my avatar" onclick="openAvatar()">'+portrait+'</button><div class=ss-profile-info><strong title="'+cwE(live.name)+'">'+cwE(first)+'</strong><span class=ss-profile-points><span class=ss-points-coin aria-hidden=true>★</span> '+points.toLocaleString('en-AU')+' points</span></div></div><nav aria-label="Student menu">'+ssItems.map(([k,label,action])=>'<button type=button class="ss-nav-button'+(k===key?' active':'')+'" '+(k===key?'aria-current="page"':'')+(k==='notifications'?' data-publication-nav aria-description="'+publicationUnread+' unread notifications"':'')+(k==='challenge'&&notices?' aria-description="'+(unread?unread+' unread feedback. ':'')+(pending?'Current challenge available.':'')+'"':'')+' onclick="'+action+'">'+ssMenuIcon(k)+'<span class=ss-menu-label>'+label+'</span>'+(k==='challenge'&&notices?'<span class=ss-notice-count aria-hidden=true>'+notices+'</span>':'')+(k==='notifications'&&publicationUnread?'<span class=ss-notice-count aria-hidden=true>'+publicationUnread+'</span>':'')+'</button>').join('')+'</nav></div>';
  }
  ssSidebarMagic(side);
- document.querySelector('header').innerHTML='<div class=ss-header-title><span class=ss-mobile-brand><img class="brand-wordmark" src="/assets/scribblab-brand-v1.png" alt="scribblab" width="768" height="256"></span></div><div class=ss-user><button type=button class=ss-avatar aria-label="Edit my avatar" onclick="openAvatar()">'+(live.avatar?avatarCanvas(live.avatar):cwE(ssInitials(live.name)))+'</button><span class=ss-user-name>'+cwE(live.name)+'</span><span id=save-status class=save-status role=status aria-live=polite></span>'+btn('Log out','logout()')+'</div>';
+ document.querySelector('header').innerHTML='<div class=ss-header-title><span class=ss-mobile-brand><img class="brand-wordmark" src="/assets/scribblab-brand-v1.png" alt="scribblab" width="768" height="256"><span class=ss-brand-tagline>Imaginations running wild.</span></span></div><div class=ss-user><button type=button class=ss-avatar aria-label="Edit my avatar" onclick="openAvatar()">'+(live.avatar?avatarCanvas(live.avatar):cwE(ssInitials(live.name)))+'</button><span class=ss-user-name>'+cwE(live.name)+'</span><span id=save-status class=save-status role=status aria-live=polite></span>'+btn('Log out','logout()')+'</div>';
  if(v==='discover')m.innerHTML=renderDiscover();
  if(v==='studio')m.innerHTML=studioView();
  if(v==='notifications')m.innerHTML=renderNotifications();
@@ -271,7 +271,7 @@ function hubPoints(){
 }
 function hubHero(){
  const first=String(live.name||'').trim().split(/\s+/)[0]||'writer';
- return '<section class="hub-hero hub-welcome has-stimulus"><img class=hub-stimulus alt="" src="/assets/challenge-fallback-v1.webp"><div class=hub-hero-shade></div><div class=hub-hero-content><h1>Welcome back, '+cwE(first)+'.</h1><p>Let your imagination run wild.</p><div class=hub-hero-actions><button class=hub-hero-button onclick="hubNewWriting()">'+ssIcon('challenge')+' New writing</button><button class=hub-hero-secondary onclick="openDiscover()">Explore publications <span>→</span></button></div></div></section>';
+ return '<section class="hub-hero hub-welcome has-stimulus"><img class=hub-stimulus alt="" src="/assets/challenge-fallback-v1.webp"><div class=hub-hero-shade></div><div class=hub-hero-content><h1>Write your next book here, '+cwE(first)+'.</h1><div class=hub-hero-actions><button class=hub-hero-button onclick="hubNewWriting()">'+ssIcon('challenge')+' New writing</button><button class=hub-hero-secondary onclick="openDiscover()">Explore publications <span>→</span></button></div></div></section>';
 }
 async function hubNewWriting(){await openStudio();if(mode==='studio'&&!studioState.work&&!studioState.error&&!studioState.loading)await studioNew()}
 function hubPublications(){
