@@ -302,6 +302,13 @@ try{
  assert.equal(await weeklyCard.locator('b').innerText(),String(await evalPage(admin,()=>roster.filter(classMatches).map(studentData).reduce((n,p)=>n+p.challengesCompleted,0))))
  assert.equal(await publicationCard.locator('b').innerText(),'0')
  assert.match(await publicationCard.locator('small').innerText(),/1 awaiting review/)
+ // The skill and paragraph overview tracks share the same geometry, independent of % text.
+ assert.equal(await evalPage(admin,()=>{
+  const rows=Array.from(document.querySelectorAll('.accuracy-entry'));
+  if(rows.length!==dashboardGroups.length+genreNames.length)return false;
+  const bounds=rows.map(row=>row.querySelector('.track').getBoundingClientRect()),first=bounds[0];
+  return first.width>0&&bounds.every(r=>Math.abs(r.left-first.left)<0.5&&Math.abs(r.right-first.right)<0.5);
+ }),true)
 
  // Marking layout fixture: short/long names, selected row and internal scrollbar.
  const teacherMenu=admin.locator('nav[aria-label="Teacher menu"]')

@@ -105,6 +105,12 @@ body:has(.dashboard){max-width:1660px}
 .teacher .axis small{flex:1;text-align:center;min-width:0;font-size:11px}.report-chart-scroll{overflow-x:auto;min-width:0}.report-chart-inner{min-width:0}.teacher .report-chart-inner .plot div{font-size:clamp(10px,1vw,14px)}
 .teacher .track{width:32%;height:7px;border-radius:5px;overflow:hidden;background:#edf3ff;margin-left:auto}
 .teacher .track i{height:100%;display:block;background:#326de0}
+/* A stable value column keeps all overview accuracy tracks aligned. */
+.teacher .accuracy-entry{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,32%) 5ch;gap:10px;align-items:center}
+.teacher .accuracy-entry>span:first-child{min-width:0;overflow-wrap:anywhere}
+.teacher .accuracy-entry>.track{width:100%;min-width:0;margin-left:0}
+.teacher .accuracy-entry>b{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+
 .teacher .scroll{overflow:auto;margin-top:12px}
 .teacher table{white-space:nowrap;font-size:14px}
 .teacher th{color:#36547e;font-size:13px}
@@ -1667,7 +1673,7 @@ function overview(people,rows){
  const mostActive=people.map(student=>({student,count:student.n+student.paragraph.total})).filter(x=>x.count>0).sort((a,b)=>b.count-a.count||a.student.name.localeCompare(b.student.name)).slice(0,3)
  const groups=dashboardGroups.map(([name],i)=>({name,...totals(rows.filter(r=>Math.floor(r.skill/7)===i))}))
  const genres=genreNames.map((name,i)=>{const r=records.filter(r=>r.genre===i);return {name,...paragraphStats(r,paragraphRange())}})
- const bar=g=>'<div class=entry><span>'+g.name+'</span><span class=track><i style="width:'+(g.rate||0)+'%"></i></span><b>'+g.accuracy+'</b></div>'
+ const bar=g=>'<div class="entry accuracy-entry"><span>'+g.name+'</span><span class=track><i style="width:'+(g.rate||0)+'%"></i></span><b>'+g.accuracy+'</b></div>'
  return `<div class="cards overview-cards">
  ${shortcutCard(period===Infinity?'Participation · All time':'Participation in the last '+period+' days',active+' / '+people.length,'','View participating students',"navigate(1,'Practised')")}
  ${shortcutCard('Skill questions',t.n.toLocaleString('en-AU'),t.accuracy+' accuracy','View skill results',"resultsTab='skills';navigate(2)")}
