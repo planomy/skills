@@ -6,8 +6,8 @@ const session=storage(),local=storage(),state=n=>({levels:{0:{log:Array.from({le
 let serverRev=0,lastId=null,serverState=state(0),drop=false,requests=[],timers=new Map(),seq=0
 function setup(){
  let current=serverState
- const live={uid:1,rev:serverRev,lastSaveId:lastId,state:serverState,progressDelta:1},status={dataset:{},innerHTML:''}
- const ctx=vm.createContext({live,crypto:webcrypto,sessionStorage:session,localStorage:local,document:{getElementById:()=>status},window:{addEventListener(){}},progressState:()=>current,progressDelta,AbortController,console,setTimeout:(f,t)=>{const id=++seq;timers.set(id,{f,t});return id},clearTimeout:id=>timers.delete(id),fetch:async(url,config)=>{
+ const live={uid:1,rev:serverRev,lastSaveId:lastId,state:serverState,progressDelta:1,grading:1},status={dataset:{},innerHTML:''}
+ const ctx=vm.createContext({live,bandNumber:0,crypto:webcrypto,sessionStorage:session,localStorage:local,document:{getElementById:()=>status},window:{addEventListener(){}},progressState:()=>current,progressDelta,AbortController,console,setTimeout:(f,t)=>{const id=++seq;timers.set(id,{f,t});return id},clearTimeout:id=>timers.delete(id),fetch:async(url,config)=>{
  const b=JSON.parse(config.body);requests.push(b)
  if(b.saveId===lastId&&b.rev+1===serverRev)return {ok:true,json:async()=>({rev:serverRev})}
  if(b.rev!==serverRev)return {ok:false,status:409,json:async()=>({code:'save_conflict',error:'conflict'})}
@@ -19,7 +19,7 @@ function setup(){
  const run=s=>vm.runInContext(s,ctx)
  const recovered=run('prepareDraft()');if(recovered)current=recovered
  run('initializeSaving()')
- return {run,set:n=>{current=state(n)},status}
+ return {run,set:n=>{current=state(n);run('recordScore({kind:"fixture",n:'+n+'})')},status}
 }
 async function settle(c){for(let i=0;i<20;i++){const p=c.run('saving');if(!p)break;await p}}
 (async()=>{
@@ -27,12 +27,12 @@ async function settle(c){for(let i=0;i<20;i++){const p=c.run('saving');if(!p)bre
  drop=true;c.set(1);c.run('syncProgress()');await settle(c)
  assert.equal(serverRev,1);assert.equal(c.run('dirtySave()'),true);assert.match(c.status.innerHTML,/retrying automatically/)
  const first=JSON.parse(JSON.stringify(requests[0]))
- assert(first.delta);assert(!first.state)
+ assert(first.delta);assert(!first.state);assert.deepEqual(first.grade,[{kind:'fixture',n:1,band:0}])
  c.set(2);c.run('syncProgress()');assert.equal(requests.length,1)
- c.run('retrySaveNow()');await settle(c);assert.equal(requests.length,3);assert.deepEqual(requests[1],first);assert.equal(serverRev,2);assert.equal(serverState.levels[0].log.length,2);assert.equal(c.run('dirtySave()'),false);assert.equal(Object.keys(local).length,0)
+ c.run('retrySaveNow()');await settle(c);assert.equal(requests.length,3);assert.deepEqual(requests[1],first);assert.equal(serverRev,2);assert.deepEqual(requests[2].grade,[{kind:'fixture',n:2,band:0}]);assert.equal(serverState.levels[0].log.length,2);assert.equal(c.run('dirtySave()'),false);assert.equal(Object.keys(local).length,0)
  // Simulate loss of response then a reload, with an additional local answer.
  drop=true;c.set(3);c.run('syncProgress()');await settle(c);c.set(4);c.run('syncProgress()')
- c=setup();assert.equal(c.run('latestState.includes("log")'),true);c.run('syncProgress()');await settle(c);assert.equal(serverRev,4);assert.equal(serverState.levels[0].log.length,4)
+ c=setup();assert.equal(c.run('latestState.includes("log")'),true);c.run('syncProgress()');await settle(c);assert.equal(serverRev,4);assert.deepEqual(requests.at(-1).grade,[{kind:'fixture',n:4,band:0}]);assert.equal(serverState.levels[0].log.length,4);assert.equal(c.run('gradeEvents.length'),0)
  // Another tab has saved first. Old tab must retain conflict rather than overwrite.
  serverRev++;serverState=state(5);lastId='different-session-save-id'
  c.set(6);c.run('syncProgress()');await settle(c);assert.equal(c.run('saveError'),'conflict')

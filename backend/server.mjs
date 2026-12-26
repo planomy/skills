@@ -18,6 +18,7 @@ import { createMailoutEngine } from './mailouts.mjs'
 import { createCustomMailouts } from './custom-mailouts.mjs'
 import { certificatePDF, certificateFilename, certificateAttachments } from './certificates.mjs'
 import progressDelta from './progress-delta.js'
+import {createGradingBank,verifyPractice} from './grading.mjs'
 import { checkProgressContinuity } from './progress-guard.mjs'
 const {APP_URL,DB_PATH,ADMIN_PASSWORD,MAIL_FROM,RESEND_API_KEY,PORT=8080}=process.env
 if(!APP_URL || !DB_PATH || !ADMIN_PASSWORD) throw Error('Missing service configuration')
@@ -36,6 +37,7 @@ CREATE TABLE IF NOT EXISTS students(
  state TEXT, revision INTEGER DEFAULT 0, seen INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS tokens(hash TEXT PRIMARY KEY,user INTEGER,kind TEXT,expires INTEGER);
 CREATE INDEX IF NOT EXISTS user_tokens ON tokens(user,kind);
+CREATE TABLE IF NOT EXISTS grading_sessions(token TEXT PRIMARY KEY REFERENCES tokens(hash) ON DELETE CASCADE);
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT);
 CREATE TABLE IF NOT EXISTS save_receipts(student INTEGER PRIMARY KEY,save_id TEXT NOT NULL,revision INTEGER NOT NULL,payload_hash TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS achievements(
@@ -84,6 +86,7 @@ clean();setInterval(clean,60000).unref()
 function issue(id,kind,ttl){
  const raw=random()
  sql('INSERT INTO tokens VALUES(?,?,?,?)').run(hash(raw),id,kind,now()+ttl)
+ if(kind==='session'&&id>0)sql('INSERT INTO grading_sessions VALUES(?)').run(hash(raw))
  return raw
 }
 const cookie=local?'lab':'__Host-lab'
@@ -154,6 +157,7 @@ const communityScript=readFileSync('backend/community.js','utf8'),communityStyle
 const questionOffset=id=>id>=2000000?2000000:1000000
 const questionSet=id=>id>=2000000?2:1
 const app=readFileSync('index.html','utf8'),progressDeltaScript=readFileSync('backend/progress-delta.js','utf8')
+const gradingBank=createGradingBank(app,sets,secondSets)
 const certificateArtwork=readFileSync('backend/certificate-navy-gold-v1.png')
 const brandingAssets=new Map([
  ...['mystery','fantasy','adventure','science','mixed'].map(key=>['/assets/writing-covers-'+key+'-v1.webp',{type:'image/webp',bytes:readFileSync('backend/writing-covers-'+key+'-v1.webp')}]),
@@ -483,7 +487,7 @@ const server=http.createServer(async(req,res)=>{
    const query=new URL(req.url,'http://localhost').searchParams
    if(query.get('account')==='1'||!admin&&!active&&(query.has('accounts')||session))return reply(authPage,200,true)
    if(!admin&&!active)return reply(landingPage,200,true)
-   const info=admin?{admin:true,owner,adminName:teacher?.name||'Admin',adminTeacherId:teacher?.id||0,groups:visibleGroups(),roster:report(true),waiting:adminWaitingCounts(),ready:mailReady,...(owner?{backup:backupStatus()}:{})}:{name:user.name,band:Math.floor((user.year-3)/2),uid:user.id,avatar:avatars.get(user.id),state:JSON.parse(user.state),progressDelta:1,rev:user.revision,lastSaveId:sql('SELECT save_id FROM save_receipts WHERE student=? AND revision=?').get(user.id,user.revision)?.save_id||null}
+   const info=admin?{admin:true,owner,adminName:teacher?.name||'Admin',adminTeacherId:teacher?.id||0,groups:visibleGroups(),roster:report(true),waiting:adminWaitingCounts(),ready:mailReady,...(owner?{backup:backupStatus()}:{})}:{name:user.name,band:Math.floor((user.year-3)/2),uid:user.id,avatar:avatars.get(user.id),state:JSON.parse(user.state),progressDelta:1,grading:1,rev:user.revision,lastSaveId:sql('SELECT save_id FROM save_receipts WHERE student=? AND revision=?').get(user.id,user.revision)?.save_id||null}
    info.packs=JSON.parse(setting('packs')||'[]')
    return reply(app.replace('/backend/community.js','/backend/community.js?v='+hash(communityScript).slice(0,12)).replace('<script>',()=>'<script>window.LAB='+safe(info)+';'),200,true)
   }
@@ -660,7 +664,10 @@ const server=http.createServer(async(req,res)=>{
    check(validNumber(b.rev),'Invalid progress revision.')
    const isDelta=Object.hasOwn(b,'delta')
    check(isDelta?(!Object.hasOwn(b,'state')&&!!b.saveId):Object.hasOwn(b,'state'),'Invalid save payload.')
-   const payloadHash=b.saveId?hash(JSON.stringify(isDelta?{delta:b.delta}:b.state)):null
+   const hasGrade=Object.hasOwn(b,'grade')
+   check(!hasGrade||!!b.saveId,'A verified practice save needs a save identifier.')
+   const payload=isDelta?{delta:b.delta}:b.state
+   const payloadHash=b.saveId?hash(JSON.stringify(hasGrade?{progress:payload,grade:b.grade}:payload)):null
    db.exec('BEGIN IMMEDIATE')
    try{
     const current=getUser(user.id)
@@ -674,7 +681,17 @@ const server=http.createServer(async(req,res)=>{
     }
     check(current.revision===b.rev,'Progress changed in another session.',409,'save_conflict')
     const previous=JSON.parse(current.state)
-    const state=validateState(isDelta?progressDelta.apply(previous,b.delta):b.state,previous,Math.floor((current.year-3)/2))
+    const proposed=isDelta?progressDelta.apply(previous,b.delta):b.state,registeredBand=Math.floor((current.year-3)/2)
+    // Old pages already open before the upgrade may finish saving until their
+    // existing 12-hour session expires. New sessions and any upgraded save
+    // require an independently verified action journal; it cannot be opted out.
+    const strict=!!sql('SELECT 1 FROM grading_sessions WHERE token=?').get(sid)
+    check(!strict||hasGrade,'Reload scribblab before saving practice.',409,'grading_updated')
+    const state=validateState(proposed,previous,registeredBand)
+    if(hasGrade){
+     verifyPractice(proposed,previous,b.grade,{bank:gradingBank,registeredBand,paragraphCounts,packs:JSON.parse(setting('packs')||'[]'),at:now()})
+     sql('INSERT OR IGNORE INTO grading_sessions VALUES(?)').run(sid)
+    }
     const rev=b.rev+1
     check(sql('UPDATE students SET state=?,revision=?,seen=? WHERE id=? AND revision=?').run(state,rev,now(),user.id,b.rev).changes,'Progress changed in another session.',409,'save_conflict')
     if(b.saveId)sql('INSERT OR REPLACE INTO save_receipts VALUES(?,?,?,?)').run(user.id,b.saveId,rev,payloadHash)

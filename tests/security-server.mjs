@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
+import {readFileSync} from 'node:fs'
+import {createGradingBank} from '../backend/grading.mjs'
+const gradingBank=createGradingBank(readFileSync('index.html','utf8'),readFileSync('backend/sets.js','utf8'),readFileSync('backend/set2.js','utf8'))
 import {isolatedServer} from './isolated-server.mjs'
 const app=await isolatedServer('accounts')
 const {post,origin,dbPath}=app
@@ -45,10 +48,16 @@ try{
  const currentPage=await (await fetch(origin,{headers:{Cookie:student}})).text()
  assert.match(currentPage,/community\.js\?v=[0-9a-f]{12}/)
 
- const state={practiceBand:1,levels:{1:{log:[{id:1000350,time:Date.now(),ok:true,p:10}],rounds:{},miss:[],run:null}}}
- // The browser still supplies answer correctness. This deliberately exercises
- // current practice semantics, not a claim that the answer itself was verified.
- ok(await post('/api/save',{uid:u.id,rev:0,state},student))
+ const id=1000350,time=Date.now(),q=gradingBank.question(1,id),opts=[q.answer,...q.wrong]
+ const startRun={i:-1,rows:[{id,opts}]}
+ const run={i:-1,rows:[{id,opts:Object.keys(q.feedback),tried:[],selected:q.answer,done:true}]}
+ const state={practiceBand:1,levels:{1:{log:[{id,time,ok:true,p:10}],rounds:{},miss:[],run}}}
+ const grade=[{kind:'start',band:1,run:startRun},{kind:'typed',band:1,j:0,text:q.answer,time}]
+ const scored={uid:u.id,rev:0,saveId:'12345678-1234-1234-1234-123456789abc',state,grade}
+ assert.equal(ok(await post('/api/save',{uid:u.id,rev:0,state},student),409).data.code,'grading_updated')
+ assert.equal(ok(await post('/api/save',{...scored,grade:[]},student),400).data.code,'score_integrity')
+ assert.equal(ok(await post('/api/save',{...scored,grade:[grade[0],{...grade[1],text:'Not an accepted answer'}]},student),400).data.code,'score_integrity')
+ ok(await post('/api/save',scored,student));ok(await post('/api/save',scored,student))
  ok(await post('/api/save',{uid:u.id+1,rev:1,state},student),401)
  ok(await post('/api/save',{uid:u.id,rev:1,state},student,'https://foreign.example.invalid'),403)
  ok(await post('/api/roster',{summary:true},student),403)

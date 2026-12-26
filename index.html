@@ -388,7 +388,7 @@ function checkWord(j,form){
   const k=r.opts.findIndex(w=>cleanAnswer(w)===text)
   if(k<0){form.querySelector('.vocab-retry').textContent='Check the spelling of a suggested alternative and try again.';form.elements.response.focus();return}
   if(r.tried?.includes(k)){form.querySelector('.vocab-retry').textContent='Choose a different alternative.';return}
-  answer(j,k)
+  answer(j,k,{kind:'typed',text})
   document.getElementById('answer'+(r.done?d.run.rows.findIndex(x=>!x.done):j))?.focus({preventScroll:false})
   return
  }
@@ -396,11 +396,11 @@ function checkWord(j,form){
   const selected=Object.keys(q.feedback).find(w=>cleanAnswer(w)===text)
   if(!selected){form.querySelector('.vocab-retry').textContent='Check the spelling of a suggested alternative and try again.';form.elements.response.focus();return}
   r.opts=Object.keys(q.feedback)
-  answer(j,r.opts.indexOf(selected))
+  answer(j,r.opts.indexOf(selected),{kind:'typed',text})
   return
  }
  const accepted=[q.answer,...q.also].some(a=>cleanAnswer(a)===text)
- answer(j,accepted?0:1+(r.tried?.length||0))
+ answer(j,accepted?0:1+(r.tried?.length||0),{kind:'typed',text})
  const next=accepted?d.run.rows.findIndex(x=>!x.done):j
  document.getElementById('answer'+next)?.focus({preventScroll:false})
 }
@@ -563,9 +563,9 @@ function replaceStopRow(j,focusId){
  if(focusId)document.getElementById(focusId)?.focus({preventScroll:true})
  queueStopSave()
 }
-function noteStopMistake(r){
+function noteStopMistake(r,time=Date.now()){
  if(!r.tried){
-  d.log.push({id:r.id,ok:false,p:0,time:Date.now()})
+  d.log.push({id:r.id,ok:false,p:0,time})
   d.miss=d.miss.filter(x=>x!==r.id);d.miss.push(r.id);r.tried=[]
  }
  r.tried.push(1+r.tried.length)
@@ -577,8 +577,9 @@ function pickStopWord(j,index){
  if(!part||!isWord(part))return
  r.stopPicked??=[];r.stopWrong??=[]
  if(r.stopPicked.includes(index)||r.stopWrong.includes(index))return
+ const time=Date.now();recordScore({kind:'stop-pick',j,index,time})
  if(isStopWord(part)){r.stopPicked.push(index);r.stopMessage=''}
- else{r.stopWrong.push(index);noteStopMistake(r);r.stopMessage='That word contributes meaning. Keep looking.'}
+ else{r.stopWrong.push(index);noteStopMistake(r,time);r.stopMessage='That word contributes meaning. Keep looking.'}
  replaceStopRow(j,stopReady(r,q)?'answer'+j:'stopword-'+j+'-'+index)
 }
 function saveStopDraft(j,value){
@@ -591,11 +592,11 @@ function checkStopCopy(j,form){
  if(!q?.stopActivity||r.done||!stopReady(r,q))return
  const value=form.elements.response.value
  if(cleanStopCopy(value)!==cleanStopCopy(q.answer)){
-  r.stopDraft=value;noteStopMistake(r);r.stopMessage='Check the wording, spelling and punctuation, then try again.'
+  const time=Date.now();recordScore({kind:'stop-copy',j,text:value,time});r.stopDraft=value;noteStopMistake(r,time);r.stopMessage='Check the wording, spelling and punctuation, then try again.'
   replaceStopRow(j,'answer'+j);return
  }
  delete r.stopDraft;delete r.stopMessage
- answer(j,0)
+ answer(j,0,{kind:'stop-copy',text:value})
  const next=d.run.rows.findIndex(x=>!x.done)
  if(next>=0){const input=document.getElementById('answer'+next)||document.querySelector('#stop-row-'+next+' .stop-token:not(:disabled)');input?.focus({preventScroll:false})}
 }
@@ -636,6 +637,8 @@ function libraryView(){
 }
 
 let saving=null,confirmedState='',deltaBaseline='',latestState='',saveAttempt=null,saveBaseRev=live?.rev,saveError='',retryTimer=0,retryCount=0,backupAvailable=false,loadedDraft=null,recoveryCandidate=null,sourceBackup=null
+let gradeEvents=[],legacyGradeSnapshot=''
+function recordScore(event){if(live?.grading===1)gradeEvents.push({...event,band:bandNumber})}
 const newSaveId=()=>typeof crypto.randomUUID==='function'?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('')
 const draftPrefix=live&&!live.admin?'skillslab.unsaved.v1.'+live.uid+'.':''
 const tabDraftKey=draftPrefix+'tab'
@@ -669,11 +672,11 @@ function clearDraft(){
  removeSourceBackup()
  backupAvailable=false
 }
-function dirtySave(){return !!saveAttempt||latestState!==confirmedState}
+function dirtySave(){return !!saveAttempt||!!legacyGradeSnapshot||gradeEvents.length>0||latestState!==confirmedState}
 function persistDraft(){
  if(!draftPrefix||!dirtySave())return
  const attempt=saveAttempt?.state===latestState?{...saveAttempt,state:undefined,sameLatest:true}:saveAttempt
- const raw=JSON.stringify({uid:live.uid,key:draftKey,at:Date.now(),baseRev:saveBaseRev,latest:latestState,attempt})
+ const raw=JSON.stringify({uid:live.uid,key:draftKey,at:Date.now(),baseRev:saveBaseRev,latest:latestState,attempt,...(live.grading===1?{gradeEvents,legacyGradeSnapshot}: {})})
  let backed=false
  try{sessionStorage.setItem(tabDraftKey,raw);backed=true}catch{}
  try{localStorage.setItem(draftKey,raw);backed=true;removeSourceBackup()}catch{}
@@ -685,23 +688,23 @@ function restoreDraft(){
  try{sessionStorage.setItem(tabDraftKey,recoveryCandidate.raw);location.reload()}catch{alert('Unable to restore the local backup in this browser.')}
 }
 function downloadDraft(){
- const draft=dirtySave()?{uid:live.uid,baseRev:saveBaseRev,state:JSON.parse(latestState)}:recoveryCandidate?.draft
+ const draft=dirtySave()?{uid:live.uid,baseRev:saveBaseRev,state:JSON.parse(latestState),gradeEvents}:recoveryCandidate?.draft
  if(!draft)return
  const url=URL.createObjectURL(new Blob([JSON.stringify(draft,null,2)],{type:'application/json'}))
  const a=document.createElement('a');a.href=url;a.download='scribblab-unsaved-progress.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
 }
 function useSavedProgress(){
  if(!confirm('Use the progress saved on the server instead? Any unsaved work in this tab will be discarded. Download a backup first if you need it.'))return
- clearDraft();latestState=confirmedState;saveAttempt=null;location.reload()
+ clearDraft();latestState=confirmedState;saveAttempt=null;gradeEvents=[];legacyGradeSnapshot='';location.reload()
 }
 function showSaveStatus(){
  const el=document.getElementById('save-status')
  if(!el)return
  let kind='saved',message='Saved',actions=''
  if(saveError){
-  kind='error';message=saveError==='conflict'?'Progress changed in another session. This tab cannot save. Please stop practising.':saveError==='session'?'Session ended. Log in again to recover unsaved progress.':'Progress could not be saved. Please contact Admin.'
+  kind='error';message=saveError==='conflict'?'Progress changed in another session. This tab cannot save. Please stop practising.':saveError==='session'?'Session ended. Log in again to recover unsaved progress.':saveError==='grading'?'This practice backup predates verified scoring. Download it and contact Admin before continuing.':'Progress could not be saved. Please contact Admin.'
   message+=backupAvailable?' Unsaved work is backed up on this device.':' Local backup is unavailable; keep this tab open.'
-  actions='<button onclick="downloadDraft()">Download backup</button>'+(saveError==='conflict'?'<button onclick="useSavedProgress()">Use saved progress</button>':'')
+  actions='<button onclick="downloadDraft()">Download backup</button>'+(['conflict','grading'].includes(saveError)?'<button onclick="useSavedProgress()">Use saved progress</button>':'')
  }else if(dirtySave()){
   kind=retryTimer?'warning':'saving'
   message=retryTimer?'Connection interrupted — retrying automatically.': 'Saving…'
@@ -734,10 +737,16 @@ function prepareDraft(){
   if(!value?.levels||!Number.isInteger(value.practiceBand))throw Error('Invalid local draft')
   if(draft.attempt&&live.lastSaveId===draft.attempt.id&&live.rev===draft.attempt.rev+1){
    draft.baseRev=live.rev
-   if(draft.latest===draft.attempt.state){clearDraft();loadedDraft=null;return null}
+   if(Array.isArray(draft.gradeEvents))draft.gradeEvents=draft.gradeEvents.slice(draft.attempt.grade?.length||0)
+   if(draft.legacyGradeSnapshot===draft.attempt.state)draft.legacyGradeSnapshot=''
+   if(draft.latest===draft.attempt.state&&!draft.gradeEvents?.length&&!draft.legacyGradeSnapshot){clearDraft();loadedDraft=null;return null}
    draft.attempt=null
   }
   if(draft.baseRev!==live.rev)saveError='conflict'
+  if(live.grading===1){
+   gradeEvents=Array.isArray(draft.gradeEvents)?draft.gradeEvents:[]
+   legacyGradeSnapshot=typeof draft.legacyGradeSnapshot==='string'?draft.legacyGradeSnapshot:!Array.isArray(draft.gradeEvents)?draft.latest:''
+  }
   return value
  }catch{loadedDraft=null;return null}
 }
@@ -766,10 +775,12 @@ function retrySaveNow(){
 function startSaving(){
  if(saving||saveError||!dirtySave())return
  if(!saveAttempt){
-  saveAttempt={id:newSaveId(),rev:live.rev,state:latestState}
+  const state=legacyGradeSnapshot||latestState
+  saveAttempt={id:newSaveId(),rev:live.rev,state}
+  if(live.grading===1&&!legacyGradeSnapshot)saveAttempt.grade=gradeEvents.slice()
   if(live.progressDelta===1&&deltaBaseline&&typeof progressDelta!=='undefined'){
-   const delta=progressDelta.encode(JSON.parse(deltaBaseline),JSON.parse(latestState))
-   if(delta&&JSON.stringify(delta).length<latestState.length)saveAttempt.delta=delta
+   const delta=progressDelta.encode(JSON.parse(deltaBaseline),JSON.parse(state))
+   if(delta&&JSON.stringify(delta).length<state.length)saveAttempt.delta=delta
   }
  }
  persistDraft()
@@ -777,14 +788,17 @@ function startSaving(){
  const attempt=saveAttempt
  saving=(async()=>{
   try{
-   const out=await request('save',{uid:live.uid,rev:attempt.rev,saveId:attempt.id,...(attempt.delta?{delta:attempt.delta}:{state:JSON.parse(attempt.state)})})
+   const out=await request('save',{uid:live.uid,rev:attempt.rev,saveId:attempt.id,...(attempt.delta?{delta:attempt.delta}:{state:JSON.parse(attempt.state)}),...(attempt.grade?{grade:attempt.grade}:{})})
    live.rev=out.rev??attempt.rev+1
    saveBaseRev=live.rev
    confirmedState=attempt.state;deltaBaseline=attempt.state
+   if(attempt.grade)gradeEvents=gradeEvents.slice(attempt.grade.length)
+   if(legacyGradeSnapshot===attempt.state)legacyGradeSnapshot=''
    saveAttempt=null;retryCount=0
    if(dirtySave())persistDraft();else clearDraft()
   }catch(err){
-   if(err.status===409)saveError='conflict'
+   if(err.code==='grading_updated')saveError='grading'
+   else if(err.status===409)saveError='conflict'
    else if(err.status===401||err.status===403)saveError='session'
    else if(err.status>=400&&err.status<500&&err.status!==408&&err.status!==429)saveError='rejected'
    else retryTimer=setTimeout(()=>{retryTimer=0;retrySaveNow()},Math.min(30000,1000*2**Math.min(++retryCount,5)))
@@ -945,7 +959,7 @@ function refreshLevel(){
     d.run.rows.every(row => row && ids.includes(row.id) && Array.isArray(row.opts) &&
       row.opts.includes(pair(row.id)[1]) &&
       (!itemFor(row.id)?.wrong || (row.opts.length === pair(row.id).length - 1 && row.opts.every(option => pair(row.id).slice(1).includes(option)))))
-  if (!validRows) d.run = null
+  if (!validRows){d.run=null;recordScore({kind:'clear-run'})}
   }
 }
 refreshLevel()
@@ -1089,6 +1103,7 @@ function start(i, replay = null, retry = null, set = 1) {
       mix([...new Set(skill(id).a.map(q => q[1]))].filter(choice => choice !== answer)).slice(0,2)
     return {id, opts:mix([answer, ...options])}
   })}
+  recordScore({kind:'start',run:JSON.parse(JSON.stringify(d.run))})
   draw('play')
   focusScreen()
 }
@@ -1173,7 +1188,7 @@ function tileStats(i){
  }).join('')
  return {mastered,goal,activeIndex,inProgress,html:'<small class="rounds" title="'+description+'"><span>'+medal+label+'</span><strong>'+(mastered?'✓ ':'')+(percent===null?'—':percent+'%')+'</strong></small><span class="round-track" style="grid-template-columns:repeat('+goal+',1fr)">'+bars+'</span>'}
 }
-function answer(j,k){let r=d.run.rows[j];if(r.done||r.tried?.includes(k))return;let q=itemFor(r.id),ok=q?.allValid?Object.hasOwn(q.feedback,r.opts[k]):r.opts[k]==pair(r.id)[1];if(ok&&q?.allValid)r.selected=r.opts[k];if(!r.tried){d.log.push({id:r.id,ok,p:ok?10:0,time:Date.now()});d.miss=d.miss.filter(x=>x!=r.id);if(!ok)d.miss.push(r.id);r.tried=[]}if(ok){flash=[j,[10,5,0][Math.min(r.tried.length,2)]];r.done=true;if(r.tried.length==1)d.log.slice().reverse().find(x=>x.id==r.id).p=5}else r.tried.push(k);recordRound(d.run);draw('play')
+function answer(j,k,evidence={kind:'choice',k}){let r=d.run.rows[j];if(r.done||r.tried?.includes(k))return;const time=Date.now();recordScore({...evidence,j,time});let q=itemFor(r.id),ok=q?.allValid?Object.hasOwn(q.feedback,r.opts[k]):r.opts[k]==pair(r.id)[1];if(ok&&q?.allValid)r.selected=r.opts[k];if(!r.tried){d.log.push({id:r.id,ok,p:ok?10:0,time});d.miss=d.miss.filter(x=>x!=r.id);if(!ok)d.miss.push(r.id);r.tried=[]}if(ok){flash=[j,[10,5,0][Math.min(r.tried.length,2)]];r.done=true;if(r.tried.length==1)d.log.slice().reverse().find(x=>x.id==r.id).p=5}else r.tried.push(k);recordRound(d.run);draw('play')
   if (d.run.rows.every(row => row.done)) m.querySelector('.completion .blue')?.focus()}
 const dashboardGroups = [
   ['Word Choice', '#e1edfc', '#275fc2'],
@@ -1322,6 +1337,7 @@ function checkParagraph(){
  const r=paragraphRecord();if(!r||r.answers.some(v=>v===null)||r.locked.every(Boolean))return
  const scroll=paragraphScrollPositions()
  const before=paragraphPoints(r)
+ recordScore({kind:'paragraph',key:paragraphKey(paragraphGenre,paragraphSet),answers:r.answers.slice()})
  r.checkCount=(r.checkCount||0)+1
  for(let i=0;i<r.answers.length;i++)if(!r.locked[i]){
   r.tries[i]=Math.min(3,r.tries[i]+1)

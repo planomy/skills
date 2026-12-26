@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
 import {createHash,randomBytes} from 'node:crypto'
 import {DatabaseSync} from 'node:sqlite'
-import {mkdtempSync,rmSync} from 'node:fs'
+import {mkdtempSync,rmSync,readFileSync} from 'node:fs'
+import {createGradingBank} from '../backend/grading.mjs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {createServer} from 'node:net'
@@ -70,5 +71,26 @@ try{
  await stop();await start();await save(largeUpdate,200,4)
  d=new DatabaseSync(dbPath);row=d.prepare('SELECT revision,state FROM students WHERE id=1').get();assert.equal(row.revision,4);assert.deepEqual(JSON.parse(row.state).levels[0].log,bigNext.levels[0].log);d.close()
  console.log('Large-history HTTP save passed: 60,001 answers, small delta, persisted across restart')
+ // Upgrade the existing session with a verified delta on the large history.
+ const bank=createGradingBank(readFileSync('index.html','utf8'),readFileSync('backend/sets.js','utf8'),readFileSync('backend/set2.js','utf8'))
+ const id=2000000,q=bank.question(0,id),opts=[q.answer,q.wrong[0]],time=Date.now()
+ const startRun={i:-1,rows:[{id,opts}]}
+ const wrong=structuredClone(bigNext);wrong.levels[0].run={i:-1,rows:[{id,opts,tried:[1]}]};wrong.levels[0].log.push({id,time,ok:false,p:0});wrong.levels[0].miss=[id]
+ const grade=[{kind:'start',band:0,run:startRun},{kind:'choice',band:0,j:0,k:1,time}]
+ const wrongSave={uid:1,rev:4,saveId:'66666666-6666-4666-8666-666666666666',delta:progressDelta.encode(bigNext,wrong),grade}
+ assert(JSON.stringify(wrongSave).length<1500)
+ const fake=structuredClone(wrong);fake.levels[0].log.at(-1).ok=true;fake.levels[0].log.at(-1).p=10
+ assert.equal((await save({...wrongSave,delta:progressDelta.encode(bigNext,fake)},400)).code,'score_integrity')
+ await save(wrongSave,200,5);await save(wrongSave,200,5)
+ const correct=structuredClone(wrong);correct.levels[0].run.rows[0].done=true;correct.levels[0].log.at(-1).p=5
+ const correction={uid:1,rev:5,saveId:'77777777-7777-4777-8777-777777777777',delta:progressDelta.encode(wrong,correct),grade:[{kind:'choice',band:0,j:0,k:0,time:time+1}]}
+ const without={...correction};delete without.grade
+ assert.equal((await save(without,409)).code,'grading_updated')
+ assert.equal((await save({...correction,grade:[]},400)).code,'score_integrity')
+ await save(correction,200,6);await stop();await start();await save(correction,200,6)
+ d=new DatabaseSync(dbPath);row=d.prepare('SELECT revision,state FROM students WHERE id=1').get()
+ assert.equal(row.revision,6);const persisted=JSON.parse(row.state);assert.deepEqual(persisted.levels[0].log,correct.levels[0].log);assert(!row.state.includes('gradeEvents'));d.close()
+ console.log('Verified HTTP delta replay: wrong answer cannot claim credit, correct retry earns five points, upgraded session cannot opt out, restart-safe receipt and 60,001 historical answers preserved')
+
  console.log('Server: duplicate save, changed-payload rejection, retry after restart, receipt metadata, conflicting sessions, older client and paragraph points passed')
 }finally{await stop();rmSync(dir,{recursive:true,force:true})}
