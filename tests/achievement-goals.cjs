@@ -55,6 +55,7 @@ for(let n=0;n<=4;n++){
  assert.equal((shelf.match(/class=hub-book type=button/g)||[]).length,4);
  assert.equal((shelf.match(/data-exemplar/g)||[]).length,4-n);
  assert.equal((shelf.match(/class=hub-ghost data-genre/g)||[]).length,1);
+ assert.match(shelf,/We love new stories\.<strong>Imagine it\. Write it!<\/strong>/);
  assert.match(shelf,/data-genre="Mystery"/);
  if(n<4)assert.match(shelf,/Exemplar · /);
  assert.equal(new Set(Array.from(hubRun('hubExemplars.map(b=>b.title)'))).size,4-n);

@@ -53,7 +53,7 @@ for(const kind of ['activate','reset']){
 // All public/account/dashboard brand surfaces share the same transparent logo.
 for(const name of ['backend/landing.html','backend/login.html','backend/community.js','index.html']){
  const source=fs.readFileSync(path.join(root,name),'utf8')
- assert.ok(source.includes('/assets/scribblab-brand-v2.png'),name)
+ assert.ok(source.includes('/assets/scribblab-brand-v3.png'),name)
  assert.ok(source.includes('alt="scribblab — Imaginations running wild."'),name)
  assert.ok(!source.includes('/assets/scribblab-brand-v1.png'),name)
  assert.ok(!source.includes('ss-brand-tagline'),name)

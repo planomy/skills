@@ -270,6 +270,8 @@ body.student-shell #student-shell-nav{background:#25354b;position:relative;borde
 .hub-prompt-label{display:grid;place-items:center;width:100%;height:100%}.hub-prompt-outgoing{position:absolute;inset:0}
 .hub-ghost-plus{display:grid;place-items:center;width:24px;height:24px;font-size:22px;line-height:1;font-weight:500;border:1px solid #b2c6dd;color:#51769f;border-radius:50%}
 .hub-ghost small{font-size:11px;color:#627995;font-weight:500;padding:3px 5px}
+.hub-ghost-caption{display:block;line-height:1.4}
+.hub-ghost-caption strong{display:block;color:#1659bc;font-weight:650;margin-top:2px}
 .hub-ghost:hover{background:transparent}
 .hub-ghost:hover .hub-ghost-cover{background:#e7f0fa;border-color:#527fba}
 .hub-ghost:focus-visible{outline:3px solid #4287d7;outline-offset:3px}

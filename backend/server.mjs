@@ -156,6 +156,8 @@ const brandingAssets=new Map([
  ['/assets/scribblab-brand-v1.png',{type:'image/png',bytes:readFileSync('backend/scribblab-brand-v1.png')}],
  ['/assets/scribblab-icon-v1.png',{type:'image/png',bytes:readFileSync('backend/scribblab-icon-v1.png')}],
  ['/assets/scribblab-brand-v2.png',{type:'image/png',bytes:readFileSync('backend/scribblab-brand-v2.png')}],
+ // Fresh URL for the connected-script artwork; old pages retain their original URL.
+ ['/assets/scribblab-brand-v3.png',{type:'image/png',bytes:readFileSync('backend/scribblab-brand-v2.png')}],
  ['/assets/scribblab-icon-v2.png',{type:'image/png',bytes:readFileSync('backend/scribblab-icon-v2.png')}],
  ['/favicon.ico',{type:'image/x-icon',bytes:readFileSync('backend/scribblab-favicon-v2.ico')}]
 ])
