@@ -35,15 +35,28 @@ const hubSource=s.slice(s.indexOf('const hubPrompts='),s.indexOf('function hubEv
 const menuSource=s.slice(s.indexOf('const ssItems='),s.indexOf('const ssMenuPaths='));
 const escaped=x=>String(x??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 const hubContext=vm.createContext({hubLibrary:{works:[],loading:false,error:false},cw:{data:{showcased:[]}},cwE:escaped,ssInitials:n=>n[0],discoverCover:()=>'<div>Cover</div>',cwMarked:body=>escaped(body),cwModal:(title,body)=>{hubContext.modal={title,body}},mode:'hub',studioState:{work:null,error:'',loading:false},openStudio:async()=>{hubContext.mode='studio'},studioNew:async genre=>{hubContext.created=genre}});
-vm.runInContext(hubSource+menuSource,hubContext);
+const samples=s.slice(s.indexOf('const discoverBooks='),s.indexOf('const discoverReactions='));
+vm.runInContext(samples+hubSource+menuSource,hubContext);
 const hubRun=code=>vm.runInContext(code,hubContext);
 for(let n=0;n<=4;n++){
  hubContext.hubLibrary.works=Array.from({length:n},(_,i)=>({id:i+1,title:'Book '+i,author:'Author'}));
  const shelf=hubRun('hubPublications()');
- assert.equal((shelf.match(/class=hub-book type=button/g)||[]).length,n);
- assert.equal((shelf.match(/class=hub-ghost data-genre/g)||[]).length,Math.min(3,4-n));
- if(n<4)assert.match(shelf,/data-genre="Mystery"/);
+ assert.equal((shelf.match(/class=hub-book type=button/g)||[]).length,4);
+ assert.equal((shelf.match(/data-exemplar/g)||[]).length,4-n);
+ assert.equal((shelf.match(/class=hub-ghost data-genre/g)||[]).length,1);
+ assert.match(shelf,/data-genre="Mystery"/);
+ if(n<4)assert.match(shelf,/Exemplar · ShadowFox/);
+ if(n===1){for(const title of ["The Midnight Express","The Last Guardian","The Map of Nowhere"])assert.ok(shelf.includes(title));assert.doesNotMatch(shelf,/The Robot Who Hated Tidying/)}
 }
+// Simulate a prompt tick without a browser, including the click genre and focus pause.
+const promptLabel={textContent:'Start a mystery'},promptPath={setAttribute:(k,v)=>{promptPath[k]=v}};
+let focused=false;
+const promptCard={dataset:{genre:'Mystery'},matches:()=>focused,querySelector:q=>q==='.hub-prompt-label'?promptLabel:promptPath};
+hubContext.document={hidden:false,querySelector:()=>promptCard};hubContext.window={matchMedia:()=>({matches:true})};
+hubRun('hubRotatePrompt()');assert.equal(promptCard.dataset.genre,'Fantasy');assert.equal(promptLabel.textContent,'Imagine a new world');
+focused=true;hubRun('hubRotatePrompt()');assert.equal(promptCard.dataset.genre,'Fantasy');
+focused=false;hubRun('hubRotatePrompt()');assert.equal(promptCard.dataset.genre,'Adventure');
+hubRun('hubRotatePrompt()');assert.equal(promptCard.dataset.genre,'Mystery');
 hubContext.hubLibrary.loading=true;assert.doesNotMatch(hubRun('hubPublications()'),/class=hub-ghost/);
 hubContext.hubLibrary.loading=false;hubContext.hubLibrary.error=true;assert.doesNotMatch(hubRun('hubPublications()'),/class=hub-ghost/);
 const currentWriter={first:'Jed',title:'I Looked Up',body:'The world beyond the window shimmered like a thousand scattered stars. '+ 'A hidden door opened in the clouds. '.repeat(8),writer:true,note:'Excellent imagery.',marks:[],skills:[]};

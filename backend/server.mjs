@@ -148,6 +148,7 @@ const questionSet=id=>id>=2000000?2:1
 const app=readFileSync('index.html','utf8')
 const certificateArtwork=readFileSync('backend/certificate-navy-gold-v1.png')
 const brandingAssets=new Map([
+ ...['midnight-express','last-guardian','map-of-nowhere'].map(key=>['/assets/exemplar-'+key+'-v1.webp',{type:'image/webp',bytes:readFileSync('backend/exemplar-'+key+'-v1.webp')}]),
  ['/assets/challenge-fallback-v1.webp',{type:'image/webp',bytes:readFileSync('backend/challenge-fallback-v1.webp')}],
  ['/assets/landing-lab-v1.webp',{type:'image/webp',bytes:readFileSync('backend/landing-lab-v1.webp')}],
  ...[...Array.from({length:avatarParts.avatarOptions.artTemplate.length-1},(_,i)=>'head-'+(i+1)),...Array.from({length:avatarParts.avatarOptions.artOutfit.length},(_,i)=>'outfit-'+i)].map(key=>['/assets/avatar-'+key+'-v1.webp',{type:'image/webp',bytes:readFileSync('backend/avatar-'+key+'-v1.webp')}]),
