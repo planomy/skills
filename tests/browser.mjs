@@ -50,13 +50,13 @@ try{
  const canvasFingerprint=()=>{const c=document.querySelector('.lab-animation'),data=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let sum=0;for(let i=3;i<data.length;i+=1172)sum=(sum*31+data[i])|0;return sum}
  const beforeFrame=await evalPage(student,canvasFingerprint)
  await poll(student,prior=>{const c=document.querySelector('.lab-animation'),data=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let sum=0;for(let i=3;i<data.length;i+=1172)sum=(sum*31+data[i])|0;return sum!==prior},beforeFrame)
- // The lamp's exposure must change the entire lab, while branding and
- // navigation stay outside the dimmed layer.
- await poll(student,()=>Number(getComputedStyle(document.querySelector('.lab-scene')).filter.match(/brightness\(([^)]+)\)/)?.[1])<.62)
- await poll(student,()=>Number(getComputedStyle(document.querySelector('.lab-scene')).filter.match(/brightness\(([^)]+)\)/)?.[1])>.88)
+ // Fixed exposure (70% of the former 1.10 peak), independent of animation.
+ assert.equal(await evalPage(student,()=>getComputedStyle(document.querySelector('.lab-scene')).filter),'brightness(0.77)')
  assert.equal(await evalPage(student,()=>document.querySelector('.lab-scene').contains(document.querySelector('.landing-brand'))||document.querySelector('.lab-scene').contains(document.querySelector('.landing-actions'))),false)
  const landingBounds=await landingCanvas.boundingBox()
  await student.mouse.move(landingBounds.x+landingBounds.width*.78,landingBounds.y+landingBounds.height*.5)
+ await poll(student,prior=>{const c=document.querySelector('.lab-animation'),data=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let sum=0;for(let i=3;i<data.length;i+=1172)sum=(sum*31+data[i])|0;return sum!==prior},beforeFrame)
+ assert.equal(await evalPage(student,()=>getComputedStyle(document.querySelector('.lab-scene')).filter),'brightness(0.77)')
  await student.setViewportSize({width:390,height:844})
  assert.equal(await student.getByRole('link',{name:'SIGN UP',exact:true}).isVisible(),true)
  assert.equal(await student.getByRole('link',{name:'LOG IN',exact:true}).isVisible(),true)

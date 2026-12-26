@@ -38,7 +38,7 @@
     p.x=baseX+p.ox;p.y=baseY+p.oy;p.z=z;
     p.roll=p.angle+Math.PI*.4+p.tilt+.52*Math.sin(time*1.35+p.drift)+clamp(p.vx/400,-.63,.63);
    }
-   updateEffects(effects,dt,time,random);
+   updateEffects(effects,dt,random);
    return pages;
   }
   step(0);
@@ -84,7 +84,6 @@
  // All coordinates are registered to the 1672 × 941 illustrated background.
  function createEffects(random){
   return {
-   lamp:{level:.94,target:.94,next:.85,dim:false,followup:false},
    roach:{x:600,y:612,dir:1,distance:0,wait:1.1,speed:125,phase:0},
    bubbles:Array.from({length:8},(_,i)=>({age:-i*.49,x:(random()-.5)*2,size:2+random()*3.2,rise:17+random()*14,popY:502+random()*24})),
    sparks:Array.from({length:17},()=>({phase:random()*TAU,radius:9+random()*25,speed:.65+random()*.85,size:1+random()*1.35,drift:random()*TAU})),
@@ -92,29 +91,8 @@
    smoke:Array.from({length:32},(_,i)=>({phase:i/32,drift:random()*TAU,scale:.75+random()*.5}))
   };
  }
- function updateEffects(e,dt,time,random){
+ function updateEffects(e,dt,random){
   if(dt<=0)return;
-  const l=e.lamp;
-  if(time>=l.next){
-   // Electrical sputter: a sharp, brief dropout, sometimes followed by a
-   // second one. The lamp otherwise stays steady, rather than breathing.
-   if(!l.dim){
-    l.dim=true;
-    l.target=.34+random()*.17;
-    l.next=time+.10+random()*.10;
-   }else{
-    l.dim=false;
-    l.target=.90+random()*.10;
-    if(!l.followup&&random()<.58){
-     l.followup=true;l.next=time+.38+random()*.22;
-    }else{
-     l.followup=false;l.next=time+1.35+random()*3.4;
-    }
-   }
-  }
-  // Respond in a few frames, not over several seconds. At most two brief
-  // dropouts per burst, with a quiet interval between bursts.
-  l.level+=(l.target-l.level)*(1-Math.exp(-dt*(l.dim?42:34)));
   const r=e.roach;
   if(r.distance>0){
    const d=Math.min(r.distance,r.speed*dt);
@@ -175,16 +153,12 @@
   }
   ctx.restore();
  }
- // One lighting exposure for the artwork and all overlaid objects. The brand
- // and account buttons are siblings of the scene, so they never dim with it.
- function sceneBrightness(level,reduced=false){
-  return reduced?.82:.32+.78*clamp((level-.34)/.66,0,1);
- }
- function drawLamp(ctx,pulse){
+ // Fixed lamp glow; the scene has a constant exposure in landing.html.
+ function drawLamp(ctx){
   ctx.save();ctx.translate(665,375);ctx.scale(1,.78);
   const glow=ctx.createRadialGradient(0,0,1,0,0,172);
-  glow.addColorStop(0,'rgba(255,221,157,'+(.07+.32*pulse)+')');
-  glow.addColorStop(.24,'rgba(255,193,104,'+(.025+.15*pulse)+')');
+  glow.addColorStop(0,'rgba(255,221,157,.39)');
+  glow.addColorStop(.24,'rgba(255,193,104,.175)');
   glow.addColorStop(1,'rgba(255,170,75,0)');
   ctx.fillStyle=glow;ctx.fillRect(-172,-172,344,344);ctx.restore();
  }
@@ -249,7 +223,7 @@
   const {time,effects}=simulation;
   ctx.clearRect(0,0,W,H);
   if(!reduced)drawWindow(ctx,effects,time);
-  drawLamp(ctx,reduced?.82:effects.lamp.level);
+  drawLamp(ctx);
   if(!reduced){drawSmoke(ctx,effects,time);drawFlasks(ctx,effects,time);drawRoach(ctx,effects.roach,time);}
   for(const page of simulation.pages.slice().sort((a,b)=>a.z-b.z))drawPage(ctx,page,time);
  }
@@ -259,10 +233,7 @@
   const ctx=canvas.getContext('2d');if(!ctx)return;
   const simulation=createSimulation(),pointer={active:false,x:0,y:0},motion=matchMedia('(prefers-reduced-motion: reduce)');
   let frame=0,last=0;
-  function render(){
-   scene.style.setProperty('--lab-brightness',sceneBrightness(simulation.effects.lamp.level,motion.matches).toFixed(3));
-   paint(ctx,simulation,motion.matches);
-  }
+  function render(){paint(ctx,simulation,motion.matches)}
   function resize(){
    const bounds=canvas.getBoundingClientRect(),ratio=Math.min(devicePixelRatio||1,1.65);
    canvas.width=Math.max(1,Math.round(bounds.width*ratio));canvas.height=Math.max(1,Math.round(bounds.height*ratio));
@@ -293,6 +264,6 @@
   window.addEventListener('resize',resize,{passive:true});
   resize();resume();
  }
- if(typeof module!=='undefined'&&module.exports)module.exports={createSimulation,paint,sceneBrightness,W,H};
+ if(typeof module!=='undefined'&&module.exports)module.exports={createSimulation,paint,W,H};
  if(typeof document!=='undefined')mount();
 })();
