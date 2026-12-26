@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width,initial-scale=1">
+ <meta name="description" content="Scribblab is a teacher-guided community where young authors write, publish and discover stories.">
+ <meta name="theme-color" content="#000000">
+ <title>scribblab — Imaginations running wild.</title>
+ <link rel="icon" type="image/x-icon" href="/favicon.ico?v=1">
+ <link rel="icon" type="image/png" sizes="64x64" href="/assets/scribblab-icon-v1.png">
+ <link rel="preload" as="image" href="/assets/landing-lab-v1.webp">
+ <script>if(/^#(?:activate|reset)=[a-f0-9]{64}$/.test(location.hash))location.replace('/?account=1'+location.hash)</script>
+ <style>
+  *{box-sizing:border-box}
+  html,body{margin:0;background:#000;color:#fff;min-height:100%;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+  .landing{position:relative;isolation:isolate;min-height:100vh;min-height:100svh;overflow:hidden;display:flex;align-items:center;justify-content:center}
+  .lab-scene{position:absolute;left:50%;top:50%;width:min(100vw,177.683vh);width:min(100vw,177.683svh);aspect-ratio:1672/941;transform:translate(-50%,-50%);touch-action:none;user-select:none}
+  .lab-art,.lab-animation{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .lab-art{object-fit:contain;filter:brightness(.82);pointer-events:none;animation:lab-reveal 1.7s ease-out both}
+  .lab-animation{pointer-events:auto;touch-action:none;animation:lab-reveal 2s ease-out both}
+  @keyframes lab-reveal{from{opacity:0}to{opacity:1}}
+  .landing-brand{position:absolute;top:clamp(14px,3.7vh,34px);left:50%;transform:translateX(-50%);z-index:2;text-align:center;margin:0;color:#ebedf1;pointer-events:none;width:max-content;max-width:95vw}
+  .landing-brand img{display:block;width:clamp(192px,20vw,290px);height:auto;margin:auto}
+  .landing-brand span{font-size:clamp(12px,1.1vw,16px);display:block;margin-top:-5px;letter-spacing:.055em;color:#d2d6de}
+  .landing-actions{position:absolute;z-index:3;bottom:clamp(18px,4.5vh,44px);display:flex;gap:clamp(10px,1.6vw,22px);justify-content:center;align-items:center;padding:0 18px;width:100%}
+  .landing-actions a{display:flex;align-items:center;justify-content:center;color:#fff;background:#244b94;text-decoration:none;border:1px solid #4666a5;border-radius:5px;font-size:clamp(14px,1.4vw,20px);font-weight:650;letter-spacing:.08em;width:clamp(132px,16vw,220px);min-height:48px;padding:11px 20px;transition:background .18s,border-color .18s}
+  .landing-actions a:hover{background:#315fb7;border-color:#83a3e3}
+  .landing-actions .login{background:#111316;border-color:#70747a}
+  .landing-actions .login:hover{background:#22252b;border-color:#dbe0ea}
+  .landing-actions a:focus-visible{outline:3px solid #e7f0ff;outline-offset:4px}
+  @media(max-width:700px) and (orientation:portrait){
+   .lab-scene{width:146vw;top:48%;max-width:none}
+   .landing-brand{top:clamp(24px,13vh,115px)}
+   .landing-brand img{width:235px;max-width:70vw}
+   .landing-actions{bottom:clamp(30px,15vh,135px)}
+  }
+  @media(max-height:520px) and (orientation:landscape){
+   .lab-scene{width:min(100vw,177.683vh)}
+   .landing-brand{top:4px}
+   .landing-brand img{width:140px}
+   .landing-brand span{font-size:10px;margin-top:-3px}
+   .landing-actions{bottom:8px}
+   .landing-actions a{min-height:40px;font-size:12px;padding:6px 15px}
+  }
+  @media(prefers-reduced-motion:reduce){.landing-actions a{transition:none}.lab-art,.lab-animation{animation:none}}
+ </style>
+</head>
+<body>
+ <main class="landing" aria-label="Scribblab welcome">
+  <div class="lab-scene" aria-hidden="true">
+   <img class="lab-art" alt="" width="1672" height="941" src="/assets/landing-lab-v1.webp" fetchpriority="high">
+   <canvas class="lab-animation" aria-hidden="true"></canvas>
+  </div>
+  <h1 class="landing-brand"><img src="/assets/scribblab-brand-v1.png" alt="scribblab" width="768" height="256"><span>Imaginations running wild.</span></h1>
+  <nav class="landing-actions" aria-label="Account">
+   <a href="/?account=1&amp;mode=join">SIGN UP</a>
+   <a class="login" href="/?account=1">LOG IN</a>
+  </nav>
+ </main>
+ <script src="/backend/landing.js" defer></script>
+</body>
+</html>

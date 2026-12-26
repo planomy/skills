@@ -6,6 +6,13 @@ const {post,origin,dbPath}=app
 const ok=(r,status=200)=>{assert.equal(r.status,status,JSON.stringify(r.data));return r}
 const join={first:'Sample',last:'Student',year:5,email:'sample@example.invalid',password:'Test-password-123',code:app.joinCode}
 try{
+ const publicPage=await fetch(origin)
+ assert.equal(publicPage.status,200);assert.match(publicPage.headers.get('cache-control'),/no-store/)
+ const publicMarkup=await publicPage.text()
+ assert.match(publicMarkup,/class="lab-animation"/);assert.match(publicMarkup,/SIGN UP/);assert.match(publicMarkup,/LOG IN/);assert.doesNotMatch(publicMarkup,/window.LAB=/)
+ const publicAsset=await fetch(origin+'/assets/landing-lab-v1.webp');assert.equal(publicAsset.status,200);assert.equal(publicAsset.headers.get('content-type'),'image/webp')
+ assert.equal((await fetch(origin+'/backend/landing.js')).status,200)
+ const signUp=await (await fetch(origin+'/?account=1&mode=join')).text();assert.match(signUp,/const pages=\{login:/)
  ok(await post('/api/join',{...join,code:'invalid'}),400)
  ok(await post('/api/join',{...join,code:'local-test-join'}),400)
  const legacyDb=new DatabaseSync(dbPath);legacyDb.prepare("INSERT OR REPLACE INTO settings VALUES('code','old-global-code')").run();legacyDb.close()
@@ -19,6 +26,8 @@ try{
  ok(await post('/api/login',{username,password:join.password}),403)
  const admin=ok(await post('/api/login',{username:'admin',password:'local-test-admin'})).cookie
  ok(await post('/api/manage',{code:'new-global-code'},admin),410)
+ const signedInPage=await (await fetch(origin,{headers:{Cookie:admin}})).text();assert.match(signedInPage,/window.LAB=/);assert.doesNotMatch(signedInPage,/class="lab-animation"/)
+ const previewPage=await (await fetch(origin+'/welcome',{headers:{Cookie:admin}})).text();assert.match(previewPage,/class="lab-animation"/);assert.doesNotMatch(previewPage,/window.LAB=/)
  const accountPage=await fetch(origin+'/?account=1',{headers:{Cookie:admin}})
  assert.match(await accountPage.text(),/const pages=\{login:/)
  ok(await post('/api/activate',{token},admin))

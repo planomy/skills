@@ -1,0 +1,32 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm')
+const {createSimulation,paint,W,H}=require('../backend/landing.js')
+const rng=seed=>()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
+const clean=createSimulation(rng(19)),disturbed=createSimulation(rng(19))
+assert.equal(clean.pages.length,17)
+const start=clean.pages.map(p=>[p.x,p.y])
+for(let i=0;i<120;i++){clean.step(1/60);disturbed.step(1/60,{active:true,x:disturbed.pages[0].x-22,y:disturbed.pages[0].y-20})}
+assert.ok(clean.pages.some((p,i)=>Math.hypot(p.x-start[i][0],p.y-start[i][1])>25),'Paper orbits should move')
+assert.ok(Math.hypot(disturbed.pages[0].ox,disturbed.pages[0].oy)>10,'A pointer must repel paper')
+for(let i=0;i<720;i++){clean.step(1/60);disturbed.step(1/60)}
+assert.ok(disturbed.pages.every(p=>Math.hypot(p.ox,p.oy)<1),'The papers return to their independent orbits')
+assert.ok(disturbed.pages.every(p=>[p.x,p.y,p.z,p.roll].every(Number.isFinite)))
+assert.equal(W,1672);assert.equal(H,941)
+// Confirm the canvas renderer really draws paper, lamp and fog and can paint a static fallback.
+const gradients=()=>({addColorStop(){}}),calls={clear:0,fill:0,radial:0}
+const ctx=new Proxy({clearRect(){calls.clear++},fill(){calls.fill++},createRadialGradient(){calls.radial++;return gradients()},createLinearGradient:gradients},{get:(t,k)=>k in t?t[k]:()=>{},set:(t,k,v)=>{t[k]=v;return true}})
+paint(ctx,clean);assert.equal(calls.fill,17);assert.ok(calls.radial>1);assert.equal(calls.clear,1)
+calls.radial=0;paint(ctx,clean,true);assert.equal(calls.radial,1)
+const root=path.join(__dirname,'..'),landing=fs.readFileSync(path.join(root,'backend/landing.html'),'utf8')
+assert.match(landing,/href="\/\?account=1&amp;mode=join"/)
+assert.match(landing,/href="\/\?account=1"/)
+assert.match(landing,/prefers-reduced-motion/)
+assert.match(landing,/touch-action:none/)
+const legacy=landing.match(/<script>(.*?)<\/script>/s)[1]
+for(const kind of ['activate','reset']){
+ const hash='#'+kind+'='+'a'.repeat(64);let target=''
+ vm.runInNewContext(legacy,{location:{hash,replace:u=>{target=u}}})
+ assert.equal(target,'/?account=1'+hash)
+}
+const asset=fs.readFileSync(path.join(root,'backend/landing-lab-v1.webp'))
+assert.ok(asset.length<350000);assert.equal(asset.toString('ascii',8,12),'WEBP')
+console.log('Landing: independent animation, pointer disruption and recovery, static reduced-motion fallback, legacy account links and image size passed.')

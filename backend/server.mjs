@@ -137,6 +137,7 @@ async function send(u,kind,origin){
  }
 }
 const authPage=readFileSync('backend/login.html','utf8').replace('Years 5–6','Years 3–12').replace('MAIL_READY',String(mailReady))
+const landingPage=readFileSync('backend/landing.html','utf8'),landingScript=readFileSync('backend/landing.js','utf8')
 const sets=readFileSync('backend/sets.js','utf8')
 const secondSets=readFileSync('backend/set2.js','utf8')
 const customMailScript=readFileSync('backend/custom-mail.js','utf8')
@@ -148,6 +149,7 @@ const app=readFileSync('index.html','utf8')
 const certificateArtwork=readFileSync('backend/certificate-navy-gold-v1.png')
 const brandingAssets=new Map([
  ['/assets/challenge-fallback-v1.webp',{type:'image/webp',bytes:readFileSync('backend/challenge-fallback-v1.webp')}],
+ ['/assets/landing-lab-v1.webp',{type:'image/webp',bytes:readFileSync('backend/landing-lab-v1.webp')}],
  ...[...Array.from({length:avatarParts.avatarOptions.artTemplate.length-1},(_,i)=>'head-'+(i+1)),...Array.from({length:avatarParts.avatarOptions.artOutfit.length},(_,i)=>'outfit-'+i)].map(key=>['/assets/avatar-'+key+'-v1.webp',{type:'image/webp',bytes:readFileSync('backend/avatar-'+key+'-v1.webp')}]),
  ...['hub','skills','paragraphs','challenge','achievements','avatar'].map(key=>['/assets/student-menu-'+key+'-v1.webp',{type:'image/webp',bytes:readFileSync('backend/student-menu-'+key+'-v1.webp')}]),
  ['/assets/scribblab-brand-v1.png',{type:'image/png',bytes:readFileSync('backend/scribblab-brand-v1.png')}],
@@ -391,6 +393,7 @@ const server=http.createServer(async(req,res)=>{
 
   if(req.method==='GET'&&path==='/backend/custom-mail.js'){res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8'});return res.end(customMailScript)}
   if(req.method==='GET'&&avatarAssets.has(path)){const asset=avatarAssets.get(path);res.writeHead(200,{'Content-Type':asset.type+'; charset=utf-8'});return res.end(asset.body)}
+  if(req.method==='GET'&&path==='/backend/landing.js'){res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8'});return res.end(landingScript)}
   if(req.method==='GET'&&path==='/backend/community.js'){res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8'});return res.end(communityScript)}
   if(req.method==='GET'&&path==='/backend/community.css'){res.writeHead(200,{'Content-Type':'text/css; charset=utf-8'});return res.end(communityStyle)}
   if(path==='/backend/sets.js'||path==='/backend/set2.js'){res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8'});return res.end(path.endsWith('/set2.js')?secondSets:sets)}
@@ -442,8 +445,11 @@ const server=http.createServer(async(req,res)=>{
    await pipeline(createReadStream(file.path),res)
    return
   }
+  if(req.method==='GET'&&path==='/welcome')return reply(landingPage,200,true)
   if(req.method==='GET'&&path==='/'){
-   if(new URL(req.url,'http://localhost').searchParams.get('account')==='1'||!admin&&!active)return reply(authPage,200,true)
+   const query=new URL(req.url,'http://localhost').searchParams
+   if(query.get('account')==='1'||!admin&&!active&&(query.has('accounts')||session))return reply(authPage,200,true)
+   if(!admin&&!active)return reply(landingPage,200,true)
    const info=admin?{admin:true,owner,adminName:teacher?.name||'Admin',adminTeacherId:teacher?.id||0,groups:visibleGroups(),roster:report(true),waiting:adminWaitingCounts(),ready:mailReady,...(owner?{backup:backupStatus()}:{})}:{name:user.name,band:Math.floor((user.year-3)/2),uid:user.id,avatar:avatars.get(user.id),state:JSON.parse(user.state),rev:user.revision,lastSaveId:sql('SELECT save_id FROM save_receipts WHERE student=? AND revision=?').get(user.id,user.revision)?.save_id||null}
    info.packs=JSON.parse(setting('packs')||'[]')
    return reply(app.replace('<script>',()=>'<script>window.LAB='+safe(info)+';'),200,true)
