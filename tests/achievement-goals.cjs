@@ -43,15 +43,23 @@ const sampleCovers=Array.from(hubRun('discoverBooks.slice(0,discoverSampleCount)
 assert.equal(sampleCovers.length,8);assert.equal(new Set(sampleCovers).size,8);
 for(const cover of sampleCovers)assert.match(cover,/^\/assets\/exemplar-[a-z-]+-v1\.webp$/);
 
+// With no student publications, two consecutive visits show every exemplar.
+const firstExamples=Array.from(hubRun('hubSelectExemplars(4);hubExemplars.map(b=>b.title)'));
+const secondExamples=Array.from(hubRun('hubSelectExemplars(4);hubExemplars.map(b=>b.title)'));
+assert.equal(new Set([...firstExamples,...secondExamples]).size,8);
+assert.deepEqual(Array.from(hubRun('hubSelectExemplars(4);hubExemplars.map(b=>b.title)')),firstExamples);
 for(let n=0;n<=4;n++){
  hubContext.hubLibrary.works=Array.from({length:n},(_,i)=>({id:i+1,title:'Book '+i,author:'Author'}));
+ hubRun('hubSelectExemplars(4-hubLibrary.works.length)');
  const shelf=hubRun('hubPublications()');
  assert.equal((shelf.match(/class=hub-book type=button/g)||[]).length,4);
  assert.equal((shelf.match(/data-exemplar/g)||[]).length,4-n);
  assert.equal((shelf.match(/class=hub-ghost data-genre/g)||[]).length,1);
  assert.match(shelf,/data-genre="Mystery"/);
- if(n<4)assert.match(shelf,/Exemplar · ShadowFox/);
- if(n===1){for(const title of ["The Midnight Express","The Last Guardian","The Map of Nowhere"])assert.ok(shelf.includes(title));assert.doesNotMatch(shelf,/The Robot Who Hated Tidying/)}
+ if(n<4)assert.match(shelf,/Exemplar · /);
+ assert.equal(new Set(Array.from(hubRun('hubExemplars.map(b=>b.title)'))).size,4-n);
+ assert.equal(hubRun('hubPublications()'),shelf);
+ for(let i=0;i<n;i++)assert.ok(shelf.includes('Book '+i));
 }
 // Simulate a prompt tick without a browser, including the click genre and focus pause.
 const promptLabel={textContent:'Start a mystery'},promptPath={setAttribute:(k,v)=>{promptPath[k]=v}};
