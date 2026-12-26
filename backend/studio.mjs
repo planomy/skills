@@ -62,6 +62,10 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
   student INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE, work INTEGER NOT NULL, chapter INTEGER NOT NULL, save_id TEXT NOT NULL, hash TEXT NOT NULL, revision INTEGER NOT NULL,
   PRIMARY KEY(student,work,chapter)
  );
+ CREATE TABLE IF NOT EXISTS studio_creation_receipts(
+  student INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE, save_id TEXT NOT NULL, work INTEGER NOT NULL, chapter INTEGER NOT NULL, hash TEXT NOT NULL, revision INTEGER NOT NULL,
+  PRIMARY KEY(student,save_id)
+ );
  -- Reader activity belongs to a signed-in reader and a real publication. No messages or identities are public.
  CREATE TABLE IF NOT EXISTS studio_reader_activity(
   reader INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE, work INTEGER NOT NULL,
@@ -124,6 +128,19 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
  function recordReceipt(row,b,chapter=0){
   if(b.saveId===undefined)return
   sql('INSERT INTO studio_save_receipts VALUES(?,?,?,?,?,?) ON CONFLICT(student,work,chapter) DO UPDATE SET save_id=excluded.save_id,hash=excluded.hash,revision=excluded.revision').run(row.student,row.id,chapter,b.saveId,createHash('sha256').update(JSON.stringify(b)).digest('hex'),row.revision+1)
+ }
+ function creationReceipt(uid,b){
+  check(b.acknowledged===true,'Confirm there are no real names or personal details.')
+  check(typeof b.saveId==='string'&&/^[a-zA-Z0-9-]{8,100}$/.test(b.saveId),'Invalid save identifier.')
+  const r=sql('SELECT * FROM studio_creation_receipts WHERE student=? AND save_id=?').get(uid,b.saveId)
+  if(!r)return null
+  const row=own(uid,r.work)
+  check(r.hash===createHash('sha256').update(JSON.stringify(b)).digest('hex')&&r.revision===row.revision,'This piece has changed elsewhere.',409)
+  if(r.chapter)ownChapter(row,r.chapter)
+  return {work:workEntry(row),chapterId:r.chapter}
+ }
+ function recordCreation(uid,b,id,chapter){
+  sql('INSERT INTO studio_creation_receipts VALUES(?,?,?,?,?,?)').run(uid,b.saveId,id,chapter,createHash('sha256').update(JSON.stringify(b)).digest('hex'),own(uid,id).revision)
  }
  function reviewNotice(student,topic,outcome,{work=0,chapter=0,title=''}={}){
   sql('INSERT INTO studio_review_notices(student,topic,outcome,work,chapter,title,created) VALUES(?,?,?,?,?,?,?)').run(student,topic,outcome,work,chapter,title,clock())
@@ -412,15 +429,17 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
    case 'latest':return library(true)
    case 'get':return {work:workEntry(own(uid,b.id))}
    case 'read-chapters':return publicChapters(b.id)
-   case 'chapter-add':{
+   case 'chapter-create':case 'chapter-add':{
+    const creating=b.action==='chapter-create'
+    if(creating){const prior=creationReceipt(uid,b);if(prior)return prior;check(text(b.body,20000),'Check the writing length.')}
     const row=own(uid,b.id);current(row,b);const list=chapters(row.id)
     check(list.length<29,'You can have up to 30 chapters.',409)
     check(text(b.chapterTitle??'',100)&&text(b.firstTitle??'',100),'Chapter titles must be 100 characters or fewer.')
     check(list.length||row.status!=='pending'||!(b.firstTitle||'').trim(),'Wait for Chapter 1 approval before naming it.',409)
     const id=transact(()=>{
      if(!list.length&&row.status!=='pending')sql('UPDATE studio_works SET chapter_title=? WHERE id=?').run((b.firstTitle??row.chapter_title).trim(),row.id)
-     const id=Number(sql('INSERT INTO studio_chapters(work,position,title,updated_at) VALUES(?,?,?,?)').run(row.id,list.length+2,(b.chapterTitle||'').trim(),clock()).lastInsertRowid)
-     touch(row.id);return id
+     const id=Number(sql('INSERT INTO studio_chapters(work,position,title,body,revision,updated_at) VALUES(?,?,?,?,?,?)').run(row.id,list.length+2,(b.chapterTitle||'').trim(),creating?b.body:'',creating?1:0,clock()).lastInsertRowid)
+     touch(row.id);if(creating){version(own(uid,row.id),ownChapter(row,id));recordCreation(uid,b,row.id,id)}return id
     })
     return {work:workEntry(own(uid,row.id)),chapterId:id}
    }
@@ -451,6 +470,20 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
     transact(()=>{for(const c of drafts)sql('UPDATE studio_chapters SET position=-position WHERE id=?').run(c.id);for(let i=0;i<drafts.length;i++)sql('UPDATE studio_chapters SET position=?,revision=revision+1 WHERE id=?').run(drafts[i].position,b.order[i]);touch(row.id)})
     return {work:workEntry(own(uid,row.id))}
    }
+   // A new manuscript exists only after the student confirms a save.
+   case 'create':{
+    const prior=creationReceipt(uid,b);if(prior)return prior
+    check(text(b.title,100)&&text(b.body,20000)&&studioGenres.includes(b.genre)&&studioThemes.includes(b.theme)&&text(b.chapterTitle??'',100),'Check the title, genre, cover and writing length.')
+    const cover=b.image==null?null:cleanCover(b.image)
+    check(b.title.trim()||b.body.trim()||cover,'Add a title, writing or a cover before saving.')
+    check(sql('SELECT count(*) n FROM studio_works WHERE student=?').get(uid).n<30,'You have reached the 30-piece Studio limit.',409)
+    const id=transact(()=>{
+     alias(uid)
+     const id=Number(sql('INSERT INTO studio_works(student,title,body,genre,theme,chapter_title,cover,revision,updated_at) VALUES(?,?,?,?,?,?,?,1,?)').run(uid,b.title.trim(),b.body,b.genre,b.theme,(b.chapterTitle||'').trim(),cover,clock()).lastInsertRowid)
+     version(own(uid,id));recordCreation(uid,b,id,0);return id
+    })
+    return {work:workEntry(own(uid,id)),chapterId:0}
+   }
    case 'new':{
     const genre=b.genre===undefined?'Adventure':b.genre
     check(studioGenres.includes(genre),'Choose a valid genre.')
@@ -475,7 +508,9 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
      check(b.acknowledged===true,'Confirm that your writing does not contain personal or contact information.')
     }
     const status=b.action==='submit'?'pending':'draft'
-    transact(()=>{version(row);sql('UPDATE studio_works SET title=?,body=?,genre=?,theme=?,chapter_title=?,status=?,updated_at=?,revision=revision+1 WHERE id=?').run(title,body,b.genre,b.theme,(b.chapterTitle??row.chapter_title).trim(),status,clock(),row.id);version(own(uid,row.id));if(b.action==='save')recordReceipt(row,b)})
+    if(Object.hasOwn(b,'image'))check(b.acknowledged===true,'Confirm there are no real names or personal details.')
+    const cover=Object.hasOwn(b,'image')?(b.image===null?null:cleanCover(b.image)):row.cover
+    transact(()=>{version(row);sql('UPDATE studio_works SET title=?,body=?,genre=?,theme=?,chapter_title=?,cover=?,status=?,updated_at=?,revision=revision+1 WHERE id=?').run(title,body,b.genre,b.theme,(b.chapterTitle??row.chapter_title).trim(),cover,status,clock(),row.id);version(own(uid,row.id));if(b.action==='save')recordReceipt(row,b)})
     return {work:workEntry(own(uid,row.id))}
    }
    case 'withdraw':{

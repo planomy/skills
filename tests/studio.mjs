@@ -218,7 +218,7 @@ const storage=new Map();let online=true,lostResponse=false,denyStorage=false
 const localStorage={get length(){return storage.size},key:i=>[...storage.keys()][i],getItem:k=>storage.get(k)??null,setItem(k,v){if(denyStorage)throw Error('Quota exceeded');storage.set(k,v)},removeItem:k=>storage.delete(k)}
 let simulated=user(a,'new').work
 function makeClient(uid=1){
- const ctx=vm.createContext({live:{uid},localStorage,document:{getElementById:()=>null,querySelectorAll:()=>[]},mode:'home',setTimeout:()=>1,clearTimeout:()=>{},studioGenres:['Adventure','Fantasy'],studioThemes:[['midnight'],['forest']],cwE:String,request:async(_,data)=>{if(!online)throw Error('Offline');const result=user({id:uid},data.action,data);if(lostResponse){lostResponse=false;throw Error('Lost response')}return result}})
+ const ctx=vm.createContext({live:{uid},localStorage,document:{getElementById:()=>null,querySelectorAll:()=>[]},mode:'home',confirm:()=>true,setTimeout:()=>1,clearTimeout:()=>{},studioGenres:['Adventure','Fantasy'],studioThemes:[['midnight'],['forest']],cwE:String,request:async(_,data)=>{if(!online)throw Error('Offline');const result=user({id:uid},data.action,data);if(lostResponse){lostResponse=false;throw Error('Lost response')}return result}})
  vm.runInContext(client,ctx);return ctx
 }
 const ctx=makeClient();ctx.initial=simulated
@@ -251,7 +251,7 @@ assert.match(run('studioSidebar(initial,true)'),/id=st-book-cover class="st-fold
 assert.equal(storage.size,0,'Opening writing references must not create a save journal')
 
 run('studioState.work=initial;studioEdit("body","Offline words")')
-assert.equal(storage.size,1);assert.equal(JSON.parse([...storage.values()][0]).payload.body,'Offline words')
+assert.equal(storage.size,0,'Typing must not persist anything before Save draft')
 online=false;assert.equal(await run('studioSave()'),false);assert.match(run('studioState.status'),/Device copy saved/)
 assert.equal(vm.runInContext('studioRecoveryItems().length',makeClient(2)),0)
 online=true;lostResponse=true;assert.equal(await run('studioSave()'),false)
@@ -268,8 +268,54 @@ assert.equal(JSON.parse([...storage.values()][0]).payload.body,'Local conflictin
 assert.equal(user(a,'get',{id:simulated.id}).work.body,'Other tab saved text')
 const quotaClient=makeClient();quotaClient.initial=user(a,'new').work
 denyStorage=true;vm.runInContext('studioState.work=initial;studioEdit("body","Quota test")',quotaClient)
-assert.equal(vm.runInContext('studioState.local',quotaClient),false);assert.match(vm.runInContext('studioState.status',quotaClient),/backup unavailable/)
+assert.equal(vm.runInContext('studioState.local',quotaClient),false);assert.match(vm.runInContext('studioState.status',quotaClient),/Unsaved changes/)
+online=false;assert.equal(await vm.runInContext('studioSave()',quotaClient),false);assert.match(vm.runInContext('studioState.status',quotaClient),/backup unavailable/);online=true
 denyStorage=false;assert.equal(await vm.runInContext('studioSave()',quotaClient),true)
+// Opening, editing and leaving a new manuscript never creates a record.
+const explicit=makeClient(2),manualBefore=user(b,'list').works.length
+const ex=code=>vm.runInContext(code,explicit)
+await ex('studioNew("Fantasy")')
+assert.equal(ex('studioState.work.id'),0)
+ex('studioEdit("title","Transient");studioEdit("body","Unsaved writing")')
+assert.equal(user(b,'list').works.length,manualBefore)
+assert.equal(ex('studioRecoveryItems().length'),0)
+explicit.confirm=()=>false
+await ex('studioSaveManual()');assert.equal(user(b,'list').works.length,manualBefore)
+assert.equal(await ex('studioCanLeave()'),false)
+explicit.confirm=()=>true
+assert.equal(await ex('studioCanLeave()'),true)
+assert.equal(user(b,'list').works.length,manualBefore)
+await ex('studioNew("Fantasy")')
+ex('studioEdit("title","Confirmed only");studioEdit("body","A new private draft")')
+lostResponse=true;await ex('studioSaveManual()')
+assert.equal(user(b,'list').works.length,manualBefore+1)
+assert.equal(ex('studioState.work.id'),0)
+await ex('studioSaveManual()')
+assert.equal(user(b,'list').works.length,manualBefore+1)
+assert.ok(ex('studioState.work.id')>0)
+const manualId=ex('studioState.work.id'),manual=user(b,'get',{id:manualId}).work
+ex('studioEdit("body","Unconfirmed changes")')
+await ex('studioCanLeave()')
+assert.equal(user(b,'get',{id:manualId}).work.body,manual.body)
+const newData={id:0,revision:0,title:'Atomic cover draft',body:'A draft with a cover',genre:'Fantasy',theme:'midnight',chapterTitle:'',saveId:'create-cover-test',image:image.toString('base64')}
+fails(()=>user(b,'create',newData),400)
+fails(()=>user(b,'create',{...newData,acknowledged:true,image:'invalid'}),400)
+assert.equal(user(b,'list').works.length,manualBefore+1)
+const withCover=user(b,'create',{...newData,acknowledged:true}).work
+assert.ok(withCover.hasCover)
+assert.equal(user(b,'create',{...newData,acknowledged:true}).work.id,withCover.id)
+const withoutCover=user(b,'save',{...withCover,image:null,acknowledged:true,saveId:'remove-cover-test'}).work
+assert.equal(withoutCover.hasCover,false)
+user(b,'delete',{id:withCover.id,revision:withoutCover.revision})
+const chapterData={id:manualId,revision:manual.revision,chapterId:-1,chapterTitle:'Next',body:'Chapter content',firstTitle:'Beginning',saveId:'explicit-chapter-test'}
+fails(()=>user(b,'chapter-create',chapterData),400)
+assert.equal(user(b,'get',{id:manualId}).work.chapters.length,0)
+const savedChapter=user(b,'chapter-create',{...chapterData,acknowledged:true})
+assert.equal(savedChapter.work.chapters[0].body,'Chapter content')
+assert.equal(user(b,'chapter-create',{...chapterData,acknowledged:true}).chapterId,savedChapter.chapterId)
+fails(()=>user(a,'get',{id:manualId}),404)
+user(b,'delete',{id:manualId,revision:savedChapter.work.revision})
+console.log('Explicit saves passed: no empty drafts, confirmation, discarded edits, idempotent creation and staged chapters.')
 console.log('Studio client recovery passed: offline persistence, account isolation, lost response retry, continued typing, conflict and unavailable storage.')
 const reminder=makeClient(1)
 assert.equal(vm.runInContext('studioReminderDue({body:"short draft",chapters:[]})',reminder),false)
