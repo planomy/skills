@@ -797,6 +797,7 @@ if(live&&!live.admin){
 async function logout(){
  try{
   if(typeof studioCanLeave==='function'&&!await studioCanLeave())return
+  if(typeof cwCanLeave==='function'&&!await cwCanLeave())return
   if(draftPrefix){
    syncProgress()
    if(saving)await saving
@@ -808,6 +809,10 @@ async function logout(){
 async function manage(data){
  try{await request('manage',data);location.replace('/?accounts')}catch(e){alert(e.message)}
 }
+async function approveAccount(uid){
+ if(!confirm('Approve this student to enter Scribblab? Confirm you know who they are and have permission for them to join.'))return
+ await manage({uid,approve:true})
+}
 function backupPanel(){
  const b=live.backup||{},last=b.latest,off=b.offsite||{};
  const remote=off.lastVerified?'Verified '+escapeStop(off.lastVerified.date)+' · '+off.counts.daily+' daily · '+off.counts.weekly+' weekly':off.busy?'Verifying…':off.enabled?'Waiting for first verified copy':'Not configured';
@@ -817,7 +822,7 @@ async function refreshBackupStatus(){try{live.backup=await request('backup-statu
 
 function liveAccounts(people){
  if(!live.owner)return ''
- return table(['Student','Username','Years','Email','Access','Action'],people.map(p=>[p.name,p.username,sortCell(bands[p.band],p.band),p.verified?'Verified':'Pending',p.paused?'Paused':p.verified?'Active':'Awaiting activation',btn(p.paused?'Restore':'Pause','manage({uid:'+p.uid+',paused:'+!p.paused+'})')]),{key:'live-accounts'})+(live.owner?backupPanel():'')
+ return table(['Student','Username','Years','Email','Access','Action'],[...people].sort((a,b)=>Number(!b.verified&&b.emailConfirmed&&!b.paused)-Number(!a.verified&&a.emailConfirmed&&!a.paused)).map(p=>[p.name,p.username,sortCell(bands[p.band],p.band),p.emailConfirmed?'Verified':'Pending',p.paused?'Paused':p.verified?'Active':p.emailConfirmed?'Awaiting approval':'Awaiting email confirmation',(!p.verified&&p.emailConfirmed&&!p.paused?btn('Approve','approveAccount('+p.uid+')','blue')+' ':'')+btn(p.paused?'Restore':'Pause','manage({uid:'+p.uid+',paused:'+!p.paused+'})')]),{key:'live-accounts'})+(live.owner?backupPanel():'')
 }
 
 const bank=`Powerful Verbs|Replace the highlighted words with one precise verb.|High above the gorge, an eagle [flew round and round] until it spotted a rabbit.:circled:dived:hovered|Without waking the cat, a field mouse [moved slowly and quietly] across the kitchen tiles.:crept:bounded:scampered|As the storm broke, rain [fell in heavy sheets] across the oval.:poured:drizzled:sprinkled|Spotting a gap between the defenders, Mia [ran at full speed] towards the try line.:sprinted:jogged:trotted|After three days without food, the wolf [ate every scrap of] its meal in seconds.:devoured:nibbled:sampled

@@ -46,6 +46,13 @@ CREATE TABLE IF NOT EXISTS achievements(
 CREATE INDEX IF NOT EXISTS achievements_student_week ON achievements(student,week_start DESC);
 `)
 const sql=q=>db.prepare(q)
+// verified means admitted to Scribblab. Email confirmation is a separate step.
+// Existing admitted accounts retain their access; existing unverified accounts still need approval.
+if(!sql('PRAGMA table_info(students)').all().some(c=>c.name==='email_confirmed')){
+ db.exec('BEGIN IMMEDIATE')
+ try{db.exec('ALTER TABLE students ADD COLUMN email_confirmed INTEGER NOT NULL DEFAULT 0; UPDATE students SET email_confirmed=1 WHERE verified=1; COMMIT')}
+ catch(e){db.exec('ROLLBACK');throw e}
+}
 const now=Date.now, hour=3600000, day=24*hour
 const random=()=>randomBytes(32).toString('hex')
 const digest=s=>createHash('sha256').update(String(s)).digest()
@@ -69,7 +76,7 @@ function limit(key,max){
 }
 function clean(){
  sql('DELETE FROM tokens WHERE expires<?').run(now())
- sql('DELETE FROM students WHERE verified=0 AND created<?').run(now()-7*day)
+ sql('DELETE FROM students WHERE verified=0 AND email_confirmed=0 AND created<?').run(now()-7*day)
  for(const [k,v] of limits)if(v.end<now())limits.delete(k)
 }
 clean();setInterval(clean,60000).unref()
@@ -207,7 +214,14 @@ function validateLevel(s,band=1,previous){
  check(s.log.every(e=>e&&validNumber(e.id)&&validNumber(e.time)&&typeof e.ok==='boolean'&&[0,5,10].includes(e.p)))
  check(Object.entries(s.rounds||{}).every(([k,r])=>/^\d+$/.test(k)&&validNumber(r.count)&&r.recent.every(v=>validNumber(v)||(v&&[5,10].includes(v.total)&&validNumber(v.correct)&&v.correct<=v.total))))
  if(s.run)check(Number.isInteger(s.run.i)&&Array.isArray(s.run.rows)&&s.run.rows.length<=10&&s.run.rows.every(r=>validNumber(r.id)&&Array.isArray(r.opts)&&r.opts.every(x=>typeof x==='string'&&!/[<>]/.test(x))&&(!r.tried||r.tried.every(validNumber))))
- return {log:s.log,miss:s.miss,run:s.run,rounds:s.rounds,...(s.paragraphs?{paragraphs:validateParagraphs(s.paragraphs,band,previous?.paragraphs)}:{})}
+ // A round may finish long after its last first-attempt record. Stamp the
+ // first acknowledged completion on the server, ignoring client timestamps.
+ const at=now(),log=s.log.map((e,i)=>{
+  const {completedAt,...clean}=e,old=previous?.log?.[i]
+  if(clean.completed===true)clean.completedAt=old?.completed===true?(old.completedAt??old.time):at
+  return clean
+ })
+ return {log,miss:s.miss,run:s.run,rounds:s.rounds,...(s.paragraphs?{paragraphs:validateParagraphs(s.paragraphs,band,previous?.paragraphs)}:{})}
 }
 function validateState(s,previous,registeredBand=1){
  check(s&&typeof s==='object'&&!Array.isArray(s),'Invalid progress.')
@@ -253,7 +267,8 @@ function adminWaitingCounts(){
  const publications=sql("SELECT count(*) n FROM studio_works WHERE status='pending'").get().n+sql("SELECT count(*) n FROM studio_chapters c JOIN studio_works w ON w.id=c.work WHERE c.status='pending' AND w.status='published'").get().n
  const profiles=sql("SELECT count(*) n FROM studio_profiles WHERE status='pending'").get().n
  const penNames=sql("SELECT count(*) n FROM studio_pen_names WHERE status='pending'").get().n
- return {at:now(),menu:{8:challenges+publications+profiles+penNames},challenges,publications,profiles,penNames}
+ const admissions=sql('SELECT count(*) n FROM students WHERE email_confirmed=1 AND verified=0 AND paused=0').get().n
+ return {at:now(),menu:{4:admissions,8:challenges+publications+profiles+penNames},admissions,challenges,publications,profiles,penNames}
 }
 function report(summary=false,uid=null,at=now(),mail=false){
  const extra=JSON.parse(setting("packs")||"[]")
@@ -275,33 +290,43 @@ function report(summary=false,uid=null,at=now(),mail=false){
    if(x.writer===1)writerCounts.set(x.student,(writerCounts.get(x.student)||0)+1)
   }
  }
- return (uid===null?sql('SELECT id,name,username,year,verified,paused,state,seen FROM students ORDER BY name').all():sql('SELECT id,name,username,year,verified,paused,state,seen FROM students WHERE id=?').all(uid)).map((p,id)=>{
+ return (uid===null?sql('SELECT id,name,username,year,verified,email_confirmed,paused,state,seen FROM students ORDER BY name').all():sql('SELECT id,name,username,year,verified,email_confirmed,paused,state,seen FROM students WHERE id=?').all(uid)).map((p,id)=>{
   const state=JSON.parse(p.state),registered=Math.floor((p.year-3)/2),log=reportLog(state,registered), rounds=[],daily=new Map()
   const date=mail?mailDay:brisbaneDay
   let previous=0
+  const dayRecord=(elapsed,skill,band,set)=>{
+   const key=elapsed+':'+skill+':'+band+':'+set
+   let item=daily.get(key)
+   if(!item){item={day:elapsed,skill,band,set,n:0,correct:0,minutes:0,points:0,completedCount:0};daily.set(key,item)}
+   return item
+  }
+  const inRange=elapsed=>elapsed>=0&&(summary||elapsed<56)
   for(const x of log){
-   const elapsed=date(at)-date(x.time)
-   if(elapsed<0||(!summary&&elapsed>=56))continue
+   const elapsed=date(at)-date(x.time),completedElapsed=x.completed===true?date(at)-date(x.completedAt??x.time):null
    const set=questionSet(x.id)
    let skill=x.id>=1000000?Math.floor((x.id-questionOffset(x.id))%350/10):Math.floor(x.id/5)
    if(skill>=35){const name=extra[skill-35]?.skill;skill=name==='Building Tension'?27:bankNames.indexOf(name)}
    const delta=x.time-previous
    previous=x.time
    const minutes=delta>0&&delta<=120000?delta/60000:0
-   if(summary){
-    const key=elapsed+':'+skill+':'+x.band+':'+set
-    let item=daily.get(key)
-    if(!item){item={day:elapsed,skill,band:x.band,set,n:0,correct:0,minutes:0,points:0,completedCount:0};daily.set(key,item)}
-    item.n++;item.correct+=Number(x.ok);item.minutes+=minutes;item.points+=x.p||0;item.completedCount+=Number(x.completed===true)
-   }else rounds.push({day:elapsed,skill,band:x.band,set,correct:Number(x.ok),minutes,completed:x.completed===true})
+   if(inRange(elapsed)){
+    if(summary){
+     const item=dayRecord(elapsed,skill,x.band,set)
+     item.n++;item.correct+=Number(x.ok);item.minutes+=minutes;item.points+=x.p||0
+    }else rounds.push({day:elapsed,skill,band:x.band,set,correct:Number(x.ok),minutes,completed:completedElapsed===elapsed})
+   }
+   if(completedElapsed!==null&&inRange(completedElapsed)){
+    if(summary)dayRecord(completedElapsed,skill,x.band,set).completedCount++
+    else if(completedElapsed!==elapsed)rounds.push({day:completedElapsed,skill,band:x.band,set,n:0,correct:0,minutes:0,completed:true})
+   }
   }
   if(summary)for(const item of daily.values())rounds.push(item)
   const paragraphs=reportParagraphs(state,registered,at,mail),days=[...(log.length?[date(at)-date(log.at(-1).time)]:[]),...paragraphs.flatMap(r=>r.events.map(e=>e.day))]
-  return {...(mail?{challengeActivity:challengeActivity(log,paragraphs,at)}:{}),lastDay:days.length?Math.min(...days):null,id,uid:p.id,name:p.name,username:p.username,classId:classIds.get(p.id)||0,band:Math.floor((p.year-3)/2),verified:p.verified,paused:p.paused,online:!!currentPresence(p.id),activity:currentPresence(p.id),rounds,paragraphs,challengeDays:challengeDays.get(p.id)||[],writerOfWeekCount:writerCounts.get(p.id)||0,publicationDays:publicationDays.get(p.id)||[],pendingPublications:pendingPublications.get(p.id)||0}
+  return {...(mail?{challengeActivity:challengeActivity(log,paragraphs,at)}:{}),lastDay:days.length?Math.min(...days):null,id,uid:p.id,name:p.name,username:p.username,classId:classIds.get(p.id)||0,band:Math.floor((p.year-3)/2),verified:p.verified,emailConfirmed:!!(p.email_confirmed||p.verified),paused:p.paused,online:!!currentPresence(p.id),activity:currentPresence(p.id),rounds,paragraphs,challengeDays:challengeDays.get(p.id)||[],writerOfWeekCount:writerCounts.get(p.id)||0,publicationDays:publicationDays.get(p.id)||[],pendingPublications:pendingPublications.get(p.id)||0}
  })
 }
 
-const community=createCommunity(db,{clock:now,report:(uid,at)=>report(true,uid,at,true)[0],cutover:weeklyCutover,avatar:avatars.get})
+const community=createCommunity(db,{clock:now,report:(uid,at)=>report(true,uid,at,true)[0],cutover:weeklyCutover,avatar:avatars.get,publicAlias:studio.publicAlias})
 const badges=createBadges(db)
 const enrichedWeeklyReport=(p,at,offset)=>community.enrich(p,weeklyReport(p,bankNames,at,offset,weeklyCutover),at)
 function achievementRows(uid,week=null){
@@ -656,6 +681,10 @@ const server=http.createServer(async(req,res)=>{
    if(b.code!==undefined){
     check(owner,'Owner access required',403)
     check(false,'Registration codes are managed in Classes.',410)
+   }else if(b.approve===true){
+    check(owner,'Owner access required',403)
+    check(validNumber(b.uid)&&b.uid>0,'Invalid student.')
+    check(sql('UPDATE students SET verified=1 WHERE id=? AND email_confirmed=1 AND verified=0 AND paused=0').run(b.uid).changes,'Only email-confirmed, unpaused applicants can be approved.',409)
    }else if(b.packs){
     check(Array.isArray(b.packs)&&!/[<>]/.test(JSON.stringify(b.packs)))
     sql("INSERT OR REPLACE INTO settings VALUES('packs',?)").run(JSON.stringify(b.packs))
@@ -681,7 +710,7 @@ const server=http.createServer(async(req,res)=>{
    check(ok,'Check your username and password.',401)
    if(u){
     check(!u.paused,'Your account has been paused. Please contact Admin.',403,'account_paused')
-    check(u.verified,'Your account is awaiting activation. Please check your email.',403,'account_pending')
+    check(u.verified,u.email_confirmed?'Your email is confirmed. Please wait for Admin to approve your account.':'Your account is awaiting activation. Please check your email.',403,'account_pending')
    }
    const id=t?-t.id:u?.id||0
    sql('DELETE FROM tokens WHERE hash=?').run(sid)
@@ -701,9 +730,9 @@ const server=http.createServer(async(req,res)=>{
     const next=await password(p)
     check(lookup(),'Link expired or already used.')
     if(teacherReset){check(!groups.byId(-t.user)?.paused,'Account paused.',403);sql('UPDATE teacher_accounts SET password=? WHERE id=?').run(next,-t.user)}else sql('UPDATE students SET password=? WHERE id=?').run(next,t.user)
-   }else sql('UPDATE students SET verified=1 WHERE id=?').run(t.user)
+   }else sql('UPDATE students SET email_confirmed=1 WHERE id=?').run(t.user)
    sql('DELETE FROM tokens WHERE user=?').run(t.user)
-   return reply({message:kind==='activate'?'Account activated. You can now log in.':'Password changed. Please log in.'})
+   return reply({message:kind==='activate'?'Email confirmed. Your account is awaiting Admin approval.':'Password changed. Please log in.'})
   }
   check(mailReady,'Email setup is pending. Registration and recovery are closed.',503)
   check(/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(email)&&email.length<255,'Check your email address.')
@@ -723,13 +752,13 @@ const server=http.createServer(async(req,res)=>{
    const id=sql('INSERT INTO students(username,name,email,year,password,created) VALUES(?,?,?,?,?,?)').run(uname,name,email,+b.year,pass,now()).lastInsertRowid
    groups.assign(Number(id),group.id)
    try{await send(getUser(id),'activate',origin)}catch(e){sql('DELETE FROM student_classes WHERE student=?').run(id);sql('DELETE FROM students WHERE id=?').run(id);throw e}
-   return reply({message:'Your username is '+uname+'. Check your email to activate your account.'})
+   return reply({message:'Your username is '+uname+'. Check your email to confirm your address. Admin must then approve your account.'})
   }
   check(['/api/resend','/api/forgot'].includes(path))
   const teacherRecovery=groups.byLogin(username)
   if(teacherRecovery&&path==='/api/forgot'&&teacherRecovery.email===email&&!teacherRecovery.paused)await send({...teacherRecovery,id:-teacherRecovery.id},'reset',origin)
   const u=teacherRecovery?null:studentByLogin(username)
-  if(u&&u.email===email&&!u.paused&&!!u.verified===(path==='/api/forgot'))await send(u,u.verified?'reset':'activate',origin)
+  if(u&&u.email===email&&!u.paused&&!!(u.email_confirmed||u.verified)===(path==='/api/forgot'))await send(u,path==='/api/forgot'?'reset':'activate',origin)
   reply({message:'If the details match, check your inbox.'})
  }catch(e){if(res.headersSent){res.destroy();return}reply({error:e.status?e.message:'Could not complete that request.',...(e.status&&e.code?{code:e.code}:{})},e.status||500)}
 })

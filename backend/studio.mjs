@@ -609,5 +609,5 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
   return {ok:true}
  }
  purgeTrash()
- return {studentAction,adminAction,coverImage}
+ return {studentAction,adminAction,coverImage,publicAlias:alias}
 }

@@ -176,6 +176,7 @@ function ssSidebarNews(posts=[]){
 }
 async function ssNavigate(key){
  if(mode==='studio'&&(studioState.acting||studioState.work&&!await studioCanLeave()))return
+ if(mode==='challenge'&&key!=='challenge'&&!await cwCanLeave())return
  const destinations={hub:()=>openHub(),studio:()=>openStudio(),challenge:()=>openWeeklyChallenge(),discover:()=>openDiscover(),bookshelf:()=>openBookshelf(),skills:()=>draw(0),paragraphs:()=>draw('paragraphs'),notifications:()=>openNotifications(),achievements:()=>openMyAchievements(),avatar:()=>openAvatar()};
  return destinations[key]?.()
 }
@@ -335,25 +336,46 @@ function hubAnnouncementsContent(ann){
 }
 function hubAnnouncements(ann){return '<section class="hub-panel hub-notice"><div class=hub-card-title>'+hubIcon('megaphone')+'<h3>Announcements</h3></div>'+hubAnnouncementsContent(ann)+'</section>'}
 function hubShowcase(show){
- return '<section class=hub-showcase><div class=hub-showcase-head>'+ssIcon('book')+'<h2>Weekly Challenge Showcase</h2>'+(show.length?'<small>'+show.length+' '+(show.length===1?'piece':'pieces')+'</small>':'')+'</div>'+(show.length?show.map(w=>'<article class=hub-show-piece><div class=hub-show-main><div class=hub-show-author><span class=hub-author-avatar aria-hidden=true>'+(w.avatar&&typeof avatarCanvas==='function'?avatarCanvas(w.avatar):cwE(ssInitials(w.first)))+'</span><h3>'+cwE(w.first)+'</h3><small>Year '+w.year+'</small><span class=hub-show-tag>'+cwE(w.title)+'</span></div><div class=hub-show-writing>'+cwMarked(w.body,w.marks,w.skills,w.reactions||[])+'</div><div class=hub-show-skills><h4>Writing skills used</h4>'+cwLegend(w.skills)+'</div></div>'+(w.note?'<div class=hub-feedback>'+ssIcon('chat')+'<b>Feedback:</b><span class=cw-pre>'+cwE(w.note)+'</span></div>':'')+'</article>').join(''):'<div class=hub-show-empty>'+ssIcon('book')+'<div><h3>No featured writing yet.</h3></div></div>')+'</section>';
+ return '<section class=hub-showcase><div class=hub-showcase-head>'+ssIcon('book')+'<h2>Weekly Challenge Showcase</h2>'+(show.length?'<small>'+show.length+' '+(show.length===1?'piece':'pieces')+'</small>':'')+'</div>'+(show.length?show.map(w=>'<article class=hub-show-piece><div class=hub-show-main><div class=hub-show-author><span class=hub-author-avatar aria-hidden=true>'+(w.avatar&&typeof avatarCanvas==='function'?avatarCanvas(w.avatar):cwE(ssInitials(w.first)))+'</span><h3>'+cwE(w.first)+'</h3><span class=hub-show-tag>'+cwE(w.title)+'</span></div><div class=hub-show-writing>'+cwMarked(w.body,w.marks,w.skills,w.reactions||[])+'</div><div class=hub-show-skills><h4>Writing skills used</h4>'+cwLegend(w.skills)+'</div></div>'+(w.note?'<div class=hub-feedback>'+ssIcon('chat')+'<b>Feedback:</b><span class=cw-pre>'+cwE(w.note)+'</span></div>':'')+'</article>').join(''):'<div class=hub-show-empty>'+ssIcon('book')+'<div><h3>No featured writing yet.</h3></div></div>')+'</section>';
 }
 function cwHub(){
  const data=cw.data,p=data?.progress,current=data?.tasks.find(t=>t.current),posts=data?.posts||[],show=data?.showcased||[],ann=posts.filter(x=>x.kind==='announcement'),events=posts.filter(x=>x.kind==='event'),writers=show.filter(x=>x.writer);
  return '<div class=hub-layout>'+cwStatus()+(data?.tasks.filter(t=>t.work?.returned?.unread).map(t=>'<section class=cw-return-notice><div><b>Your writing has been marked!</b><small>'+cwE(t.title)+'</small></div>'+btn('View feedback','cwOpenReturned('+t.id+')','blue')+'</section>').join('')||'')+hubHero()+hubPublications()+'<div class=hub-feature-grid>'+hubRecognition(writers)+hubChallenge(current)+'</div><div class=hub-section-head><h2>My achievements</h2><button type=button class=hub-text-button onclick="openMyAchievements()">My badge collection <span aria-hidden=true>›</span></button></div><div class=hub-stat-grid>'+cwTrifecta(p)+hubStreak(p)+hubPoints()+'</div><div class="hub-community-grid hub-news-home">'+hubEvents(events)+hubAnnouncements(ann)+'</div>'+hubShowcase(show.filter(w=>w.showcase))+'</div>';
 }
 function cwKey(id){return 'skillsChallenge:'+live.uid+':'+id}
-function cwPersist(draft){try{localStorage.setItem(cwKey(draft.id),JSON.stringify({revision:draft.revision,body:draft.body,marks:draft.marks}))}catch{}}
+function cwPersist(draft){
+ try{
+  const saved=JSON.stringify({revision:draft.revision,body:draft.body,marks:draft.marks}),key=cwKey(draft.id)
+  localStorage.setItem(key,saved);draft.localSaved=localStorage.getItem(key)===saved
+ }catch{draft.localSaved=false}
+ return draft.localSaved
+}
+function cwRecoveryStatus(draft){return cwPersist(draft)?'Local copy retained':'NOT SAVED — keep this page open and download a copy of your writing.'}
+function cwDownloadDraft(){
+ const d=cwCurrentDraft();if(!d)return
+ const url=URL.createObjectURL(new Blob([d.body],{type:'text/plain;charset=utf-8'})),a=document.createElement('a')
+ a.href=url;a.download='scribblab-challenge-draft.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
+}
+async function cwCanLeave(){
+ for(const d of cw.drafts.values()){
+  if(d.submitting){alert('Please wait for your submission to finish.');return false}
+  if(d.dirty&&!(await cwSave(d))){
+   if(!confirm(d.localSaved?'Your draft has not reached the server. Leave this screen with a local copy saved on this device?':'Your draft is NOT saved. Stay here to download a copy or retry saving. Leave anyway?'))return false
+  }
+ }
+ return true
+}
 function cwForget(draft){try{localStorage.removeItem(cwKey(draft.id))}catch{}}
 function cwGetDraft(task){
  if(cw.drafts.has(task.id))return cw.drafts.get(task.id)
  const w=task.work||{revision:0,body:'',marks:[]},draft={id:task.id,revision:w.revision,body:w.body,marks:w.marks,dirty:false,busy:null,timer:null,status:'Saved',selection:[0,0],submitted:w.submitted}
- if(!w.submitted){try{const backup=JSON.parse(localStorage.getItem(cwKey(task.id))||'null');if(backup&&typeof backup.body==='string'&&Array.isArray(backup.marks)){if(backup.revision===draft.revision){draft.body=backup.body;draft.marks=backup.marks;draft.dirty=true;draft.status='Local draft recovered';}else{draft.recovery=backup;draft.status='Another device saved a newer version. Local copy retained.'}}}catch{}}
+ if(!w.submitted){try{const backup=JSON.parse(localStorage.getItem(cwKey(task.id))||'null');if(backup&&typeof backup.body==='string'&&Array.isArray(backup.marks)){if(backup.revision===draft.revision){draft.body=backup.body;draft.marks=backup.marks;draft.dirty=true;draft.localSaved=true;draft.status='Local draft recovered';}else{draft.recovery=backup;draft.status='Another device saved a newer version. Local copy retained.'}}}catch{}}
  cw.drafts.set(task.id,draft);if(draft.dirty&&task.current)cwSchedule(draft)
  return draft
 }
 function cwTask(){return cw.data?.tasks.find(t=>t.id===cw.selected)}
 function cwCurrentDraft(){const t=cwTask();return t?cwGetDraft(t):null}
-function cwChooseTask(id){cw.selected=Number(id);cw.original=null;draw('challenge');cwAcknowledgeFeedback()}
+async function cwChooseTask(id){if(!await cwCanLeave()){const select=document.querySelector('.cw-challenge-head select');if(select)select.value=String(cw.selected);return}cw.selected=Number(id);cw.original=null;draw('challenge');cwAcknowledgeFeedback()}
 function cwSelect(){const el=document.getElementById('cw-writing'),d=cwCurrentDraft();if(el&&d)d.selection=[el.selectionStart,el.selectionEnd]}
 function cwWordMeter(body,spec){
  const count=cwWords(body),below=count<spec.min,over=count>spec.max
@@ -407,14 +429,14 @@ function cwRefreshEditor(){
  set('cw-mark-list',cwMarkList(t,d))
  const submit=document.getElementById('cw-submit');if(submit)submit.disabled=d.submitting||!t.current||!t.spec.skills.every(k=>d.marks.some(m=>m.skill===k))||cwWords(d.body)<t.spec.min||cwWords(d.body)>t.spec.max
 }
-function cwSchedule(d){d.dirty=true;d.status='Saving draft…';cwPersist(d);clearTimeout(d.timer);d.timer=setTimeout(()=>cwSave(d),700)}
+function cwSchedule(d){d.dirty=true;d.status=cwPersist(d)?'Saving draft…':'Saving draft… (no device backup)';clearTimeout(d.timer);d.timer=setTimeout(()=>cwSave(d),700)}
 async function cwSave(d){
  clearTimeout(d.timer)
  if(d.busy){await d.busy;if(d.dirty&&!d.conflict)return cwSave(d);return !d.dirty}
  if(!d.dirty||d.submitted)return true
  if(d.conflict)return false
  const body=d.body,marks=JSON.parse(JSON.stringify(d.marks)),revision=d.revision
- d.busy=(async()=>{try{const out=await cwApi('draft',{id:d.id,revision,body,marks});d.revision=out.work.revision;d.dirty=d.body!==body||JSON.stringify(d.marks)!==JSON.stringify(marks);d.status=d.dirty?'Saving draft…':'Draft saved';if(d.dirty)cwPersist(d);else cwForget(d)}catch(e){d.status=e.message+' · Local copy retained';d.conflict=e.status===409;cwPersist(d)}})()
+ d.busy=(async()=>{try{const out=await cwApi('draft',{id:d.id,revision,body,marks});d.revision=out.work.revision;d.dirty=d.body!==body||JSON.stringify(d.marks)!==JSON.stringify(marks);d.status=d.dirty?'Saving draft…':'Draft saved';if(d.dirty)cwPersist(d);else{cwForget(d);d.localSaved=false}}catch(e){d.status=e.message+' · '+cwRecoveryStatus(d);d.conflict=e.status===409}})()
  await d.busy;d.busy=null;if(d.dirty&&!d.conflict&&d.status==='Saving draft…')return cwSave(d)
  if(cw.selected===d.id)cwRefreshEditor()
  return !d.dirty
@@ -422,12 +444,12 @@ async function cwSave(d){
 async function cwSaveNow(){const d=cwCurrentDraft();if(d)await cwSave(d)}
 async function cwSubmit(){
  const d=cwCurrentDraft(),t=cwTask();if(!d||!t||d.submitting)return
- if(!confirm('Submit this paragraph and its annotations? You cannot edit it after submission.'))return
+ if(!confirm('Submit this paragraph and its annotations? Confirm that it contains no real names, addresses, school names, contact details or other identifying information. You cannot edit it after submission.'))return
  d.submitting=true;cwRefreshEditor();const el=document.getElementById('cw-writing');if(el)el.readOnly=true
  try{
-  if(!(await cwSave(d)))throw Error('Your draft could not be saved. Your local copy is retained.')
+  if(!(await cwSave(d)))throw Error('Your draft could not be saved. '+cwRecoveryStatus(d))
   const out=await cwApi('submit',{id:t.id,revision:d.revision,body:d.body,marks:d.marks});t.work=out.work;d.submitted=out.work.submitted;d.revision=out.work.revision;cwForget(d);cw.data.progress=out.progress;cw.total=out.progress.total;draw('challenge')
- }catch(e){d.status=e.message;cwPersist(d);if(el)el.readOnly=false}
+ }catch(e){d.status=e.message+' · '+cwRecoveryStatus(d);if(el)el.readOnly=false}
  finally{d.submitting=false;cwRefreshEditor()}
 }
 function cwSkills(t,d){return t.spec.skills.map((k,i)=>'<button type=button class=cw-skill onpointerdown="if(event.pointerType===\'mouse\')event.preventDefault()" onclick="cwAnnotate('+k+')" '+(d.submitted||!t.current?'disabled':'')+'><i style="background:'+cwColours[i]+'">'+(i+1)+'</i><span>'+cwE(cwSkill(k))+'</span><span class=cw-tick>'+(d.marks.some(x=>x.skill===k)?'✓':'○')+'</span></button>').join('')}
@@ -441,7 +463,7 @@ function cwChallenge(){
  '<div class=cw-writing-grid><section class=cw-card><h3>Required skills</h3><p class=cw-muted>Highlight text in your paragraph, then click its numbered skill. A passage can carry more than one skill.</p><div id=cw-skill-list>'+cwSkills(t,d)+'</div></section><section class=cw-card><h3>Your paragraph</h3>'+(d.recovery?'<details><summary>Recover local copy</summary><textarea readonly rows=5>'+cwE(d.recovery.body)+'</textarea><small>Copy any missing text into the current version.</small></details>':'')+
   (locked?'<div class=cw-return-toolbar>'+(returned?'<b>Feedback returned '+cwDate(returned.at)+'</b>'+btn(showReturned?'View original':'View marked work','cw.original='+(showReturned?t.id:'null')+';draw(\'challenge\')'):'')+'</div><div class=cw-paper>'+ (showReturned?cwVisual(returned.body,returned.marks,t.spec.skills,returned.bold,returned.comments):cwMarked(d.body,d.marks,t.spec.skills))+'</div>'+(showReturned?cwNotes(returned.body,returned.comments):''):cwWordMeterHTML(d.body,t.spec)+cwEditor('cw-writing',d.body,d.marks,t.spec.skills,[],[],'oninput="cwInput(this,event)" oncompositionend="cwInput(this)" onselect="cwSelect()" onkeyup="cwSelect()" onclick="cwSelect()"'))+'<div class=cw-writing-meta>'+(locked?'<small id=cw-count>'+cwWords(d.body)+' words · target '+t.spec.min+'–'+t.spec.max+'</small>':'<small id=cw-status role=status>'+cwE(d.limitMessage||d.status)+'</small>')+'</div>'+
  (locked?'':'<div class=cw-mobile-skills><small>Highlight text, then select a skill number:</small><div>'+t.spec.skills.map((k,i)=>'<button type=button onpointerdown="if(event.pointerType===\'mouse\')event.preventDefault()" onclick="cwAnnotate('+k+')" title="'+cwE(cwSkill(k))+'" '+(locked?'disabled':'')+' style="background:'+cwColours[i]+'">'+(i+1)+'</button>').join('')+'</div></div>')+(locked?cwLegend(t.spec.skills):'<div id=cw-mark-list class=cw-mark-list>'+cwMarkList(t,d)+'</div>')+
- (locked?'<div class=cw-submitted>'+(d.submitted?(returned?'✓ Feedback available · 200 points':'✓ Submitted · 200 points')+(w?.approved?' · 100 approval bonus':''):'Challenge closed')+'</div>'+(w?.feedback?'<p class=cw-pre><b>Feedback:</b> '+cwE(w.feedback)+'</p>':''):'<div class=cw-actions>'+btn('Save draft','cwSaveNow()')+'<button id=cw-submit class=blue onclick="cwSubmit()" '+(!t.spec.skills.every(k=>d.marks.some(m=>m.skill===k))||cwWords(d.body)<t.spec.min||cwWords(d.body)>t.spec.max?'disabled':'')+'>Submit writing · +200 points</button></div>')+'</section></div>'
+ (locked?'<div class=cw-submitted>'+(d.submitted?(returned?'✓ Feedback available · 200 points':'✓ Submitted · 200 points')+(w?.approved?' · 100 approval bonus':''):'Challenge closed')+'</div>'+(w?.feedback?'<p class=cw-pre><b>Feedback:</b> '+cwE(w.feedback)+'</p>':''):'<div class=cw-actions>'+btn('Save draft','cwSaveNow()')+btn('Download draft','cwDownloadDraft()')+'<button id=cw-submit class=blue onclick="cwSubmit()" '+(!t.spec.skills.every(k=>d.marks.some(m=>m.skill===k))||cwWords(d.body)<t.spec.min||cwWords(d.body)>t.spec.max?'disabled':'')+'>Submit writing · +200 points</button></div>')+'</section></div>'
 }
 // Admin Hub and planner.
 async function cwAdminLoad(){if(!live?.admin)return;cw.adminBusy=true;try{cw.admin=await cwApi('admin');if(!cw.admin.terms.some(t=>t.id===cw.term))cw.term=cw.admin.terms[0]?.id??null}catch(e){cw.error=e.message}finally{cw.adminBusy=false;if(page===7)teacherView()}}
@@ -741,9 +763,9 @@ function cwReviewFormInput(form,student){const w=cwReviewRow(student);if(!w||w.s
 async function cwReviewFlag(el,student,flag){
  const row=cwReviewRow(student),value=el.checked
  if(!row||cwReviewBlocked()){el.checked=!!row?.[flag];return}
- let permission=!!(row.showcase||row.writer),replaceWriters=[]
+ let permission=false,replaceWriters=[]
  if(flag==='archived'&&value&&row.dirty){alert('Save the teacher feedback before archiving this submission.');el.checked=false;return}
- if(flag!=='archived'&&value&&!permission){permission=confirm('Confirm you have permission to publish this writing and it contains no identifying details.');if(!permission){el.checked=!!row[flag];return}}
+ if(flag!=='archived'&&value){if(row.dirty){alert('Save your edited writing first, then approve the saved copy for publication.');el.checked=!!row[flag];return}permission=confirm('Publish the saved edited copy under the student’s pen name? Confirm it contains no identifying details and you have permission to publish it.');if(!permission){el.checked=!!row[flag];return}}
  if(flag==='writer'&&value){
   const others=cw.review.rows.filter(w=>w.writer&&w.student!==student).sort((a,b)=>a.student-b.student)
   if(others.length&&!confirm('Replace '+others.map(w=>w.name).join(', ')+' as Writer of the Week?')){el.checked=!!row[flag];return}
@@ -752,7 +774,7 @@ async function cwReviewFlag(el,student,flag){
  cw.reviewBusy=true;el.disabled=true
  try{
   const result=await cwApi('review-flags',{challenge:cw.review.challenge.id,student,flag,value,permission,replaceWriters,reviewRevision:row.review_revision})
-  for(const f of result.flags){const w=cwReviewRow(f.student);if(!w)continue;Object.assign(w,{showcase:f.showcase,writer:f.writer,archived:f.archived});if(w.review_revision===f.priorRevision)w.review_revision=f.review_revision}
+  for(const f of result.flags){const w=cwReviewRow(f.student);if(!w)continue;Object.assign(w,{showcase:f.showcase,writer:f.writer,archived:f.archived,public_copy:f.published_copy?'approved':null});if(w.review_revision===f.priorRevision)w.review_revision=f.review_revision}
  }catch(e){alert(e.message)}
  finally{cw.reviewBusy=false;cwReviewRender()}
 }
@@ -817,7 +839,12 @@ function cwReviewArticle(w){
  return '<article class=cw-card cw-review" id="cw-review-'+key+'"><div class=cw-review-head><h3>'+cwE(w.name)+' · Year '+w.year+'</h3><small>'+cwDate(w.submitted)+' · '+cwWords(w.body)+' words</small></div><div class=cw-review-returned id="cw-returned-'+key+'">'+(w.returned_at?'Returned '+cwDate(w.returned_at):'Awaiting feedback')+(w.archived?' · Archived':'')+'</div>'+
  '<form class=cw-form oninput="cwReviewFormInput(this,'+key+')" onsubmit="cwReviewSave(event,'+key+')">'+cwReviewToolbar(key)+cwEditor('cw-review-text-'+key,e.body,e.marks,skills,e.bold,e.comments,'oninput="cwReviewInput(this,'+key+')"',30000,'Marked copy of student writing')+'<div id="cw-review-notes-'+key+'">'+cwNotes(e.body,e.comments,key)+'</div>'+cwLegend(skills)+
  '<details class=cw-review-original><summary>Original student submission</summary><div class=cw-paper>'+cwMarked(w.body,w.marks,skills)+'</div></details>'+cwArea('Private teacher feedback','feedback',fields.feedback,3)+cwArea('Public showcase comment (optional)','publicNote',fields.publicNote,2)+
- '<div class=cw-review-flags><label class=cw-inline><input type=checkbox name=approved '+(fields.approved?'checked ':'')+(w.approved?'disabled':'')+'> Approve · +100 points</label>'+(w.showcase?'<span class=cw-mark-tag>📖 Showcase</span>':'')+(w.writer?'<span class=cw-mark-tag>🏆 Writer of the Week</span>':'')+'</div><small>Only the original writing, returned emojis, first name, year and public comment are shown publicly. Private feedback stays private.</small><div class=cw-actions><button type=submit name=action value=draft>Save draft</button><button type=submit name=action value=return>Return to student</button><button class=blue type=submit name=action value=next>Return &amp; open next →</button></div><small class=cw-review-status role=status>'+cwE(w.saveMessage||(w.dirty?'Unsaved changes':''))+'</small></form></article>'
+ '<div class=cw-review-flags><label class=cw-inline><input type=checkbox name=approved '+(fields.approved?'checked ':'')+(w.approved?'disabled':'')+'> Approve · +100 points</label>'+(w.showcase?'<span class=cw-mark-tag>📖 Showcase</span>':'')+(w.writer?'<span class=cw-mark-tag>🏆 Writer of the Week</span>':'')+'</div><small>Only the explicitly approved edited copy, pen name, avatar and public comment appear in the community. Private feedback stays private. Saving edits to published text hides it until approved again.</small>'+((w.showcase||w.writer)?'<div class=cw-actions><small>'+ (w.public_copy?'Published copy approved':'Not visible — approval required')+'</small><button type=button onclick="cwReviewRepublish('+key+')">Approve published copy</button></div>':'')+'<div class=cw-actions><button type=submit name=action value=draft>Save draft</button><button type=submit name=action value=return>Return to student</button><button class=blue type=submit name=action value=next>Return &amp; open next →</button></div><small class=cw-review-status role=status>'+cwE(w.saveMessage||(w.dirty?'Unsaved changes':''))+'</small></form></article>'
+}
+async function cwReviewRepublish(student){
+ const w=cwReviewRow(student)
+ if(!w||!(w.showcase||w.writer))return
+ await cwReviewFlag({checked:true,disabled:false},student,w.showcase?'showcase':'writer')
 }
 async function cwReviewSave(event,student){
  event.preventDefault();const action=event.submitter?.value;await cwReviewApply(event.currentTarget,student,action==='return'||action==='next',action==='next')
@@ -831,7 +858,7 @@ async function cwReviewApply(form,student,send,advance=false){
  const feedback=fd.get('feedback'),publicNote=fd.get('publicNote'),annotation={body:e.body,marks:e.marks,bold:e.bold,comments:e.comments}
  try{
   const result=await cwApi('review',{challenge:cw.review.challenge.id,student,feedback,publicNote,approved,reviewRevision:row.review_revision,annotation,returnToStudent:send})
-  e.feedback=feedback;Object.assign(row,{teacher_draft:JSON.stringify({...annotation,feedback}),review_revision:result.reviewRevision,returned_at:result.returnedAt,public_note:publicNote,approved,fields:{feedback,publicNote,approved}})
+  e.feedback=feedback;Object.assign(row,{teacher_draft:JSON.stringify({...annotation,feedback}),review_revision:result.reviewRevision,returned_at:result.returnedAt,public_note:publicNote,public_copy:result.publishedCopy?'approved':null,approved,fields:{feedback,publicNote,approved}})
   if(send){row.feedback=feedback;row.teacher_returned=row.teacher_draft;document.getElementById('cw-returned-'+student).textContent='Returned '+cwDate(result.returnedAt)}
   row.dirty=false
   row.saveMessage=send?'Returned to student ✓':'Draft saved ✓'
@@ -1390,7 +1417,8 @@ async function studioDelete(){
  finally{studioState.acting=false;if(studioState.work)studioDraw();else openStudio()}
 }
 if(typeof window!=='undefined'&&typeof window.addEventListener==='function'){
- window.addEventListener('beforeunload',e=>{if(studioState.dirty||studioState.inflight){e.preventDefault();e.returnValue=''}});
+ window.addEventListener('online',()=>{for(const d of cw.drafts.values())if(d.dirty&&!d.conflict&&!d.submitted)cwSave(d)})
+ window.addEventListener('beforeunload',e=>{if(studioState.dirty||studioState.inflight||[...cw.drafts.values()].some(d=>d.submitting||d.dirty&&!d.localSaved)){e.preventDefault();e.returnValue=''}});
 }
 const authorQuestions=[
  ['genre','My favourite genre',['Adventure','Fantasy','Mystery','Humour','Poetry','Persuasive','Science fiction','Other']],

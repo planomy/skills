@@ -30,10 +30,16 @@ try{
  const previewPage=await (await fetch(origin+'/welcome',{headers:{Cookie:admin}})).text();assert.match(previewPage,/class="lab-animation"/);assert.doesNotMatch(previewPage,/window.LAB=/)
  const accountPage=await fetch(origin+'/?account=1',{headers:{Cookie:admin}})
  assert.match(await accountPage.text(),/const pages=\{login:/)
+ let db=new DatabaseSync(dbPath),u=db.prepare('SELECT id FROM students WHERE username=?').get(username);assert.equal(db.prepare('SELECT g.name FROM student_classes c JOIN class_groups g ON g.id=c.class_id WHERE c.student=?').get(u.id).name,'TV1');db.close()
+ ok(await post('/api/manage',{uid:u.id,approve:true},admin),409)
  ok(await post('/api/activate',{token},admin))
  ok(await post('/api/activate',{token},admin),400)
+ assert.equal(ok(await post('/api/login',{username,password:join.password}),403).data.code,'account_pending')
+ ok(await post('/api/manage',{uid:u.id,approve:true}),403)
+ assert.equal(ok(await post('/api/admin-waiting',{},admin)).data.waiting.admissions,1)
+ ok(await post('/api/manage',{uid:u.id,approve:true},admin))
+ assert.equal(ok(await post('/api/admin-waiting',{},admin)).data.waiting.admissions,0)
  let student=ok(await post('/api/login',{username,password:join.password})).cookie
- let db=new DatabaseSync(dbPath),u=db.prepare('SELECT id FROM students WHERE username=?').get(username);assert.equal(db.prepare('SELECT g.name FROM student_classes c JOIN class_groups g ON g.id=c.class_id WHERE c.student=?').get(u.id).name,'TV1');db.close()
  const state={practiceBand:1,levels:{1:{log:[{id:1000350,time:Date.now(),ok:true,p:10}],rounds:{},miss:[],run:null}}}
  // The browser still supplies answer correctness. This deliberately exercises
  // current practice semantics, not a claim that the answer itself was verified.

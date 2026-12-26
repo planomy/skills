@@ -30,6 +30,9 @@ run("cwReviewSetFilter('archived')");assert.equal(run('cw.reviewSelected'),3);as
 run("cwReviewSetFilter('returned')");assert.equal(run('cw.reviewSelected'),1)
 run("cwReviewSetFilter('all');cwReviewSetSort('year')");assert.equal(run('cwReviewVisibleRows()[0].student'),2)
 ctx.request=async(path,b)=>{assert.equal(path,'community');assert.equal(b.action,'review-flags');assert.equal(b.student,2);assert.equal(b.flag,'writer');assert.equal(b.value,true);assert.deepEqual(Array.from(b.replaceWriters),[1]);return {flags:[{student:1,writer:0,showcase:1,archived:0,priorRevision:2,review_revision:3},{student:2,writer:1,showcase:0,archived:0,priorRevision:0,review_revision:1}]}}
+ctx.alert=msg=>{ctx.lastAlert=msg}
+await run("cwReviewFlag({checked:true},2,'writer')");assert.match(ctx.lastAlert,/Save your edited writing first/)
+run('cwReviewRow(2).dirty=false')
 await run("cwReviewFlag({checked:true},2,'writer')");assert.equal(run('cwReviewRow(1).writer'),0);assert.equal(run('cwReviewRow(2).writer'),1);assert.equal(run('cwReviewRow(2).review_revision'),1);assert.equal(run('cwReviewFields(cwReviewRow(2)).feedback'),'Unsaved note')
 ctx.FormData=class{has(){return false}get(k){return k==='feedback'?'Returned note':''}}
 ctx.document.getElementById=()=>({textContent:''});ctx.form={querySelector:()=>({textContent:''}),querySelectorAll:()=>[],elements:{approved:{disabled:false}}}
