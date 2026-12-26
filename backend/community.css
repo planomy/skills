@@ -162,21 +162,27 @@ body.student-shell #student-shell-nav{background:#25354b;position:relative;borde
 #student-shell-nav .ss-menu-icon-slot{display:grid;place-items:center;flex:0 0 19px;width:19px;height:19px;color:#fff}
 #student-shell-nav .ss-menu-outline{display:block;flex:none;width:17px;height:17px;color:#fff;filter:none}
 .ss-notice-count{flex:0 0 auto;border-radius:50%;min-width:18px;height:18px;background:#e6475c;color:white;font-size:10px;display:grid;place-items:center;font-weight:800;padding:0 3px}
-/* Compact news below the desktop menu; narrow or short screens keep the Home cards. */
+/* Full news items below navigation; narrow or very short screens keep the Home cards. */
 .ss-news{display:none}
-.ss-news-link{display:flex;align-items:center;text-align:left;width:100%;min-width:0;border:0;border-radius:8px;background:transparent;color:#e6edf6;box-shadow:none;text-shadow:none;padding:5px 7px;gap:6px;min-height:36px;font:400 13px/1.25 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-.ss-news-link:hover{background:#354862;color:#fff}
-.ss-news-link:focus-visible{outline:2px solid #fff;outline-offset:2px}
-.ss-news-link svg{display:block;flex:0 0 17px;width:17px;height:17px;color:#fff}
-.ss-news-label{display:grid;gap:2px;flex:1;min-width:0}
-.ss-news-preview{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;color:#b8c6d7}
-.ss-news-arrow{flex:none;color:#b8c6d7;font-size:17px}
-.ss-news-detail{text-align:left;overflow-wrap:anywhere}
+.ss-news-group{min-width:0;color:#e6edf6;font:400 12px/1.45 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.ss-news-heading{display:flex;align-items:center;gap:6px;margin:0;padding:5px 7px;font-size:13px;line-height:1.25;font-weight:500;color:#e6edf6}
+.ss-news-heading svg{display:block;flex:0 0 17px;width:17px;height:17px;color:#fff}
+.ss-news-items{padding:0 7px 3px 30px;min-width:0;overflow-wrap:anywhere}
+.ss-news-items h4{font:600 12px/1.4 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;margin:0;color:#f1f5fa}
+.ss-news-items p{font-size:12px;line-height:1.45;color:#d1dbe7;margin:3px 0}
+.ss-news-items small{font-size:11px;color:#b8c6d7}
+.ss-news-items .hub-event,.ss-news-items .hub-announcement{display:block;background:none;border-radius:0;border:0;border-top:1px solid #43536a;padding:7px 0;margin:0;min-width:0}
+.ss-news-items .hub-event:first-of-type,.ss-news-items .hub-announcement:first-of-type{border-top:0;padding-top:2px}
+.ss-news-items .hub-event-date{display:flex;flex-direction:row-reverse;justify-content:flex-end;align-items:baseline;gap:3px;background:none;border-radius:0;height:auto;margin:0 0 3px;text-transform:none}
+.ss-news-items .hub-event-date b,.ss-news-items .hub-event-date small{font-size:11px;font-weight:600;color:#b8c6d7}
+.ss-news-items .hub-ticket{display:inline-block;background:none;padding:0;border-radius:0;color:#c3ddff;text-decoration:underline;white-space:normal}
+.ss-news-items .hub-parent{display:block;font-size:10px;color:#b8c6d7}
+.ss-news-items .hub-empty{min-height:0;padding:0;background:none;border:0}
+.ss-news-items .hub-empty p{font-size:11px;font-weight:400;color:#b8c6d7;margin:0}
 @media(min-width:901px) and (min-height:700px){
- .ss-news{display:grid;gap:2px;margin-top:6px;padding-top:5px;border-top:1px solid #516175}
+ .ss-news{display:grid;gap:8px;margin-top:6px;padding-top:5px;border-top:1px solid #516175}
  .hub-layout>.hub-news-home{display:none}
 }
-@media(min-width:901px) and (max-height:760px){.ss-news-preview{display:none}}
 
 @media(min-width:901px){
  body.student-shell .ss-user .ss-avatar,body.student-shell .ss-user .ss-user-name{display:none}
@@ -191,7 +197,7 @@ body.student-shell #student-shell-nav{background:#25354b;position:relative;borde
  #student-shell-nav .ss-nav-button{min-height:36px}
 }
 @media(min-width:901px) and (pointer:coarse){
- #student-shell-nav .ss-nav-button,.ss-news-link{min-height:44px}
+ #student-shell-nav .ss-nav-button{min-height:44px}
 }
 @media(min-width:901px) and (max-width:1160px){
  .ss-profile{gap:7px}.ss-profile-avatar{width:48px;height:48px;flex-basis:48px}.ss-profile-info strong{font-size:15px}.ss-profile-points{font-size:10px}

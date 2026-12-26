@@ -90,16 +90,30 @@ try{
  assert.equal(await studentMenu.getByRole('group',{name:'Write',exact:true}).getByRole('button',{name:'My Studio',exact:true}).count(),1)
  assert.equal(await studentMenu.getByRole('group',{name:'Read',exact:true}).getByRole('button',{name:'My Bookshelf',exact:true}).count(),1)
  assert.equal(await studentMenu.getByRole('group',{name:'Practise',exact:true}).getByRole('button',{name:'Paragraphs',exact:true}).count(),1)
- // The desktop news controls sit after the main navigation and retain the full content.
+ // News is displayed inline beneath the navigation without modals or truncation.
  const sidebarNews=student.locator('#student-shell-nav .ss-news')
  assert.equal(await sidebarNews.isVisible(),true)
  assert.equal(await student.locator('.hub-news-home').isVisible(),false)
- for(const [kind,title] of [['event','Upcoming events'],['announcement','Announcements']]){
-  await sidebarNews.locator('button[data-kind="'+kind+'"]').click()
-  await student.locator('dialog[open]').getByRole('heading',{name:title,exact:true}).waitFor()
-  assert.equal(await student.locator('dialog .ss-news-detail').isVisible(),true)
-  await student.locator('dialog').getByRole('button',{name:'Close',exact:true}).click()
- }
+ assert.deepEqual(await sidebarNews.locator('.ss-news-heading').allTextContents(),['Upcoming events','Announcements'])
+ assert.equal(await sidebarNews.locator('.ss-news-arrow, .ss-news-preview, button').count(),0)
+ // Populate the isolated test database, then check that the real Home request renders every post.
+ const sidebarDb=new DatabaseSync(app.dbPath)
+ const insertPost=sidebarDb.prepare('INSERT INTO hub_posts(kind,data) VALUES(?,?)')
+ const sidebarPosts=[
+  ['event',{title:'Writing workshop',date:'2099-01-01',time:'10 am',body:'Bring a notebook.',link:'https://example.com/tickets'}],
+  ['event',{title:'Poetry workshop',date:'2099-01-02',time:'11 am',body:'Bring a poem.'}],
+  ['announcement',{title:'A long announcement title that can wrap onto another line',body:'Welcome to Scribblab! Here is the full announcement.',pinned:true}],
+  ['announcement',{title:'Term reminder',body:'Remember to save your work.'}]
+ ]
+ const sidebarPostIds=sidebarPosts.map(([kind,data])=>insertPost.run(kind,JSON.stringify(data)).lastInsertRowid)
+ await studentMenu.getByRole('button',{name:'Home',exact:true}).click()
+ await poll(student,()=>!cw.loading&&cw.data?.posts?.length>=4)
+ assert.equal(await sidebarNews.locator('.hub-event').count(),2)
+ assert.equal(await sidebarNews.locator('.hub-announcement').count(),2)
+ assert.equal(await sidebarNews.getByText('Welcome to Scribblab! Here is the full announcement.',{exact:true}).isVisible(),true)
+ assert.equal(await sidebarNews.getByText('Bring a poem.',{exact:true}).isVisible(),true)
+ assert.equal(await sidebarNews.getByRole('link',{name:/Book tickets/}).getAttribute('href'),'https://example.com/tickets')
+ assert.equal(await evalPage(student,()=>getComputedStyle(document.querySelector('.ss-news-items .hub-announcement h4')).whiteSpace!=='nowrap'),true)
  for(const [width,height] of [[1366,768],[1280,720]]){
   await student.setViewportSize({width,height})
   assert.equal(await sidebarNews.isVisible(),true)
@@ -111,6 +125,10 @@ try{
  assert.equal(await sidebarNews.isVisible(),false)
  assert.equal(await student.locator('.hub-news-home').isVisible(),true)
  await student.setViewportSize({width:1366,height:850})
+ for(const id of sidebarPostIds)sidebarDb.prepare('DELETE FROM hub_posts WHERE id=?').run(id)
+ sidebarDb.close()
+ await studentMenu.getByRole('button',{name:'Home',exact:true}).click()
+ await poll(student,()=>!cw.loading&&cw.data?.posts?.length===0)
  assert.equal(await evalPage(student,()=>!!(document.querySelector('#hub-publications').compareDocumentPosition(document.querySelector('.hub-stat-grid'))&Node.DOCUMENT_POSITION_FOLLOWING)),true)
  await student.getByRole('button',{name:/Go to Skills/}).click()
  await poll(student,()=>mode==='home')

@@ -163,23 +163,7 @@ function renderNotifications(){
  return '<div id=publication-notifications><div class=publication-notice-head><h1>Notifications</h1><button type=button onclick="openNotifications()">Refresh</button></div>'+(followInbox.error?'<p role=alert>'+cwE(followInbox.error)+'</p>':'')+(followInbox.busy&&!d?'<p role=status>Loading notifications…</p>':!d?'<p>No notifications available.</p>':'<section class=publication-notice-panel><div class=publication-notice-head><h2>Updates</h2>'+(d.unread?'<button type=button class=hub-text-button onclick="followInboxAction(\'read-all\')">Mark all as read</button>':'')+'</div>'+(items.length?items.map(renderNoticeRow).join(''):'<p class=publication-empty>'+(authors.length?'No new writing from followed authors yet.':'Follow an author in Discover to be notified when they publish new writing.')+'</p>')+'</section><section class=publication-notice-panel><div class=publication-notice-head><h2>Authors I follow</h2><button type=button class=hub-text-button onclick="openDiscover(null,null,\'following\')">See their writing ›</button></div>'+(authors.length?authors.map(alias=>'<div class=publication-follow-row><span>'+cwE(alias)+'</span><button type=button data-alias="'+cwE(alias)+'" onclick="followInboxAction(\'unfollow\',{alias:this.dataset.alias})">Unfollow</button></div>').join(''):'<p class=publication-empty>You haven’t followed any authors yet.</p>')+'</section><section class=publication-notice-panel><h2>Email alerts</h2><label class=publication-email-label for=publication-email-mode>New publications</label><select id=publication-email-mode onchange="followInboxAction(\'email\',{mode:this.value})">'+modes.map(([key,label])=>'<option value="'+key+'" '+(d.emailMode===key?'selected ':'')+(!d.emailAvailable&&key!=='none'?'disabled':'')+'>'+label+'</option>').join('')+'</select><p class=publication-empty>'+(d.emailAvailable?'Emails go to the registered account address. Ask a parent or carer before enabling email alerts.':'Email alerts are unavailable; in-app notifications still work.')+'</p></section>')+'</div>';
 }
 function ssSidebarNews(posts=[]){
- const announcement=posts.find(p=>p.kind==='announcement'),event=posts.find(p=>p.kind==='event');
- const eventPreview=event?new Date(event.date+'T00:00:00Z').toLocaleString('en-AU',{day:'numeric',month:'short',timeZone:'UTC'})+' · '+event.title:'';
- return '<section class=ss-news aria-label="Announcements and events">'+[['event','Upcoming events','calendar',eventPreview],['announcement','Announcements','megaphone',announcement?.title]].map(([kind,label,icon,preview])=>'<button type=button class=ss-news-link data-kind="'+kind+'" onclick="ssNewsOpen(this.dataset.kind)">'+ssIcon(icon)+'<span class=ss-news-label><span>'+label+'</span>'+(preview?'<small class=ss-news-preview title="'+cwE(preview)+'">'+cwE(preview)+'</small>':'')+'</span><span class=ss-news-arrow aria-hidden=true>›</span></button>').join('')+'</section>';
-}
-async function ssNewsOpen(kind){
- if(!live||live.admin||!['announcement','event'].includes(kind))return;
- const events=kind==='event',heading=events?'Upcoming events':'Announcements',render=posts=>events?hubEventsContent(posts.filter(p=>p.kind===kind)):hubAnnouncementsContent(posts.filter(p=>p.kind===kind));
- const cached=cw.data?.posts,seq=cw.seq,d=cwModal(heading,'<div class=ss-news-detail>'+(cached?render(cached):'<p role=status>Loading…</p>')+'</div>'),content=d.querySelector('.ss-news-detail');
- // Refresh on demand, but keep the last known news available if the connection fails.
- try{
-  const data=await cwApi('view'),posts=data.posts||[];
-  if(cw.seq===seq&&cw.data){
-   cw.data.posts=posts;
-   const footer=document.querySelector('#student-shell-nav .ss-news');if(footer)footer.outerHTML=ssSidebarNews(posts)
-  }
-  if(d.open&&content?.isConnected)content.innerHTML=render(posts)
- }catch(e){if(d.open&&content?.isConnected&&!cached)content.innerHTML='<p role=alert>'+cwE(e.message)+'</p>'}
+ return '<section class=ss-news aria-label="Announcements and events">'+[['event','Upcoming events','calendar',hubEventsContent],['announcement','Announcements','megaphone',hubAnnouncementsContent]].map(([kind,label,icon,render])=>'<section class=ss-news-group data-kind="'+kind+'"><h2 class=ss-news-heading>'+ssIcon(icon)+'<span>'+label+'</span></h2><div class=ss-news-items>'+render(posts.filter(p=>p.kind===kind))+'</div></section>').join('')+'</section>';
 }
 function studentShell(v){
  const side=document.getElementById('student-shell-nav'),enabled=!!live&&!live.admin;

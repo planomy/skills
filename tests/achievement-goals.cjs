@@ -59,27 +59,22 @@ hubRun('hubFeaturedWriter(1)');assert.match(hubContext.modal.body,/Earlier appro
 hubRun('hubFeaturedWriter(99)');assert.match(hubContext.modal.title,/Previous/);
 assert.equal(hubRun("ssItems.map(x=>x[0]).join(',')"),',Write,Read,Practise,');
 assert.equal(hubRun("ssItems.flatMap(x=>x[1].map(y=>y[0])).join(',')"),'hub,studio,challenge,discover,bookshelf,skills,paragraphs,notifications,achievements,avatar');
-// News previews and details use the same approved posts as the existing Home cards.
+// All published news appears inline; the desktop sidebar and mobile Home share renderers.
 const newsContent=s.slice(s.indexOf('function hubEventsContent('),s.indexOf('function hubShowcase('));
 const newsSource=s.slice(s.indexOf('function ssSidebarNews('),s.indexOf('function studentShell('));
-const newsPosts=[{kind:'event',title:'Writing & reading',date:'2027-01-01',time:'10 am',body:'Bring a notebook.',link:'https://example.com/tickets'},{kind:'announcement',title:'<New term>',body:'Welcome to Scribblab!',pinned:true}];
-const newsDetail={isConnected:true,innerHTML:''},newsFooter={outerHTML:''};
-const newsContext=vm.createContext({cwE:escaped,ssIcon:()=>'<svg></svg>',hubIcon:()=>'<svg></svg>',live:{admin:false},cw:{data:{posts:newsPosts},seq:1},cwApi:async()=>({posts:newsPosts}),document:{querySelector:()=>newsFooter},cwModal:(title,body)=>{newsContext.modal={title,body};return {open:true,querySelector:()=>newsDetail}}});
+const newsPosts=[{kind:'event',title:'Writing & reading',date:'2027-01-01',time:'10 am',body:'Bring a notebook.',link:'https://example.com/tickets'},{kind:'event',title:'Poetry workshop',date:'2027-01-02',time:'11 am',body:'Bring a poem.'},{kind:'announcement',title:'<New term>',body:'Welcome to Scribblab!',pinned:true},{kind:'announcement',title:'Term reminder',body:'Remember to save your work.'}];
+const newsContext=vm.createContext({cwE:escaped,ssIcon:()=>'<svg></svg>',hubIcon:()=>'<svg></svg>',newsPosts});
 vm.runInContext(newsContent+newsSource,newsContext);
 const newsRun=code=>vm.runInContext(code,newsContext);
-const newsHtml=newsRun('ssSidebarNews(cw.data.posts)');
+const newsHtml=newsRun('ssSidebarNews(newsPosts)');
 assert.match(newsHtml,/Writing &amp; reading/);assert.match(newsHtml,/&lt;New term&gt;/);
 assert.ok(newsHtml.indexOf('>Upcoming events<')<newsHtml.indexOf('>Announcements<'));
-assert.doesNotMatch(newsHtml,/Bring a notebook|Welcome to Scribblab/);
+for(const text of ['Bring a notebook','Welcome to Scribblab','Poetry workshop','Bring a poem','Term reminder','Remember to save your work','10 am','PINNED','Ask a parent or carer to book'])assert.ok(newsHtml.includes(text),text);
+assert.match(newsHtml,/href="https:\/\/example\.com\/tickets"/);
+assert.doesNotMatch(newsHtml,/ss-news-arrow|ss-news-preview|ssNewsOpen|<button/);
+assert.match(newsRun('ssSidebarNews([])'),/No upcoming events/);
+assert.match(newsRun('ssSidebarNews([])'),/You’re all caught up/);
 (async()=>{
- await newsRun("ssNewsOpen('event')");
- assert.equal(newsContext.modal.title,'Upcoming events');
- assert.match(newsDetail.innerHTML,/Bring a notebook/);assert.match(newsDetail.innerHTML,/Ask a parent or carer to book/);
- assert.doesNotMatch(newsDetail.innerHTML,/Welcome to Scribblab/);
- await newsRun("ssNewsOpen('announcement')");
- assert.equal(newsContext.modal.title,'Announcements');assert.match(newsDetail.innerHTML,/PINNED/);
- assert.match(newsDetail.innerHTML,/Welcome to Scribblab/);assert.doesNotMatch(newsDetail.innerHTML,/Bring a notebook/);
- assert.match(newsFooter.outerHTML,/Upcoming events/);
  await hubRun("hubNewWriting('Mystery')");assert.equal(hubContext.created,'Mystery');
  hubContext.studioState.work={id:2};hubContext.created=null;await hubRun("hubNewWriting('Fantasy')");assert.equal(hubContext.created,null);
  console.log('Achievement state, grouped menu, spotlight, ghost cover and collection tests passed');
