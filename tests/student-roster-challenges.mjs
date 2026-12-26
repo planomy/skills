@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import vm from 'node:vm'
 import fs from 'node:fs'
+import {createHash} from 'node:crypto'
 import {DatabaseSync} from 'node:sqlite'
 import {createStudio} from '../backend/studio.mjs'
 import {challengeActivity} from '../backend/community.mjs'
@@ -19,13 +20,15 @@ publication.run(1,'Adventure','forest','pending',now-20*day,null)
 publication.run(1,'Adventure','forest','draft',now,null)
 publication.run(2,'Adventure','forest','published',now+day,now+day)
 publication.run(2,'Adventure','forest','pending',now,null)
-const serverCtx=vm.createContext({challengeActivity,sql:q=>db.prepare(q),setting:()=>null,now:()=>now,reportLog:()=>[],reportParagraphs:()=>[],currentPresence:()=>null,brisbaneDay:t=>Math.floor((t+36000000)/day),mailDay:t=>Math.floor((t+36000000)/day)})
-vm.runInContext(cut(server,'function report(summary','const community=createCommunity'),serverCtx)
+const serverCtx=vm.createContext({challengeActivity,hash:s=>createHash('sha256').update(String(s)).digest('hex'),sql:q=>db.prepare(q),setting:()=>null,now:()=>now,reportLog:()=>[],reportParagraphs:()=>[],currentPresence:()=>null,brisbaneDay:t=>Math.floor((t+36000000)/day),mailDay:t=>Math.floor((t+36000000)/day)})
+vm.runInContext(cut(server,'function adminWaitingCounts','const community=createCommunity'),serverCtx)
 const records=JSON.parse(JSON.stringify(vm.runInContext('report(true)',serverCtx)))
 assert.equal(records[0].writerOfWeekCount,2);assert.equal(records[1].writerOfWeekCount,0);assert.equal(vm.runInContext('report(true,1)[0].writerOfWeekCount',serverCtx),2);assert.deepEqual(records[0].challengeDays,[2,11]);assert.deepEqual(records[1].challengeDays,[2]);assert.deepEqual(JSON.parse(JSON.stringify(vm.runInContext('report(true,1,now,true)[0].challengeDays',serverCtx))),[])
 assert.deepEqual(records[0].publicationDays,[2,11]);assert.deepEqual(records[1].publicationDays,[])
 assert.equal(records[0].pendingPublications,1);assert.equal(records[1].pendingPublications,1)
 assert.equal(vm.runInContext('report(true,1)[0].pendingPublications',serverCtx),1)
+// Cache identity uses exact progress bytes, day, reporting packs, and registered year.
+assert.deepEqual(JSON.parse(vm.runInContext(`(()=>{let calls=0;const build=()=>++calls,p={id:99,state:'{}'},results=[cachedRosterStats(p,1,10,'[]',build),cachedRosterStats(p,1,10,'[]',build)];p.state='{"score":1}';results.push(cachedRosterStats(p,1,10,'[]',build),cachedRosterStats(p,1,11,'[]',build),cachedRosterStats(p,2,11,'[]',build),cachedRosterStats(p,2,11,'[1]',build));return JSON.stringify(results)})()`,serverCtx)),[1,1,2,3,4,5])
 assert.deepEqual(JSON.parse(JSON.stringify(vm.runInContext('report(true,1,now,true)[0].publicationDays',serverCtx))),[])
 assert.equal(vm.runInContext('report(true,1,now,true)[0].pendingPublications',serverCtx),0)
 // A pending chapter adds a review item, not a second published book.
@@ -42,7 +45,6 @@ pendingChallenge.run(12,now,null,1)
 pendingChallenge.run(13,null,null,0)
 pendingChallenge.run(14,now,null,0) // archived challenge (not in active challenges)
 db.prepare("INSERT INTO studio_profiles(student,status,updated_at) VALUES(1,'pending',?)").run(now)
-vm.runInContext(cut(server,'function adminWaitingCounts','function report'),serverCtx)
 const waiting=JSON.parse(JSON.stringify(vm.runInContext('adminWaitingCounts()',serverCtx)))
 assert.deepEqual(waiting,{at:now,menu:{4:0,8:5},admissions:0,challenges:1,publications:3,profiles:1,penNames:0})
 // A real student request adds one actionable pen-name item, independently of profiles.
