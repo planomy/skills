@@ -7,6 +7,7 @@ import { pipeline } from 'node:stream/promises'
 import { createBackupManager } from './backups.mjs'
 import { createCommunity } from './community.mjs'
 import { createStudio } from './studio.mjs'
+import { createBadges } from './badges.mjs'
 import { createAvatars } from './avatars.mjs'
 import avatarParts from './avatar-options.js'
 import { createAdminGroups } from './admin-groups.mjs'
@@ -285,6 +286,7 @@ function report(summary=false,uid=null,at=now(),mail=false){
 }
 
 const community=createCommunity(db,{clock:now,report:(uid,at)=>report(true,uid,at,true)[0],cutover:weeklyCutover,avatar:avatars.get})
+const badges=createBadges(db)
 const enrichedWeeklyReport=(p,at,offset)=>community.enrich(p,weeklyReport(p,bankNames,at,offset,weeklyCutover),at)
 function achievementRows(uid,week=null){
  const rows=week===null?sql('SELECT * FROM achievements WHERE student=? ORDER BY week_start DESC,id').all(uid):sql('SELECT * FROM achievements WHERE student=? AND week_start=? ORDER BY id').all(uid,week);
@@ -293,11 +295,12 @@ function achievementRows(uid,week=null){
 function recordAchievements(p,at){
  if(!p?.verified||p.paused)return;
  const insert=sql('INSERT OR IGNORE INTO achievements(student,week_start,week_end,name,detail,student_name,dates,symbol,color,issued) VALUES(?,?,?,?,?,?,?,?,?,?)');
- community.participation(getUser(p.uid),p,at)
+ const progress=community.participation(getUser(p.uid),p,at)
  for(const offset of [...new Set([...completedAwardWeeks(p,at,weeklyCutover),...community.offsets(p.uid,at)])]){
   const r=enrichedWeeklyReport(p,at,offset);
   for(const a of r.awards)insert.run(p.uid,r.start,r.end,a.name,a.detail,r.student,r.dates,a.symbol,a.color,at);
  }
+ return badges.collect(p,progress,at)
 }
 function weeklyWithAchievements(p,at){
  recordAchievements(p,at);
@@ -510,8 +513,8 @@ const server=http.createServer(async(req,res)=>{
   if(path==='/api/achievements'){
    check(active,'Student access required',403)
    const at=now()
-   recordAchievements(report(true,user.id,at,true)[0],at)
-   return reply({awards:achievementRows(user.id),weeklyEmails:!optedOut(user.id)})
+   const badgeTracks=recordAchievements(report(true,user.id,at,true)[0],at)
+   return reply({awards:achievementRows(user.id),badgeTracks,weeklyEmails:!optedOut(user.id)})
   }
   if(path==='/api/weekly-preference'){
    check(active,'Student access required',403)

@@ -208,12 +208,13 @@ const rewardPaths={
  precision:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10z M12 11v2 M11 12h2',
  improved:'M4 19v-4 M10 19v-7 M16 19V8 M4 11l6-5 4 2 6-5 M15 3h5v5',
  paragraph:ssPaths.paragraphs,
+ book:ssPaths.book,
  weekly:'M7 3h10v7a5 5 0 0 1-10 0z M7 5H3v3a4 4 0 0 0 4 4 M17 5h4v3a4 4 0 0 1-4 4 M12 15v5 M7 21h10',
  flame:'M12 3c1 4 6 6 6 11a6 6 0 1 1-12 0c0-3 2-5 4-7 0 3 1 4 2 4 2-2 2-5 0-8z',
  check:'M5 12l4 4L19 6'
 };
 function rewardIcon(key){return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+rewardPaths[key]+'"/></svg>'}
-function rewardBadge(key,earned){return '<span class="reward-badge reward-badge-'+key+(earned?' is-earned':'')+'" aria-hidden="true"><span class=reward-badge-face>'+rewardIcon(key)+'</span></span>'}
+function rewardBadge(key,earned,tier){const rank=['bronze','silver','gold','special'].includes(tier)?' reward-tier-'+tier:'';return '<span class="reward-badge reward-badge-'+key+rank+(earned?' is-earned':'')+'" aria-hidden="true"><span class=reward-badge-face>'+rewardIcon(key)+'</span></span>'}
 function hubTaskIcon(key){return '<span class="hub-task-icon hub-task-'+key+'" aria-hidden="true">'+(rewardPaths[key]?rewardIcon(key):ssIcon(key))+'</span>'}
 function cwTrifecta(p){
  const w=p?.current,available=!!w,rounds=Math.min(w?.rounds||0,3),paragraphs=Math.min(w?.paragraphs||0,1);

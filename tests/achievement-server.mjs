@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import './badges.mjs'
 import {spawn} from 'node:child_process'
 import {createHash,randomBytes} from 'node:crypto'
 import {DatabaseSync} from 'node:sqlite'
@@ -34,6 +35,8 @@ try{
  db.close()
  const a=await post('/api/achievements',{},1)
  assert.equal(a.status,200);assert.equal(a.data.awards.length,2)
+ assert.equal(a.data.badgeTracks.find(t=>t.key==='practice').progress,100)
+ assert.deepEqual(a.data.badgeTracks.find(t=>t.key==='practice').milestones.map(m=>m.earned),[true,false,false])
  const second=await post('/api/achievements',{},2)
  assert.equal(second.data.awards.length,1)
  assert.equal((await post('/api/achievements',{},3)).data.awards.length,0)
@@ -78,6 +81,8 @@ try{
  assert.equal(empty.status,200);assert.equal(empty.data.attachments,0)
  assert(!JSON.parse(readFileSync(capture,'utf8')).attachments)
  await stop();await start()
- assert.deepEqual((await post('/api/achievements',{},1)).data.awards.map(x=>x.id),a.data.awards.map(x=>x.id))
+ const restarted=(await post('/api/achievements',{},1)).data
+ assert.deepEqual(restarted.awards.map(x=>x.id),a.data.awards.map(x=>x.id))
+ assert.deepEqual(restarted.badgeTracks,a.data.badgeTracks)
  console.log('Achievement integration: owner/admin access, paused-account exclusion, restart persistence, duplicate prevention, mock email attachments and zero-award email passed')
 }finally{await stop();rmSync(dir,{recursive:true,force:true})}
