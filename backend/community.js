@@ -256,13 +256,13 @@ function hubRotatePrompt(){
  const animate=!window.matchMedia('(prefers-reduced-motion: reduce)').matches&&typeof current.animate==='function';
  if(animate){
   const outgoing=current.cloneNode(true);outgoing.setAttribute('aria-hidden','true');outgoing.classList.add('hub-prompt-outgoing');current.parentElement.append(outgoing);
-  const exit=outgoing.animate([{transform:'translateY(0)'},{transform:'translateY(-110%)'}],{duration:290,easing:'ease-in-out',fill:'forwards'});
+  const exit=outgoing.animate([{transform:'translateY(0)'},{transform:'translateY(-110%)'}],{duration:550,easing:'ease-in-out',fill:'forwards'});
   exit.onfinish=()=>outgoing.remove();exit.oncancel=()=>outgoing.remove();
  }
  card.dataset.genre=genre;card.querySelector('svg path').setAttribute('d',hubPromptIcons[icon]);current.textContent=label;
- if(animate)current.animate([{transform:'translateY(110%)'},{transform:'translateY(0)'}],{duration:290,easing:'ease-in-out'});
+ if(animate)current.animate([{transform:'translateY(110%)'},{transform:'translateY(0)'}],{duration:550,easing:'ease-in-out'});
 }
-function hubStartPromptRotation(){if(hubPromptTimer===null&&mode==='hub')hubPromptTimer=setInterval(hubRotatePrompt,2000)}
+function hubStartPromptRotation(){if(hubPromptTimer===null&&mode==='hub')hubPromptTimer=setInterval(hubRotatePrompt,4000)}
 function hubReadExemplar(i){
  if(!Number.isInteger(i)||i<0||i>=discoverSampleCount)return;
  openDiscover();if(mode==='discover')return discoverRead(i)
