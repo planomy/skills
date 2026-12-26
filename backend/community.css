@@ -133,11 +133,9 @@ body:not(.student-shell)>header:has(.app-brand) b,body:not(.student-shell)>heade
 /* Royal-blue game-inspired student-only navigation. The admin shell is unchanged. */
 body.student-shell #student-shell-nav{background:radial-gradient(ellipse at 22% 9%,#2387ee66 0%,transparent 43%),radial-gradient(ellipse at 95% 72%,#1574df66 0%,transparent 53%),linear-gradient(160deg,#125fcd 0%,#0b4eaf 40%,#12469e 100%);position:relative;border-right:1px solid #4a91e1}
 .ss-nav-inner{padding:14px 10px 25px;isolation:isolate}
-.ss-nav-inner:before{content:"";position:absolute;z-index:-1;inset:0 0 auto;height:330px;background:radial-gradient(ellipse at 10% 0%,#6ce1ff44,transparent 55%),linear-gradient(137deg,transparent 15%,#7ee7ff70 15.3%,#4de9ffb0 15.7%,transparent 16.2%) top left/150px 155px no-repeat,linear-gradient(153deg,transparent 44%,#55c8ff55 44.4%,#91efffb0 44.9%,transparent 45.4%) top right/150px 170px no-repeat;pointer-events:none}
 .ss-brand{margin:7px 4px 8px;align-items:center}
 .ss-brand img.brand-wordmark{width:100%;height:auto;max-height:75px;object-fit:contain}
-.ss-profile{display:flex;align-items:center;gap:10px;min-width:0;padding:14px 2px 22px;margin:0 1px 14px;position:relative;border-bottom:1px solid #2b75b9}
-.ss-profile:after{content:"";position:absolute;width:44%;height:3px;bottom:-2px;left:28%;background:#5be4ff;box-shadow:0 0 12px #21cbff}
+.ss-profile{display:flex;align-items:center;gap:10px;min-width:0;padding:14px 2px 22px;margin:0 1px 14px;position:relative}
 .ss-profile-avatar{padding:0;width:64px;height:64px;flex:0 0 64px;display:grid;place-items:center;background:#1f85dd;border:2px solid #66e0ff;color:#fff;overflow:hidden;border-radius:50%;box-shadow:0 0 0 4px #0965aa60,0 0 15px #20bafa75;font-weight:800;font-size:20px}
 .ss-profile-avatar canvas{display:block;width:100%;height:100%;border-radius:50%}
 .ss-profile-info{display:grid;gap:5px;min-width:0;color:#fff;text-align:left}
@@ -161,7 +159,7 @@ body.student-shell #student-shell-nav{background:radial-gradient(ellipse at 22% 
 }
 @media(max-width:900px){
  body.student-shell #student-shell-nav{background:linear-gradient(105deg,#1769d4,#1049af);border-right:0}
- .ss-nav-inner{padding:7px 8px}.ss-nav-inner:before,.ss-profile{display:none}
+ .ss-nav-inner{padding:7px 8px}.ss-profile{display:none}
  #student-shell-nav nav{gap:5px}
  #student-shell-nav .ss-nav-button{flex:1 1 0;min-width:0;justify-content:center;align-items:center;font-size:11px;padding:6px 4px;gap:4px;min-height:48px}
  .ss-menu-art{width:30px;height:30px;flex-basis:30px}
@@ -175,7 +173,7 @@ body.student-shell #student-shell-nav{background:radial-gradient(ellipse at 22% 
 @media(max-width:380px){#student-shell-nav .ss-nav-button{font-size:8.5px}}
 @media(prefers-reduced-motion:reduce){#student-shell-nav .ss-nav-button{transition:none}}
 
-/* Compact cobalt navigation: luminous arcs, flecks and a darker logo backdrop. */
+/* Compact cobalt navigation with a darker logo backdrop. */
 @media(min-width:901px){
  body.student-shell #student-shell-nav{
   background:
@@ -185,32 +183,10 @@ body.student-shell #student-shell-nav{background:radial-gradient(ellipse at 22% 
   border-right:1px solid #3185e4
  }
  .ss-nav-inner{padding:8px 10px 22px;overflow-x:hidden}
- .ss-nav-inner:before{
-  height:100%;min-height:360px;
-  background:
-   radial-gradient(circle at 12% 17%,#d8ffff 0 1px,#29ddff 1.4px 2px,#20d9ff55 3px,transparent 6px),
-   radial-gradient(circle at 89% 9%,#d4ffff 0 1px,#2ce8ff 1.4px 2px,#32dfff55 3px,transparent 5px),
-   radial-gradient(circle at 96% 23%,#b9ffff 0 .7px,#37e7ff 1.2px 1.7px,#20d9ff55 2.5px,transparent 5px),
-   radial-gradient(circle at 7% 28%,#82eaff 0 .7px,#28ccff55 1.4px,transparent 3px),
-   radial-gradient(circle at 82% 4%,#81bdff 0 .6px,transparent 1.5px),
-   radial-gradient(circle at 23% 10%,#45bcff 0 .5px,transparent 1.4px),
-   radial-gradient(circle at 94% 32%,#6dcdff 0 .6px,transparent 2px),
-   radial-gradient(circle at 17% 37%,#68cfff 0 .6px,transparent 2px),
-   radial-gradient(circle at 4% 56%,#37caff 0 1px,transparent 2.5px),
-   radial-gradient(circle at 97% 64%,#46dfff 0 1px,transparent 2.5px);
-  pointer-events:none
- }
- .ss-nav-inner:after{
-  content:"";position:absolute;z-index:-1;pointer-events:none;width:170px;height:55px;right:-52px;top:24px;
-  border-radius:50%;border:1.4px solid transparent;border-top-color:#6defff;border-left-color:#37cdff85;
-  filter:drop-shadow(0 0 3px #58dfff) drop-shadow(0 0 9px #00aaff);
-  transform:rotate(-30deg)
- }
  .ss-brand{margin:2px 4px 3px}
  .ss-brand img.brand-wordmark{max-height:65px;filter:drop-shadow(0 2px 4px #062b8150)}
- .ss-profile{padding:9px 2px 14px;margin:0 1px 13px;border-bottom:1.5px solid #22a9ee}
+ .ss-profile{padding:9px 2px 14px;margin:0 1px 13px}
  .ss-profile-avatar{border-color:#75f0ff;box-shadow:0 0 0 3px #11bfff44,0 0 13px #39dfff99}
- .ss-profile:after{height:4px;bottom:-2.5px;width:45%;left:27.5%;background:#a0ffff;clip-path:polygon(4% 0,96% 0,100% 50%,96% 100%,4% 100%,0 50%);box-shadow:0 0 13px #3beaff}
  #student-shell-nav nav{gap:7px}
  #student-shell-nav .ss-nav-button{
   min-height:49px;padding:3px 7px;gap:8px;border-radius:10px;border-color:#259bff;
