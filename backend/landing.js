@@ -84,7 +84,7 @@
  // All coordinates are registered to the 1672 × 941 illustrated background.
  function createEffects(random){
   return {
-   lamp:{level:.86,target:.86,next:1.2,dim:false},
+   lamp:{level:.94,target:.94,next:.85,dim:false,followup:false},
    roach:{x:600,y:612,dir:1,distance:0,wait:1.1,speed:125,phase:0},
    bubbles:Array.from({length:8},(_,i)=>({age:-i*.49,x:(random()-.5)*2,size:2+random()*3.2,rise:17+random()*14,popY:502+random()*24})),
    sparks:Array.from({length:17},()=>({phase:random()*TAU,radius:9+random()*25,speed:.65+random()*.85,size:1+random()*1.35,drift:random()*TAU})),
@@ -96,12 +96,25 @@
   if(dt<=0)return;
   const l=e.lamp;
   if(time>=l.next){
-   // Let the room settle between brief, irregular brownouts. No strobing.
-   l.dim=!l.dim;
-   l.target=l.dim?.34+random()*.14:.85+random()*.15;
-   l.next=time+(l.dim?.55+random()*.42:2.1+random()*3.9);
+   // Electrical sputter: a sharp, brief dropout, sometimes followed by a
+   // second one. The lamp otherwise stays steady, rather than breathing.
+   if(!l.dim){
+    l.dim=true;
+    l.target=.34+random()*.17;
+    l.next=time+.10+random()*.10;
+   }else{
+    l.dim=false;
+    l.target=.90+random()*.10;
+    if(!l.followup&&random()<.58){
+     l.followup=true;l.next=time+.38+random()*.22;
+    }else{
+     l.followup=false;l.next=time+1.35+random()*3.4;
+    }
+   }
   }
-  l.level+=(l.target-l.level)*(1-Math.exp(-dt*5.5));
+  // Respond in a few frames, not over several seconds. At most two brief
+  // dropouts per burst, with a quiet interval between bursts.
+  l.level+=(l.target-l.level)*(1-Math.exp(-dt*(l.dim?42:34)));
   const r=e.roach;
   if(r.distance>0){
    const d=Math.min(r.distance,r.speed*dt);

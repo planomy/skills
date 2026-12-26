@@ -17,15 +17,19 @@ let lampMin=1,lampMax=0,moved=false,paused=false,popped=false,reborn=false,raine
 let lastX=e.roach.x,lastAge=e.bubbles[0].age,lastDrop=e.rain[0].y
 const before=e.lamp.level
 let minBrightness=1,maxBrightness=0,lastBrightness=sceneBrightness(before)
+let fastestChange=0,dimStart=0,wasDim=false,steadyFrames=0
+const dipStarts=[],dipDurations=[]
 for(let i=0;i<3600;i++){
- const previous=e.lamp.level
  weather.step(1/60)
  lampMin=Math.min(lampMin,e.lamp.level);lampMax=Math.max(lampMax,e.lamp.level)
  const brightness=sceneBrightness(e.lamp.level)
  minBrightness=Math.min(minBrightness,brightness);maxBrightness=Math.max(maxBrightness,brightness)
- assert.ok(Math.abs(brightness-lastBrightness)<.08,'Scene exposure changes smoothly')
+ fastestChange=Math.max(fastestChange,Math.abs(brightness-lastBrightness))
+ if(Math.abs(brightness-lastBrightness)<.001)steadyFrames++
+ if(e.lamp.dim&&!wasDim){dimStart=weather.time;dipStarts.push(dimStart)}
+ if(!e.lamp.dim&&wasDim)dipDurations.push(weather.time-dimStart)
+ wasDim=e.lamp.dim
  lastBrightness=brightness
- assert.ok(Math.abs(e.lamp.level-previous)<.07,'Lamp should flicker smoothly, not flash')
  assert.ok(e.roach.x>=345&&e.roach.x<=1340&&e.roach.y>=609&&e.roach.y<=615,'Roach stays on the desktop')
  moved||=Math.abs(e.roach.x-lastX)>1;paused||=e.roach.x===lastX
  for(const b of e.bubbles)if(b.age>(556-b.popY)/b.rise)popped=true
@@ -36,6 +40,15 @@ for(let i=0;i<3600;i++){
 assert.ok(lampMin<.65&&lampMax>.85&&lampMin>=.34&&lampMax<=1&&e.lamp.level!==before)
 assert.ok(moved&&paused&&popped&&reborn&&rained)
 assert.ok(minBrightness<.53&&maxBrightness>.96&&maxBrightness/minBrightness>1.8,'The whole scene must visibly darken and recover')
+// Unlike the previous pulse, the change occurs within a few frames, with a
+// short unpredictable dip and long steady intervals. Limit rapid repetitions.
+assert.ok(fastestChange>.20,'Electrical flicker must change exposure rapidly')
+assert.ok(steadyFrames>1800,'Lamp should be steady for most of the minute')
+assert.ok(dipDurations.length>8&&dipDurations.every(t=>t>=.099&&t<.23),'Dropouts must last roughly a tenth or two of a second')
+assert.ok(new Set(dipDurations.map(t=>Math.round(t*60))).size>2,'Dropouts have random durations')
+assert.ok(dipStarts.some((t,i)=>i>0&&t-dipStarts[i-1]<.8),'Occasional close double sputters')
+assert.ok(dipStarts.some((t,i)=>i>0&&t-dipStarts[i-1]>2),'Long steady intervals')
+for(let i=2;i<dipStarts.length;i++)assert.ok(dipStarts[i]-dipStarts[i-2]>1,'No more than two high-contrast dips in any second')
 assert.equal(sceneBrightness(.34,true),.82)
 assert.equal(sceneBrightness(1,true),.82)
 assert.equal(e.sparks.length,17);assert.equal(e.smoke.length,32)
