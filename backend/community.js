@@ -228,7 +228,7 @@ function hubPoints(){
 }
 function hubHero(){
  const first=String(live.name||'').trim().split(/\s+/)[0]||'writer';
- return '<section class="hub-hero hub-welcome has-stimulus"><img class=hub-stimulus alt="" src="/assets/challenge-fallback-v1.webp"><div class=hub-hero-shade></div><div class=hub-hero-content><h1>Write your next book here, '+cwE(first)+'.</h1><div class=hub-hero-actions><button class=hub-hero-button onclick="hubNewWriting()">'+ssIcon('challenge')+' New writing</button><button class=hub-hero-secondary onclick="openStudio(true)">Continue writing <span aria-hidden=true>→</span></button></div></div></section>';
+ return '<section class="hub-hero hub-welcome has-stimulus"><img class=hub-stimulus alt="" src="/assets/challenge-fallback-v1.webp"><div class=hub-hero-shade></div><div class=hub-hero-content><h1>Your next story starts here, '+cwE(first)+'.</h1><div class=hub-hero-actions><button class=hub-hero-button onclick="hubNewWriting()">'+ssIcon('challenge')+' New writing</button><button class=hub-hero-secondary onclick="openStudio(true)">Continue writing <span aria-hidden=true>→</span></button></div></div></section>';
 }
 const hubPrompts=[
  ['Mystery','Start a mystery','search'],

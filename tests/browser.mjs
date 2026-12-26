@@ -107,7 +107,7 @@ try{
  assert.equal(await student.locator('.genre-tile').count(),0)
  await student.locator('nav[aria-label="Student menu"]').getByRole('button',{name:'Home',exact:true}).click()
  await student.locator('.hub-welcome h1').waitFor()
- assert.match(await student.locator('.hub-welcome h1').innerText(),/^Write your next book here, /)
+ assert.match(await student.locator('.hub-welcome h1').innerText(),/^Your next story starts here, /)
  await poll(student,()=>!hubLibrary.loading)
  assert.equal(await student.locator('#hub-publications .hub-book').count(),0)
  assert.equal(await student.locator('#hub-publications .hub-ghost').count(),3)
