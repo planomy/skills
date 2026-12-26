@@ -33,6 +33,7 @@ let lampStops=[]
 const ctx=new Proxy({clearRect(){calls.clear++},fill(){calls.fill++},createRadialGradient(){calls.radial++;return calls.radial===1?{addColorStop(offset,color){lampStops.push([offset,color])}}:gradients()},createLinearGradient:gradients},{get:(t,k)=>k in t?t[k]:()=>{},set:(t,k,v)=>{t[k]=v;return true}})
 paint(ctx,clean);assert.ok(calls.fill>17);assert.equal(calls.radial,1+32+17);assert.equal(calls.clear,1)
 const steadyLamp=lampStops.slice()
+assert.deepEqual(steadyLamp,[[0,'rgba(255,221,157,.78)'],[.24,'rgba(255,193,104,.35)'],[1,'rgba(255,170,75,0)']],'Double-strength local lamp glow')
 for(let i=0;i<300;i++)clean.step(1/60)
 calls.radial=0;calls.fill=0;lampStops=[];paint(ctx,clean,true);assert.equal(calls.radial,1);assert.equal(calls.fill,17)
 assert.deepEqual(lampStops,steadyLamp,'Lamp intensity is constant, even with reduced motion')

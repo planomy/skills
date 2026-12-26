@@ -157,8 +157,8 @@
  function drawLamp(ctx){
   ctx.save();ctx.translate(665,375);ctx.scale(1,.78);
   const glow=ctx.createRadialGradient(0,0,1,0,0,172);
-  glow.addColorStop(0,'rgba(255,221,157,.39)');
-  glow.addColorStop(.24,'rgba(255,193,104,.175)');
+  glow.addColorStop(0,'rgba(255,221,157,.78)');
+  glow.addColorStop(.24,'rgba(255,193,104,.35)');
   glow.addColorStop(1,'rgba(255,170,75,0)');
   ctx.fillStyle=glow;ctx.fillRect(-172,-172,344,344);ctx.restore();
  }
