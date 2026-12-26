@@ -223,6 +223,33 @@ function makeClient(uid=1){
 }
 const ctx=makeClient();ctx.initial=simulated
 const run=code=>vm.runInContext(code,ctx)
+// The Studio reference pulls the actual master skill names and all seven
+// Author Sentence functions without changing the draft or its revision.
+const masterHtml=readFileSync(new URL('../index.html',import.meta.url),'utf8')
+const masterNames=masterHtml.match(/const bank=`([\s\S]*?)`\.split/)[1].split('\n').map(line=>line.split('|')[0])
+ctx.authorDefinitions=JSON.parse(masterHtml.match(/const authorDefinitions=(\{[^\n]+\})/)[1])
+ctx.cwSkill=id=>masterNames[id]
+ctx.discoverCover=()=>'<div class=dc-cover>Cover</div>'
+const guide=run('studioAuthorReference()')
+assert.match(guide,/Author skills/);assert.match(guide,/Author Sentences/)
+for(const label of ['Action','Thinking','Feeling','Description','Atmosphere','Story','Dialogue'])assert.ok(guide.includes('<dt>'+label+'</dt>'),label)
+const guideIds=Array.from(run('studioAuthorGroups.flatMap(g=>g[2].map(x=>x[0]))'))
+assert.deepEqual(guideIds,[...Array.from({length:25},(_,i)=>i),26,27,29,33,34])
+for(const id of guideIds)assert.ok(guide.includes(masterNames[id]),masterNames[id])
+assert.ok(!guide.includes('Persuasive Hooks'))
+const closed=run('studioSidebar(initial,true)')
+assert.match(closed,/id=st-book-cover class="st-fold st-cover-panel" ontoggle/)
+assert.match(closed,/id=st-author-skills class="st-fold st-skills-panel" ontoggle/)
+assert.match(closed,/id=st-cover-file/)
+run('studioTogglePanel("cover",{isConnected:true,open:true});studioTogglePanel("skills",{isConnected:true,open:true});studioToggleGuideGroup("words",{isConnected:true,open:true})')
+const expanded=run('studioSidebar(initial,true)')
+assert.match(expanded,/id=st-book-cover class="st-fold st-cover-panel" open/)
+assert.match(expanded,/id=st-author-skills class="st-fold st-skills-panel" open/)
+assert.doesNotMatch(run('studioSidebar(initial,false)'),/id=st-cover-file/)
+run('studioResetPanels()')
+assert.match(run('studioSidebar(initial,true)'),/id=st-book-cover class="st-fold st-cover-panel" ontoggle/)
+assert.equal(storage.size,0,'Opening writing references must not create a save journal')
+
 run('studioState.work=initial;studioEdit("body","Offline words")')
 assert.equal(storage.size,1);assert.equal(JSON.parse([...storage.values()][0]).payload.body,'Offline words')
 online=false;assert.equal(await run('studioSave()'),false);assert.match(run('studioState.status'),/Device copy saved/)
