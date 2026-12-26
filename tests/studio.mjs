@@ -383,7 +383,31 @@ pn=submitName(a,'MoonQuill',pn.revision)
 db.prepare('UPDATE students SET paused=1 WHERE id=?').run(a.id)
 fails(()=>teacher('pen-name-approve',{id:a.id,revision:pn.revision,reviewed:true}),409)
 db.prepare('UPDATE students SET paused=0 WHERE id=?').run(a.id)
-teacher('pen-name-approve',{id:a.id,revision:pn.revision,reviewed:true})
+// Exercise the actual queue UI: approve directly with one explicit click, no detail or confirmation dialog.
+{
+ const penSource=source.slice(source.indexOf('let penNameReview='),source.indexOf('const studioReview='))
+ const calls=[],buttons=[{disabled:false},{disabled:false}]
+ let markup=''
+ const dialog={open:true,querySelector:k=>k==='.pen-name-review'&&markup.includes('class=pen-name-review'),querySelectorAll:()=>buttons}
+ const context=vm.createContext({live:{admin:true},document:{querySelector:()=>dialog,getElementById:()=>{throw Error('The direct action should not require a checkbox or note.')}},confirm:()=>{throw Error('No extra confirmation needed for direct approval.')},cwE:String,authorDialog:(_title,html)=>{markup=html;return dialog},studioApi:async(action,params={})=>{calls.push({action,...params});return teacher(action,params)}})
+ vm.runInContext(penSource,context)
+ const run=code=>vm.runInContext(code,context)
+ await run('penNameReviewOpen()')
+ assert.match(markup,/MoonQuill/)
+ assert.match(markup,/penNameReviewDecision\(true,1\)/)
+ assert.match(markup,/>Approve<\/button>/)
+ // A stale snapshot must fail closed and refresh; only an approval of the current request succeeds.
+ run('penNameReview.rows[0].revision--')
+ await run('penNameReviewDecision(true,1)')
+ assert.equal(user(a,'pen-name-get').penName.status,'pending')
+ assert.match(markup,/changed elsewhere/)
+ const first=run('penNameReviewDecision(true,1)')
+ const repeated=run('penNameReviewDecision(true,1)')
+ await Promise.all([first,repeated])
+ assert.deepEqual(calls.filter(x=>x.action==='pen-name-approve').map(x=>[x.id,x.revision,x.reviewed]),[[a.id,pn.revision-1,true],[a.id,pn.revision,true]])
+ assert.match(markup,/No pen names awaiting approval/)
+ assert.equal(teacher('pen-name-queue').requests.length,0)
+}
 assert.equal(user(a,'pen-name-get').penName.status,'approved')
 assert.equal(user(a,'list').alias,'MoonQuill')
 assert.equal(user(b,'author-profile',{id:clientBook.id}).author,'MoonQuill')

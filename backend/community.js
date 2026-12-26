@@ -96,89 +96,6 @@ const ssItems=[['hub','Home','openHub()'],['discover','Discover','openDiscover()
 const ssMenuPaths={"bookshelf":"M3 4h5v16H3z M8 4h5v16H8z M15 5l4-1 4 15-4 1z M2 20h21","notifications":"M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9 M10 21h4","hub":"M3 10.5 12 3l9 7.5V21h-6v-7H9v7H3z","discover":"M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M16.5 7.5l-3 6-6 3 3-6z","studio":"M14 3l7 7-3 8-15 3 3-15 8-3z M3 21l8.5-8.5 M11.5 10.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4z M14 3l7 7","skills":"M2 9 12 4l10 5-10 5z M6 11v6c3 3 9 3 12 0v-6 M22 9v7","paragraphs":"M3 5h18 M3 10h12 M3 15h18 M3 20h12","challenge":"M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12z M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4z","achievements":"M7 3h10v7a5 5 0 0 1-10 0z M7 5H3v3a4 4 0 0 0 4 4 M17 5h4v3a4 4 0 0 1-4 4 M12 15v5 M7 21h10","avatar":"M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21v-2a8 8 0 0 1 16 0v2z"};
 const ssMenuIcon=k=>'<span class="ss-menu-icon-slot" aria-hidden="true"><svg class="ss-menu-outline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="'+ssMenuPaths[k]+'"/></svg></span>';
 const ssInitials=n=>String(n||'').trim().split(/\s+/).slice(0,2).map(s=>s[0]||'').join('').toUpperCase();
-// A tiny, ephemeral comet trail, local to the student sidebar. No input is
-// consumed, and the canvas is painted only while a trail is fading.
-const ssMagicLayers=new WeakMap();
-function ssSidebarMagic(side){
- let layer=ssMagicLayers.get(side);
- if(layer){if(!layer.canvas.isConnected)side.append(layer.canvas);return}
- const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
- if(!ctx)return;
- canvas.className='ss-magic-trail';canvas.setAttribute('aria-hidden','true');
- side.append(canvas);ssMagicLayers.set(side,{canvas});
- const reduced=matchMedia('(prefers-reduced-motion: reduce)'),points=[],sparks=[];
- let last=null,frame=0,previousTime=0,sizing='';
- const random=(a,b)=>a+Math.random()*(b-a);
- function clear(){
-  if(frame)cancelAnimationFrame(frame);frame=0;last=null;previousTime=0;
-  points.length=0;sparks.length=0;ctx.clearRect(0,0,canvas.width,canvas.height)
- }
- function paint(now){
-  frame=0;
-  if(side.hidden||reduced.matches||document.hidden){clear();return}
-  const rect=side.getBoundingClientRect(),top=Math.max(0,-rect.top),height=Math.max(0,Math.min(rect.height-top,innerHeight-Math.max(0,rect.top))),width=side.clientWidth;
-  if(!width||!height){clear();return}
-  const scale=Math.min(devicePixelRatio||1,2),key=[width,height,top,scale].join(':');
-  if(sizing!==key){
-   sizing=key;canvas.style.top=top+'px';canvas.style.height=height+'px';
-   canvas.width=Math.ceil(width*scale);canvas.height=Math.ceil(height*scale)
-  }
-  ctx.setTransform(scale,0,0,scale,0,0);ctx.clearRect(0,0,width,height);
-  ctx.save();ctx.translate(0,-top);ctx.lineCap='round';ctx.lineJoin='round';
-  const dt=Math.min(32,previousTime?now-previousTime:16)/16.67;previousTime=now;
-  while(points.length&&now-points[0].t>420)points.shift();
-  for(let i=1;i<points.length;i++){
-   const a=points[i-1],b=points[i];if(b.start)continue;
-   const alpha=Math.max(0,1-(now-a.t)/420);
-   ctx.globalAlpha=alpha*.52;ctx.strokeStyle='#37ceff';ctx.shadowColor='#00ddff';ctx.shadowBlur=11;ctx.lineWidth=5;
-   ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
-   ctx.globalAlpha=alpha*.85;ctx.lineWidth=1.6;ctx.shadowBlur=3;ctx.strokeStyle='#c7ffff';ctx.stroke()
-  }
-  for(let i=sparks.length-1;i>=0;i--){
-   const p=sparks[i],life=1-(now-p.t)/p.life;if(life<=0){sparks.splice(i,1);continue}
-   p.x+=p.vx*dt;p.y+=p.vy*dt;
-   const vx=p.vx;p.vx=(vx-p.vy*p.spin*dt)*.974;p.vy=(p.vy+vx*p.spin*dt)*.974+.012*dt;
-   const r=p.r*(.4+.6*life);ctx.globalAlpha=life*.9;ctx.fillStyle=p.gold?'#fff2aa':'#b9ffff';ctx.shadowColor=p.gold?'#ffbd3d':'#00dfff';ctx.shadowBlur=8;
-   ctx.beginPath();ctx.arc(p.x,p.y,r,0,Math.PI*2);ctx.fill();
-   if(p.star){ctx.strokeStyle='#f2ffff';ctx.lineWidth=.75;ctx.beginPath();ctx.moveTo(p.x-r*2.7,p.y);ctx.lineTo(p.x+r*2.7,p.y);ctx.moveTo(p.x,p.y-r*2.7);ctx.lineTo(p.x,p.y+r*2.7);ctx.stroke()}
-  }
-  ctx.restore();
-  if(points.length||sparks.length)frame=requestAnimationFrame(paint);else{last=null;previousTime=0}
- }
- function trace(clientX,clientY){
-  if(side.hidden||reduced.matches||document.hidden)return;
-  const rect=side.getBoundingClientRect(),x=clientX-rect.left,y=clientY-rect.top,now=performance.now();
-  if(x<0||x>side.clientWidth||y<0||y>rect.height){last=null;return}
-  const d=last?Math.hypot(x-last.x,y-last.y):0;
-  if(last&&d<5&&now-last.t<100)return;
-  const fresh=!last||now-last.t>150||d>110,steps=fresh?1:Math.min(9,Math.ceil(d/9));
-  const angle=fresh?random(0,Math.PI*2):Math.atan2(y-last.y,x-last.x);
-  for(let i=1;i<=steps;i++){
-   const xx=fresh?x:last.x+(x-last.x)*i/steps,yy=fresh?y:last.y+(y-last.y)*i/steps;
-   points.push({x:xx,y:yy,t:now,start:fresh&&i===1});
-   for(let j=0;j<(fresh?4:2);j++){
-    const direction=angle+Math.PI+random(-1.9,1.9),speed=random(.45,2.75);
-    sparks.push({x:xx+random(-3,3),y:yy+random(-3,3),vx:Math.cos(direction)*speed,vy:Math.sin(direction)*speed,spin:random(-.09,.09),t:now,life:random(340,720),r:random(.8,2.1),star:Math.random()<.24,gold:Math.random()<.16})
-   }
-  }
-  if(points.length>56)points.splice(0,points.length-56);
-  if(sparks.length>100)sparks.splice(0,sparks.length-100);
-  last={x,y,t:now};if(!frame)frame=requestAnimationFrame(paint)
- }
- const mouse=e=>{if(e.pointerType!=='touch')trace(e.clientX,e.clientY)};
- const touch=e=>{const t=e.touches[0];if(t)trace(t.clientX,t.clientY)};
- const end=()=>{last=null};
- side.addEventListener('pointermove',mouse,{passive:true});
- side.addEventListener('pointerdown',mouse,{passive:true});
- side.addEventListener('pointerleave',end,{passive:true});
- side.addEventListener('pointercancel',end,{passive:true});
- side.addEventListener('touchstart',touch,{passive:true});
- side.addEventListener('touchmove',touch,{passive:true});
- side.addEventListener('touchend',end,{passive:true});
- side.addEventListener('touchcancel',end,{passive:true});
- reduced.addEventListener('change',clear);
- document.addEventListener('visibilitychange',()=>{if(document.hidden)clear()})
-}
 // Private author notifications; sidebar count is refreshed with existing presence responses.
 let publicationUnread=0;
 const followInbox={data:null,busy:false,error:'',seq:0};
@@ -252,11 +169,15 @@ function studentShell(v){
  const first=String(live.name||'').trim().split(/\s+/)[0]||'Student';
  const signature=JSON.stringify([key,live.name,live.avatar,points,unread,pending,publicationUnread]);
  if(side.dataset.signature!==signature){
+  const navScroll=side.querySelector('nav')?.scrollLeft||0;
   side.dataset.signature=signature;
   const portrait=live.avatar?avatarCanvas(live.avatar,'',192):cwE(ssInitials(live.name));
   side.innerHTML='<div class=ss-nav-inner><div class=ss-brand><img class="brand-wordmark" src="/assets/scribblab-brand-v1.png" alt="scribblab" width="768" height="256"><span class=ss-brand-tagline>Imaginations running wild.</span></div><div class=ss-profile><button type=button class="ss-profile-avatar" aria-label="Edit my avatar" onclick="openAvatar()">'+portrait+'</button><div class=ss-profile-info><strong title="'+cwE(live.name)+'">'+cwE(first)+'</strong><span class=ss-profile-points><span class=ss-points-coin aria-hidden=true>★</span> '+points.toLocaleString('en-AU')+' points</span></div></div><nav aria-label="Student menu">'+ssItems.map(([k,label,action])=>'<button type=button class="ss-nav-button'+(k===key?' active':'')+'" '+(k===key?'aria-current="page"':'')+(k==='notifications'?' data-publication-nav aria-description="'+publicationUnread+' unread notifications"':'')+(k==='challenge'&&notices?' aria-description="'+(unread?unread+' unread feedback. ':'')+(pending?'Current challenge available.':'')+'"':'')+' onclick="'+action+'">'+ssMenuIcon(k)+'<span class=ss-menu-label>'+label+'</span>'+(k==='challenge'&&notices?'<span class=ss-notice-count aria-hidden=true>'+notices+'</span>':'')+(k==='notifications'&&publicationUnread?'<span class=ss-notice-count aria-hidden=true>'+publicationUnread+'</span>':'')+'</button>').join('')+'</nav></div>';
+  // Keep the selected item in view when the mobile menu scrolls horizontally.
+  const nav=side.querySelector('nav'),active=nav.querySelector('[aria-current="page"]');
+  nav.scrollLeft=navScroll;
+  if(active&&nav.scrollWidth>nav.clientWidth){const n=nav.getBoundingClientRect(),a=active.getBoundingClientRect();if(a.left<n.left)nav.scrollLeft+=a.left-n.left;else if(a.right>n.right)nav.scrollLeft+=a.right-n.right}
  }
- ssSidebarMagic(side);
  document.querySelector('header').innerHTML='<div class=ss-header-title><span class=ss-mobile-brand><img class="brand-wordmark" src="/assets/scribblab-brand-v1.png" alt="scribblab" width="768" height="256"><span class=ss-brand-tagline>Imaginations running wild.</span></span></div><div class=ss-user><button type=button class=ss-avatar aria-label="Edit my avatar" onclick="openAvatar()">'+(live.avatar?avatarCanvas(live.avatar):cwE(ssInitials(live.name)))+'</button><span class=ss-user-name>'+cwE(live.name)+'</span><span id=save-status class=save-status role=status aria-live=polite></span>'+btn('Log out','logout()')+'</div>';
  if(v==='discover')m.innerHTML=renderDiscover();
  if(v==='studio')m.innerHTML=studioView();
@@ -1405,29 +1326,41 @@ async function authorReviewDecision(action){
 }
 
 let penNameReview={rows:[],selected:null,busy:false};
+const penNameDialog=html=>authorDialog('Pen name requests','<div class=pen-name-review>'+html+'</div>');
+const penNameDialogOpen=d=>d?.open&&!!d.querySelector('.pen-name-review');
 async function penNameReviewOpen(){
  if(!live?.admin||penNameReview.busy)return;
- penNameReview.busy=true;penNameReview.selected=null;const d=authorDialog('Pen name requests','<p>Loading…</p>');
- try{penNameReview.rows=(await studioApi('pen-name-queue')).requests;if(d.open&&d.querySelector('.author-dialog'))penNameReviewRender()}
- catch(e){if(d.open)authorDialog('Pen name requests','<p role=alert>'+cwE(e.message)+'</p>')}
+ penNameReview.busy=true;penNameReview.selected=null;const d=penNameDialog('<p>Loading…</p>');
+ try{penNameReview.rows=(await studioApi('pen-name-queue')).requests;if(penNameDialogOpen(d))penNameReviewRender()}
+ catch(e){if(penNameDialogOpen(d))penNameDialog('<p role=alert>'+cwE(e.message)+'</p>')}
  finally{penNameReview.busy=false}
 }
 function penNameReviewSelect(id){if(penNameReview.busy)return;penNameReview.selected=id;penNameReviewRender()}
 function penNameReviewRender(message=''){
- if(!document.querySelector('dialog')?.open)return;
+ if(!penNameDialogOpen(document.querySelector('dialog')))return;
  const p=penNameReview.rows.find(r=>r.id===penNameReview.selected);
- authorDialog('Pen name requests',(message?'<p role=status>'+cwE(message)+'</p>':'')+(p?
+ penNameDialog((message?'<p role=status>'+cwE(message)+'</p>':'')+(p?
  '<button onclick="penNameReviewSelect(null)">← Pen name queue</button><h3>'+cwE(p.studentName)+'</h3><p>Current pen name: '+cwE(p.alias)+'</p><p>Requested pen name:</p><h2>'+cwE(p.requested)+'</h2><label class=author-check><input id=pen-name-reviewed type=checkbox> I checked this name for suitability, impersonation and personal information.</label><button class=blue onclick="penNameReviewDecision(true)">Approve pen name</button><label>Private feedback<textarea id=pen-name-note maxlength=1000 rows=3></textarea></label><button onclick="penNameReviewDecision(false)">Return for changes</button>':
- penNameReview.rows.length?'<div class=author-review-list>'+penNameReview.rows.map(r=>'<button onclick="penNameReviewSelect('+r.id+')"><b>'+cwE(r.studentName)+'</b><small>'+cwE(r.alias)+' → '+cwE(r.requested)+'</small></button>').join('')+'</div>':'<p>No pen names awaiting approval.</p>'));
+ penNameReview.rows.length?'<div class=pen-name-queue>'+penNameReview.rows.map(r=>'<div class=pen-name-row><button type=button class=pen-name-detail onclick="penNameReviewSelect('+r.id+')" title="Review or return request"><b>'+cwE(r.studentName)+'</b><small>'+cwE(r.alias)+' → '+cwE(r.requested)+'</small></button><button type=button class="blue pen-name-approve" onclick="penNameReviewDecision(true,'+r.id+')">Approve</button></div>').join('')+'</div>':'<p>No pen names awaiting approval.</p>'));
 }
-async function penNameReviewDecision(approve){
- const p=penNameReview.rows.find(r=>r.id===penNameReview.selected);if(!p||penNameReview.busy)return;
- const reviewed=!!document.getElementById('pen-name-reviewed')?.checked,note=document.getElementById('pen-name-note')?.value||'';
+async function penNameReviewDecision(approve,id=null){
+ const direct=id!==null&&approve===true,p=penNameReview.rows.find(r=>r.id===(direct?id:penNameReview.selected)),d=document.querySelector('dialog');
+ if(!live?.admin||!p||penNameReview.busy||!penNameDialogOpen(d))return;
+ // The explicitly displayed name and Approve button are the administrator's review confirmation.
+ const reviewed=direct||!!document.getElementById('pen-name-reviewed')?.checked,note=direct?'':document.getElementById('pen-name-note')?.value||'';
  if(approve&&!reviewed){alert('Tick the review confirmation first.');return}
- if(!confirm(approve?'Approve this pen name for all public writing?':'Return this pen name for changes?'))return;
- penNameReview.busy=true;const d=document.querySelector('dialog');
- try{await studioApi(approve?'pen-name-approve':'pen-name-return',{id:p.id,revision:p.revision,reviewed,note});penNameReview.rows=(await studioApi('pen-name-queue')).requests;penNameReview.selected=null;if(d.open&&d.querySelector('.author-dialog'))penNameReviewRender(approve?'Pen name approved.':'Request returned.')}
- catch(e){if(d.open&&d.querySelector('.author-dialog'))penNameReviewRender(e.message)}
+ if(!direct&&!confirm(approve?'Approve this pen name for all public writing?':'Return this pen name for changes?'))return;
+ penNameReview.busy=true;d.querySelectorAll('.pen-name-review button').forEach(b=>b.disabled=true);
+ try{
+  await studioApi(approve?'pen-name-approve':'pen-name-return',{id:p.id,revision:p.revision,reviewed,note});
+  penNameReview.rows=penNameReview.rows.filter(r=>r.id!==p.id);penNameReview.selected=null;
+  try{penNameReview.rows=(await studioApi('pen-name-queue')).requests}catch{}
+  if(penNameDialogOpen(d))penNameReviewRender(approve?'Pen name approved.':'Request returned.')
+ }
+ catch(e){
+  if(e.status===409){try{penNameReview.rows=(await studioApi('pen-name-queue')).requests;penNameReview.selected=null}catch{}}
+  if(penNameDialogOpen(d))penNameReviewRender(e.message)
+ }
  finally{penNameReview.busy=false}
 }
 
