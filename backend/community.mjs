@@ -1,4 +1,4 @@
-import {weeklyWindow,reportingDay,nextSundayCutoff} from './weekly.mjs'
+import {weeklyWindow,nextSundayCutoff} from './weekly.mjs'
 const DAY=86400000,WEEK=7*DAY
 // Only recognised teacher reaction emojis may be published from a returned review.
 const publicEmojiSet=new Set(['👊','💥','🧨','🔥','⚡','🎯','💯','👌','✅','👏','🙌','👍','🏆','⭐','😍','🤩','😎','😊','😁','😂','🤣','😱','😮','🤯','👀','🤔','🧐','💭','✏️','🔍','⚠️','❓','💡','🧠','🚀','✨','❤️','💙','💎'])
@@ -56,6 +56,20 @@ const text=(v,max,required=false)=>{require(str(v,max)&&(!required||v.trim()),'C
 const id=v=>Number.isSafeInteger(v)&&v>0
 const validDate=v=>str(v,10)&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v
 const milestones={2:50,4:150,8:300,10:500}
+// Challenge weeks always run Sunday 5 pm to Sunday 5 pm Brisbane time,
+// independent of the legacy mail-report transition date. Count saved activity only.
+export function challengeActivity(log,paragraphs,at){
+ const weeks=new Map()
+ function add(time,key,count){
+  if(!count||!Number.isFinite(time)||time>at)return
+  const start=nextSundayCutoff(time)-WEEK
+  if(!weeks.has(start))weeks.set(start,{start,rounds:0,paragraphs:0})
+  weeks.get(start)[key]+=count
+ }
+ for(const row of log||[])if(row.completed===true)add(row.time,'rounds',1)
+ for(const row of paragraphs||[])for(const event of row.events||[])add(event.at,'paragraphs',event.completed||0)
+ return [...weeks.values()]
+}
 export function createCommunity(db,{clock=Date.now,report,cutover=Infinity,avatar=()=>null}){
  const sql=q=>db.prepare(q)
  db.exec(`
@@ -143,13 +157,9 @@ export function createCommunity(db,{clock=Date.now,report,cutover=Infinity,avata
  function participation(u,p,at){
   const tasks=allChallenges().filter(c=>visible(c,u)&&c.release<=at)
   let streak=0,best=0,current=null;const qualifyingWeeks=new Set()
-  const today=reportingDay(at,cutover)
+  const activity=new Map((p?.challengeActivity||[]).map(w=>[w.start,w]))
   for(const c of tasks){
-   const start=weeklyWindow(c.release+1000,-1,cutover).start
-   const first=today-start
-   const within=r=>r.day>=Math.max(0,first)&&r.day<first+7
-   const rounds=(p?.rounds||[]).filter(within).reduce((n,r)=>n+(r.completedCount??Number(r.completed===true)),0)
-   const paragraphs=(p?.paragraphs||[]).flatMap(r=>r.events||[]).filter(within).reduce((n,r)=>n+(r.completed||0),0)
+   const {rounds=0,paragraphs=0}=activity.get(c.release)||{}
    const w=getWork(c.id,u.id),submitted=!!(w?.submitted&&w.submitted<=at&&w.submitted<c.close)
    if(submitted&&!c.archived_at)award(u.id,c.id,'submission',200,w.submitted)
    // Archived weeks are frozen at their earned rewards, never award new points retroactively.

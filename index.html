@@ -785,6 +785,7 @@ function startSaving(){
    saving=null
    showSaveStatus()
    if(dirtySave()&&!retryTimer&&!saveError)startSaving()
+   else if(!dirtySave()&&typeof cwLoad==='function'&&mode==='hub'&&!cw.loading)cwLoad('hub')
   }
  })()
 }

@@ -72,7 +72,15 @@ function cwLegend(skills){return '<div class=cw-legend>'+skills.map((k,i)=>'<spa
 async function cwLoad(view){
  if(!live||live.admin)return
  const seq=++cw.seq;cw.loading=true;cw.error='';draw(view)
- try{if(saving)await saving;const data=await cwApi('view');if(seq!==cw.seq)return;cw.data=data;cw.total=data.progress.total||0;for(const t of data.tasks){const d=cw.drafts.get(t.id);if(t.work?.submitted||d&&!d.dirty&&!d.busy&&t.work?.revision!==d.revision)cw.drafts.delete(t.id)}if(!data.tasks.some(t=>t.id===cw.selected))cw.selected=(data.tasks.find(t=>t.current)||data.tasks.at(-1))?.id??null}
+ try{
+  // A completed check can be queued behind the save for the final gap.
+  // Wait for the entire queue, not just the first in-flight request.
+  let data,rev;
+  do{
+   while(saving){await saving;if(seq!==cw.seq)return}
+   rev=live.rev;data=await cwApi('view');if(seq!==cw.seq)return
+  }while(saving||live.rev!==rev)
+  cw.data=data;cw.total=data.progress.total||0;for(const t of data.tasks){const d=cw.drafts.get(t.id);if(t.work?.submitted||d&&!d.dirty&&!d.busy&&t.work?.revision!==d.revision)cw.drafts.delete(t.id)}if(!data.tasks.some(t=>t.id===cw.selected))cw.selected=(data.tasks.find(t=>t.current)||data.tasks.at(-1))?.id??null}
  catch(e){if(seq===cw.seq)cw.error=e.message}
  finally{if(seq===cw.seq){cw.loading=false;if(mode===view)draw(view)}}
 }

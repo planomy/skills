@@ -37,5 +37,20 @@ async function settle(c){for(let i=0;i<20;i++){const p=c.run('saving');if(!p)bre
  const reqCount=requests.length
  c=setup();assert.equal(c.run('saveError'),'conflict');c.run('syncProgress()');await settle(c);assert.equal(requests.length,reqCount);assert.equal(serverState.levels[0].log.length,5)
  c=setup();assert.equal(c.run('saveError'),'conflict');assert.equal(c.run('saveBaseRev'),4);assert.match(c.status.innerHTML,/^$|changed in another session/)
+ // Home opened during a queued paragraph check must not request goals until
+ // both saves have settled, even if the first save finishes after navigation.
+ const community=fs.readFileSync('backend/community.js','utf8')
+ const loadCode=community.slice(community.indexOf('async function cwLoad(view)'),community.indexOf('const hubLibrary='))
+ let finishFirst,finishLast,views=0
+ const firstSave=new Promise(resolve=>finishFirst=resolve),lastSave=new Promise(resolve=>finishLast=resolve)
+ const ctx=vm.createContext({live:{rev:0},cw:{seq:0,drafts:new Map()},saving:firstSave,mode:'hub',draw:()=>{},cwApi:async()=>{views++;return {progress:{total:150,current:{paragraphs:1}},tasks:[]}}})
+ vm.runInContext(loadCode,ctx)
+ const pending=vm.runInContext("cwLoad('hub')",ctx)
+ assert.equal(views,0)
+ ctx.saving=lastSave;ctx.live.rev=1;finishFirst()
+ await Promise.resolve();assert.equal(views,0)
+ ctx.saving=null;ctx.live.rev=2;finishLast()
+ await pending;assert.equal(views,1);assert.equal(ctx.cw.data.progress.current.paragraphs,1)
+ console.log('Home waits for the final queued save before reading weekly goals')
  console.log('Client: no redundant initial save, lost-response retry with same ID, queued latest progress, reload recovery, persistent conflict protection passed')
 })().catch(e=>{console.error(e);process.exitCode=1})

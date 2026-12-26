@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
-import {createCommunity} from '../backend/community.mjs'
+import {createCommunity,challengeActivity} from '../backend/community.mjs'
 const db=new DatabaseSync(':memory:')
 db.exec("CREATE TABLE hub_posts(id INTEGER PRIMARY KEY,kind TEXT NOT NULL,data TEXT NOT NULL); CREATE TABLE challenge_terms(id INTEGER PRIMARY KEY,label TEXT NOT NULL,start INTEGER NOT NULL UNIQUE,revision INTEGER NOT NULL DEFAULT 0); CREATE TABLE students(id INTEGER PRIMARY KEY,name TEXT,year INTEGER,created INTEGER,verified INTEGER,paused INTEGER)")
 const WEEK=604800000, now=Date.parse('2026-12-23T02:00:00Z'), start=Date.parse('2026-12-20T07:00:00Z'), end=start+WEEK
@@ -98,3 +98,26 @@ action('delete-tasks',{term:replacementTerm,ids:[replacement.id],revision:rev,mo
 assert(!view().tasks.some(t=>t.id===replacement.id))
 assert.equal(db.prepare('SELECT COUNT(*) n FROM challenge_work WHERE challenge=?').get(replacement.id).n,0)
 console.log('Archive/purge: student returned work, rewards, writer count, public visibility, replacement week, explicit confirmation and transactional removal passed.')
+
+// The first challenge may open before the Sunday reporting cutover configured
+// for mailouts. Its saved practice must still count from its actual release.
+const transition=createCommunity(db,{clock:()=>clock,report:()=>p,cutover:end})
+const week=transition.adminAction({action:'current-term'}).currentTerm
+const goal=transition.adminAction({action:'task',term:week,slot:0,revision:null,data:task}).tasks.find(t=>t.term===week)
+assert.equal(goal.release,start)
+const practice=[{time:start-1,completed:true},{time:start,completed:true},{time:start+1000,completed:true},{time:now,completed:true},{time:now,completed:false},{time:end,completed:true}]
+const paragraphEvents=[{events:[{at:start-1,completed:1},{at:start,completed:0},{at:now,completed:1},{at:end,completed:1}]}]
+p.challengeActivity=challengeActivity(practice,paragraphEvents,now)
+assert.deepEqual(p.challengeActivity.find(w=>w.start===start),{start,rounds:3,paragraphs:1})
+assert.equal(p.challengeActivity.find(w=>w.start===start-WEEK).paragraphs,1)
+assert.equal(p.challengeActivity.some(w=>w.start===end),false)
+let progress=transition.studentAction({action:'view'},u).progress
+assert.deepEqual(progress.current,{rounds:3,paragraphs:1,submitted:false,trifecta:false,close:end})
+progress=transition.studentAction({action:'submit',id:goal.id,revision:0,body,marks:[{skill:0,start:0,end:3}]},u).progress
+assert.equal(progress.current.trifecta,true)
+assert.equal(transition.studentAction({action:'view'},u).progress.total,progress.total)
+assert.equal(db.prepare("SELECT count(*) n FROM challenge_rewards WHERE challenge=? AND kind='trifecta'").get(goal.id).n,1)
+clock=end;p.challengeActivity=challengeActivity(practice,paragraphEvents,clock)
+assert.deepEqual(p.challengeActivity.find(w=>w.start===end),{start:end,rounds:1,paragraphs:1})
+assert.deepEqual(p.challengeActivity.find(w=>w.start===start),{start,rounds:3,paragraphs:1})
+console.log('Weekly goals: pre-cutover challenge, exact Sunday boundaries, saved paragraph and skill credit, and idempotent reward passed.')

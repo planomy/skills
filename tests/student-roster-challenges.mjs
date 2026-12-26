@@ -3,6 +3,7 @@ import vm from 'node:vm'
 import fs from 'node:fs'
 import {DatabaseSync} from 'node:sqlite'
 import {createStudio} from '../backend/studio.mjs'
+import {challengeActivity} from '../backend/community.mjs'
 const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8'),server=fs.readFileSync(new URL('../backend/server.mjs',import.meta.url),'utf8')
 const cut=(src,start,end)=>src.slice(src.indexOf(start),src.indexOf(end,src.indexOf(start)))
 const db=new DatabaseSync(':memory:')
@@ -18,7 +19,7 @@ publication.run(1,'Adventure','forest','pending',now-20*day,null)
 publication.run(1,'Adventure','forest','draft',now,null)
 publication.run(2,'Adventure','forest','published',now+day,now+day)
 publication.run(2,'Adventure','forest','pending',now,null)
-const serverCtx=vm.createContext({sql:q=>db.prepare(q),setting:()=>null,now:()=>now,reportLog:()=>[],reportParagraphs:()=>[],currentPresence:()=>null,brisbaneDay:t=>Math.floor((t+36000000)/day),mailDay:t=>Math.floor((t+36000000)/day)})
+const serverCtx=vm.createContext({challengeActivity,sql:q=>db.prepare(q),setting:()=>null,now:()=>now,reportLog:()=>[],reportParagraphs:()=>[],currentPresence:()=>null,brisbaneDay:t=>Math.floor((t+36000000)/day),mailDay:t=>Math.floor((t+36000000)/day)})
 vm.runInContext(cut(server,'function report(summary','const community=createCommunity'),serverCtx)
 const records=JSON.parse(JSON.stringify(vm.runInContext('report(true)',serverCtx)))
 assert.equal(records[0].writerOfWeekCount,2);assert.equal(records[1].writerOfWeekCount,0);assert.equal(vm.runInContext('report(true,1)[0].writerOfWeekCount',serverCtx),2);assert.deepEqual(records[0].challengeDays,[2,11]);assert.deepEqual(records[1].challengeDays,[2]);assert.deepEqual(JSON.parse(JSON.stringify(vm.runInContext('report(true,1,now,true)[0].challengeDays',serverCtx))),[])

@@ -6,7 +6,7 @@ import { readFileSync, createReadStream } from 'node:fs'
 import { pipeline } from 'node:stream/promises'
 import { createBackupManager } from './backups.mjs'
 import { createOffsiteBackupManager } from './offsite-backups.mjs'
-import { createCommunity } from './community.mjs'
+import { createCommunity, challengeActivity } from './community.mjs'
 import { createStudio } from './studio.mjs'
 import { createFollowing } from './following.mjs'
 import { createBadges } from './badges.mjs'
@@ -191,7 +191,7 @@ function validateParagraphs(records,band,previous={}){
   if(changed&&r.tries.some(v=>v>0)){
    const firstCheck=!prior?.tries?.some(v=>v>0),completed=r.locked.every(Boolean)&&!prior?.locked?.every(Boolean)
    const today=brisbaneDay(at)
-   let e=events.find(e=>brisbaneDay(e.at)===today&&mailDay(e.at)===mailDay(at))
+   let e=events.find(e=>brisbaneDay(e.at)===today&&mailDay(e.at)===mailDay(at)&&nextSundayCutoff(e.at)===nextSundayCutoff(at))
    if(!e){e={at,checks:0,started:0,completed:0,gaps:0,first:0,points:0};events.push(e)}
    e.at=at;e.checks+=Math.max(1,nextCount-oldCount)
    if(firstCheck){e.started++;e.gaps+=n;e.first+=r.locked.filter((v,i)=>v&&r.tries[i]===1).length}
@@ -297,7 +297,7 @@ function report(summary=false,uid=null,at=now(),mail=false){
   }
   if(summary)for(const item of daily.values())rounds.push(item)
   const paragraphs=reportParagraphs(state,registered,at,mail),days=[...(log.length?[date(at)-date(log.at(-1).time)]:[]),...paragraphs.flatMap(r=>r.events.map(e=>e.day))]
-  return {lastDay:days.length?Math.min(...days):null,id,uid:p.id,name:p.name,username:p.username,classId:classIds.get(p.id)||0,band:Math.floor((p.year-3)/2),verified:p.verified,paused:p.paused,online:!!currentPresence(p.id),activity:currentPresence(p.id),rounds,paragraphs,challengeDays:challengeDays.get(p.id)||[],writerOfWeekCount:writerCounts.get(p.id)||0,publicationDays:publicationDays.get(p.id)||[],pendingPublications:pendingPublications.get(p.id)||0}
+  return {...(mail?{challengeActivity:challengeActivity(log,paragraphs,at)}:{}),lastDay:days.length?Math.min(...days):null,id,uid:p.id,name:p.name,username:p.username,classId:classIds.get(p.id)||0,band:Math.floor((p.year-3)/2),verified:p.verified,paused:p.paused,online:!!currentPresence(p.id),activity:currentPresence(p.id),rounds,paragraphs,challengeDays:challengeDays.get(p.id)||[],writerOfWeekCount:writerCounts.get(p.id)||0,publicationDays:publicationDays.get(p.id)||[],pendingPublications:pendingPublications.get(p.id)||0}
  })
 }
 

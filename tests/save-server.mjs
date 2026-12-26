@@ -6,6 +6,7 @@ import {mkdtempSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {createServer} from 'node:net'
+import {nextSundayCutoff} from '../backend/weekly.mjs'
 const listener=createServer();await new Promise(resolve=>listener.listen(0,'127.0.0.1',resolve));const freePort=listener.address().port;await new Promise(resolve=>listener.close(resolve))
 const dir=mkdtempSync(join(tmpdir(),'skills-save-test-')),dbPath=join(dir,'test.sqlite'),port=freePort,origin='http://127.0.0.1:'+port
 let child
@@ -27,10 +28,15 @@ try{
  const db=new DatabaseSync(dbPath)
  db.prepare("INSERT INTO students(id,username,name,email,year,password,verified,paused,created,state) VALUES(1,'test','Test','test@example.invalid',3,'unused',1,0,?,?)").run(Date.now(),JSON.stringify(state(0)))
  db.prepare("INSERT INTO tokens VALUES(?,1,'session',?)").run(hash,Date.now()+3600000)
+ const release=nextSundayCutoff(Date.now())-604800000
+ db.prepare('INSERT INTO challenge_terms(id,label,start,weeks) VALUES(1,?,?,1)').run('Current week',release)
+ db.prepare('INSERT INTO challenges(id,term,slot,data) VALUES(1,1,0,?)').run(JSON.stringify({title:'Test challenge',genre:'Narrative',instructions:'Write a story.',skills:[0],min:10,max:100,published:true}))
  db.close()
  const first={uid:1,rev:0,saveId:id1,state:state(1,true)}
  await save(first,200,1);await save(first,200,1)
- let d=new DatabaseSync(dbPath),row=d.prepare('SELECT revision,state FROM students WHERE id=1').get();assert.equal(row.revision,1);let p=JSON.parse(row.state).levels[0].paragraphs[0];assert.equal(p.events[0].checks,1);assert.equal(p.events[0].points,120);d.close()
+ let d=new DatabaseSync(dbPath),row=d.prepare('SELECT revision,state FROM students WHERE id=1').get();assert.equal(row.revision,1);let p=JSON.parse(row.state).levels[0].paragraphs[0];assert.equal(p.events[0].checks,1);assert.equal(p.events[0].points,120);assert.equal(p.events[0].completed,1);d.close()
+ const goals=await fetch(origin+'/api/community',{method:'POST',headers:{Cookie:'lab='+token,Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({action:'view'})})
+ assert.equal(goals.status,200);assert.equal((await goals.json()).progress.current.paragraphs,1)
  assert.equal((await save({...first,state:state(2,true)},400)).error,'Invalid save identifier.')
  await stop();await start();await save(first,200,1)
  const page=await (await fetch(origin,{headers:{Cookie:'lab='+token}})).text();assert.match(page,new RegExp('"lastSaveId":"'+id1+'"'))
