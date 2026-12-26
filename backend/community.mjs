@@ -59,7 +59,7 @@ const milestones={2:50,4:150,8:300,10:500}
 export function createCommunity(db,{clock=Date.now,report,cutover=Infinity,avatar=()=>null}){
  const sql=q=>db.prepare(q)
  db.exec(`
- CREATE TABLE IF NOT EXISTS hub_posts(id INTEGER PRIMARY KEY,kind TEXT NOT NULL,data TEXT NOT NULL);
+ CREATE TABLE IF NOT EXISTS hub_posts(id INTEGER PRIMARY KEY,kind TEXT NOT NULL,data TEXT NOT NULL,flyer TEXT);
  CREATE TABLE IF NOT EXISTS challenge_terms(id INTEGER PRIMARY KEY,label TEXT NOT NULL,start INTEGER NOT NULL UNIQUE,revision INTEGER NOT NULL DEFAULT 0);
  CREATE TABLE IF NOT EXISTS challenges(id INTEGER PRIMARY KEY,term INTEGER NOT NULL,slot INTEGER NOT NULL,data TEXT NOT NULL,revision INTEGER NOT NULL DEFAULT 0,UNIQUE(term,slot));
  CREATE TABLE IF NOT EXISTS archived_challenges(id INTEGER PRIMARY KEY,term INTEGER NOT NULL,slot INTEGER NOT NULL,data TEXT NOT NULL,revision INTEGER NOT NULL,start INTEGER NOT NULL,label TEXT NOT NULL,archived_at INTEGER NOT NULL);
@@ -69,6 +69,20 @@ export function createCommunity(db,{clock=Date.now,report,cutover=Infinity,avata
  CREATE INDEX IF NOT EXISTS challenge_work_student ON challenge_work(student);
  CREATE INDEX IF NOT EXISTS challenge_rewards_student ON challenge_rewards(student,earned);
  `)
+ // Existing posts gain an optional flyer without changing existing event or announcement data.
+ if(!sql('PRAGMA table_info(hub_posts)').all().some(x=>x.name==='flyer'))db.exec('ALTER TABLE hub_posts ADD COLUMN flyer TEXT')
+ function posts(){return sql('SELECT id,kind,data,flyer IS NOT NULL AS hasFlyer FROM hub_posts ORDER BY id DESC').all().map(r=>({id:r.id,kind:r.kind,...parse(r.data),hasFlyer:!!r.hasFlyer}))}
+ function validateFlyer(value){
+  if(value===null)return null
+  require(str(value,467000),'Choose a flyer under 350 KB.')
+  const match=/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(value)
+  require(match,'Choose a PNG, JPEG or WebP flyer.')
+  const bytes=Buffer.from(match[2],'base64')
+  require(bytes.length>12&&bytes.length<=350000&&bytes.toString('base64')===match[2],'Choose a valid flyer under 350 KB.')
+  const valid=match[1]==='png'?bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])):match[1]==='jpeg'?bytes[0]===255&&bytes[1]===216&&bytes[2]===255:bytes.toString('ascii',0,4)==='RIFF'&&bytes.toString('ascii',8,12)==='WEBP'
+  require(valid,'Invalid flyer image.')
+  return value
+ }
  // Existing planners retain their ten weeks; a standalone current-week planner occupies just one.
  if(!sql('PRAGMA table_info(challenge_terms)').all().some(x=>x.name==='weeks'))db.exec('ALTER TABLE challenge_terms ADD COLUMN weeks INTEGER NOT NULL DEFAULT 10')
  sql("INSERT OR IGNORE INTO challenge_id_sequences SELECT 'term',COALESCE(MAX(id),0) FROM challenge_terms").run()
@@ -171,14 +185,14 @@ export function createCommunity(db,{clock=Date.now,report,cutover=Infinity,avata
   const at=clock(),p=report(u.id,at),progress=participation(u,p,at)
   const tasks=allChallenges().filter(c=>visible(c,u)&&c.release<=at)
   const own=tasks.filter(c=>c.archived_at?!!getWork(c.id,u.id):c.close>at||getWork(c.id,u.id)?.submitted).map(c=>({id:c.id,title:c.data.title,genre:c.data.genre,release:c.release,close:c.close,slot:c.slot,term:c.label,spec:spec(c,band(u)),work:asWork(getWork(c.id,u.id)),current:!c.archived_at&&at<c.close,archived:!!c.archived_at}))
-  const posts=sql('SELECT * FROM hub_posts ORDER BY id DESC').all().map(r=>({id:r.id,kind:r.kind,...parse(r.data)})).filter(r=>r.kind!=='event'||r.date>=date(at)).sort((a,b)=>Number(!!b.pinned)-Number(!!a.pinned)||(a.kind==='event'&&b.kind==='event'?a.date.localeCompare(b.date):b.id-a.id))
+  const visiblePosts=posts().filter(r=>r.kind!=='event'||r.date>=date(at)).sort((a,b)=>Number(!!b.pinned)-Number(!!a.pinned)||(a.kind==='event'&&b.kind==='event'?a.date.localeCompare(b.date):b.id-a.id))
   const showcased=sql('SELECT w.*,s.name,s.year FROM challenge_work w JOIN students s ON s.id=w.student JOIN challenges c ON c.id=w.challenge WHERE w.submitted IS NOT NULL AND (w.showcase=1 OR w.writer=1) AND s.verified=1 AND s.paused=0 ORDER BY w.submitted DESC').all().map(w=>({first:w.name.split(' ')[0],year:w.year,avatar:avatar(w.student),body:w.body,marks:parse(w.marks),reactions:w.showcase_reactions?parse(w.showcase_reactions):[],note:w.public_note,writer:!!w.writer,showcase:!!w.showcase,title:challenge(w.challenge)?.data.title||'',skills:spec(challenge(w.challenge),Math.floor((w.year-3)/2))?.skills||[]}))
-  return {tasks:own,progress,posts,showcased,at}
+  return {tasks:own,progress,posts:visiblePosts,showcased,at}
  }
  function adminView(){
   const terms=sql('SELECT * FROM challenge_terms ORDER BY start DESC').all()
   const tasks=allChallenges().map(c=>({...c,locked:isProtected(c.id),submissions:sql('SELECT COUNT(*) n FROM challenge_work WHERE challenge=? AND submitted IS NOT NULL').get(c.id).n}))
-  return {terms,tasks:tasks.filter(t=>!t.archived_at),archivedTasks:tasks.filter(t=>t.archived_at),posts:sql('SELECT * FROM hub_posts ORDER BY id DESC').all().map(r=>({id:r.id,kind:r.kind,...parse(r.data)})),at:clock()}
+  return {terms,tasks:tasks.filter(t=>!t.archived_at),archivedTasks:tasks.filter(t=>t.archived_at),posts:posts(),at:clock()}
  }
  function validateSpec(v,base=false){
   require(v&&typeof v==='object')
@@ -262,7 +276,12 @@ export function createCommunity(db,{clock=Date.now,report,cutover=Infinity,avata
     require(['announcement','event'].includes(b.kind))
     const v=b.data||{},data={title:text(v.title,120,true),body:text(v.body||'',3000),pinned:v.pinned===true}
     if(b.kind==='event'){require(validDate(v.date),'Choose an event date.');data.date=v.date;data.time=text(v.time||'',100);data.link=text(v.link||'',1000);if(data.link){let u;try{u=new URL(data.link)}catch{}require(u?.protocol==='https:'&&!u.username&&!u.password,'Use a valid HTTPS booking link.')}}
-    if(b.id){require(id(b.id)&&sql('SELECT 1 FROM hub_posts WHERE id=?').get(b.id));sql('UPDATE hub_posts SET kind=?,data=? WHERE id=?').run(b.kind,JSON.stringify(data),b.id)}else sql('INSERT INTO hub_posts(kind,data) VALUES(?,?)').run(b.kind,JSON.stringify(data))
+    const replaceFlyer=b.kind!=='event'||Object.hasOwn(v,'flyer'),flyer=b.kind==='event'&&replaceFlyer?validateFlyer(v.flyer):null
+    if(b.id){
+     require(id(b.id)&&sql('SELECT 1 FROM hub_posts WHERE id=?').get(b.id))
+     if(replaceFlyer)sql('UPDATE hub_posts SET kind=?,data=?,flyer=? WHERE id=?').run(b.kind,JSON.stringify(data),flyer,b.id)
+     else sql('UPDATE hub_posts SET kind=?,data=? WHERE id=?').run(b.kind,JSON.stringify(data),b.id)
+    }else sql('INSERT INTO hub_posts(kind,data,flyer) VALUES(?,?,?)').run(b.kind,JSON.stringify(data),flyer)
     break
    }
    case 'delete-post':require(id(b.id));sql('DELETE FROM hub_posts WHERE id=?').run(b.id);break
@@ -313,6 +332,12 @@ export function createCommunity(db,{clock=Date.now,report,cutover=Infinity,avata
  }
  function studentAction(b,u){
   if(b.action==='view')return student(u)
+  if(b.action==='event-flyer'){
+   require(id(b.id),'Event not found.',404)
+   const row=sql("SELECT data,flyer FROM hub_posts WHERE id=? AND kind='event'").get(b.id)
+   require(row&&parse(row.data).date>=date(clock()),'Event not found.',404)
+   return {image:row.flyer||''}
+  }
   require(['draft','submit','feedback-seen'].includes(b.action),'Unknown operation.')
   const at=clock(),c=challenge(b.id);require(c&&visible(c,u),'Challenge not found.',404)
   const w=getWork(c.id,u.id)

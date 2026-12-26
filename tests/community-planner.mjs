@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
 import {createCommunity} from '../backend/community.mjs'
 const db=new DatabaseSync(':memory:')
-db.exec("CREATE TABLE challenge_terms(id INTEGER PRIMARY KEY,label TEXT NOT NULL,start INTEGER NOT NULL UNIQUE,revision INTEGER NOT NULL DEFAULT 0); CREATE TABLE students(id INTEGER PRIMARY KEY,name TEXT,year INTEGER,created INTEGER,verified INTEGER,paused INTEGER)")
+db.exec("CREATE TABLE hub_posts(id INTEGER PRIMARY KEY,kind TEXT NOT NULL,data TEXT NOT NULL); CREATE TABLE challenge_terms(id INTEGER PRIMARY KEY,label TEXT NOT NULL,start INTEGER NOT NULL UNIQUE,revision INTEGER NOT NULL DEFAULT 0); CREATE TABLE students(id INTEGER PRIMARY KEY,name TEXT,year INTEGER,created INTEGER,verified INTEGER,paused INTEGER)")
 const WEEK=604800000, now=Date.parse('2026-12-23T02:00:00Z'), start=Date.parse('2026-12-20T07:00:00Z'), end=start+WEEK
 db.prepare('INSERT INTO challenge_terms VALUES(1,?,?,0)').run('Future term',end)
 db.prepare('INSERT INTO students VALUES(1,?,3,?,1,0)').run('Sample Student',start-WEEK)
@@ -10,6 +10,26 @@ const u={id:1,year:3,created:start-WEEK}, p={uid:1,rounds:[],paragraphs:[]}
 let clock=now
 const app=createCommunity(db,{clock:()=>clock,report:()=>p,cutover:start})
 const action=(action,attrs={})=>app.adminAction({action,...attrs})
+// Event flyers are optional, fetched separately, and retained on ordinary edits.
+const {PNG}=await import('pngjs')
+const flyerPNG=new PNG({width:2,height:2});flyerPNG.data.fill(255)
+const flyerImage='data:image/png;base64,'+PNG.sync.write(flyerPNG).toString('base64')
+const eventData={title:'Workshop',body:'Details',date:'2027-01-26',time:'9am',link:'https://example.com/tickets'}
+const eventPost=action('post',{kind:'event',data:{...eventData,flyer:flyerImage}}).posts.find(p=>p.title==='Workshop')
+assert.equal(eventPost.hasFlyer,true);assert.equal(eventPost.flyer,undefined)
+const studentPost=app.studentAction({action:'view'},u).posts.find(p=>p.id===eventPost.id)
+assert.equal(studentPost.hasFlyer,true);assert.equal(studentPost.flyer,undefined)
+assert.equal(app.studentAction({action:'event-flyer',id:eventPost.id},u).image,flyerImage)
+assert.equal(action('post',{kind:'event',id:eventPost.id,data:{...eventData,time:'10am'}}).posts.find(p=>p.id===eventPost.id).hasFlyer,true)
+assert.throws(()=>action('post',{kind:'event',id:eventPost.id,data:{...eventData,flyer:'data:image/svg+xml;base64,AAAA'}}),/PNG, JPEG or WebP/)
+assert.throws(()=>action('post',{kind:'event',id:eventPost.id,data:{...eventData,flyer:'data:image/png;base64,AAAAAAAAAAAAAAAAAAAA'}}),/Invalid flyer image/)
+assert.equal(action('post',{kind:'event',id:eventPost.id,data:{...eventData,flyer:null}}).posts.find(p=>p.id===eventPost.id).hasFlyer,false)
+assert.equal(app.studentAction({action:'event-flyer',id:eventPost.id},u).image,'')
+action('post',{kind:'event',id:eventPost.id,data:{...eventData,flyer:flyerImage,date:'2020-01-01'}})
+assert.throws(()=>app.studentAction({action:'event-flyer',id:eventPost.id},u),/Event not found/)
+action('delete-post',{id:eventPost.id})
+assert.equal(db.prepare('SELECT COUNT(*) n FROM hub_posts').get().n,0)
+
 const task={title:'Example',genre:'Narrative',instructions:'Example',min:10,max:100,skills:[0],published:true}
 const view=()=>action('admin')
 const save=(term,slot)=>action('task',{term,slot,revision:null,data:task})

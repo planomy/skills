@@ -267,8 +267,20 @@ function hubRecognition(writers){
  const w=writers[0];
  return '<section class="hub-panel hub-writer"><h3>Writer of the Week</h3>'+(w?'<article class=hub-spotlight><div class=hub-spotlight-author><span class=hub-featured-portrait aria-hidden=true>'+((w.avatar&&typeof avatarCanvas==='function'?avatarCanvas(w.avatar,'hub-winner-avatar',192):'')||cwE(ssInitials(w.first)))+'</span><div><b>'+cwE(w.first)+'</b><small>'+cwE(w.title)+'</small></div></div><blockquote class=hub-spotlight-excerpt>'+cwE(hubWriterExcerpt(w.body))+'</blockquote><button type=button class=hub-spotlight-read onclick="hubFeaturedWriter(0)">Read featured writing <span aria-hidden=true>›</span></button></article>'+(writers.length>1?'<details class=hub-previous-writers><summary>Previous featured writers</summary>'+writers.slice(1).map((x,i)=>'<button type=button onclick="hubFeaturedWriter('+(i+1)+')">'+cwE(x.first)+' · '+cwE(x.title)+' <span aria-hidden=true>›</span></button>').join('')+'</details>':''):'<p class=hub-writer-placeholder>Our next featured writer</p>')+'</section>';
 }
+function hubEventWhen(e){return cwE(new Date(e.date+'T00:00:00Z').toLocaleString('en-AU',{day:'numeric',month:'short',timeZone:'UTC'})+(e.time?' · '+e.time:''))}
+function hubEventBooking(e){return e.link?'<a class=hub-ticket href="'+cwE(e.link)+'" target="_blank" rel="noopener noreferrer">Book tickets ↗</a>':''}
 function hubEventsContent(events){
- return events.length?events.map(e=>'<article class=hub-event><div class=hub-event-date><small>'+new Date(e.date+'T00:00:00Z').toLocaleString('en-AU',{month:'short',timeZone:'UTC'})+'</small><b>'+Number(e.date.slice(-2))+'</b></div><div><h4>'+cwE(e.title)+'</h4><small>'+cwE(e.time)+'</small>'+(e.body?'<p class=cw-pre>'+cwE(e.body)+'</p>':'')+(e.link?'<a class=hub-ticket href="'+cwE(e.link)+'" target="_blank" rel="noopener noreferrer">Book tickets ↗</a><small class=hub-parent>Ask a parent or carer to book.</small>':'')+'</div></article>').join(''):'<div class=hub-empty><p>No upcoming events.</p></div>';
+ return events.length?events.map(e=>'<article class=hub-event><h4><button type=button class=hub-event-title onclick="hubOpenEvent('+Number(e.id)+')">'+cwE(e.title)+'</button></h4><div class=hub-event-meta>'+hubEventWhen(e)+'</div>'+hubEventBooking(e)+'</article>').join(''):'<div class=hub-empty><p>No upcoming events.</p></div>';
+}
+async function hubOpenEvent(id){
+ const e=cw.data?.posts?.find(p=>p.kind==='event'&&p.id===id);if(!e)return
+ const d=cwModal(e.title,'<div class=hub-event-flyer><div class=hub-event-flyer-when>'+hubEventWhen(e)+'</div>'+(e.hasFlyer?'<div class=hub-event-flyer-image role=status>Loading flyer…</div>':'')+(e.body?'<p class=cw-pre>'+cwE(e.body)+'</p>':'')+hubEventBooking(e)+'</div>'),image=d.querySelector('.hub-event-flyer-image')
+ if(!image)return
+ try{
+  const result=await cwApi('event-flyer',{id})
+  if(!d.open||!image.isConnected)return
+  image.innerHTML=result.image&&/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(result.image)?'<img src="'+cwE(result.image)+'" alt="'+cwE(e.title)+' event flyer">':'<p>Flyer unavailable.</p>'
+ }catch(e){if(d.open&&image.isConnected)image.textContent='Flyer unavailable. Event details are below.'}
 }
 function hubEvents(events){return '<section class="hub-panel hub-notice"><div class=hub-card-title>'+hubIcon('calendar')+'<h3>Upcoming Events</h3></div>'+hubEventsContent(events)+'</section>'}
 function hubAnnouncementsContent(ann){
@@ -430,9 +442,22 @@ function cwAdminHub(){
 }
 function cwPostEdit(kind,id=null){
  const p=cw.admin?.posts.find(x=>x.id===id)||{}
- cwModal(kind==='event'?'Upcoming event':'Announcement','<form class=cw-form onsubmit="cwSavePost(event,\''+kind+'\','+(id||'null')+')">'+cwField('Title','title',p.title,'text',true)+cwArea('Description','body',p.body)+(kind==='event'?cwField('Date','date',p.date,'date',true)+cwField('Time','time',p.time)+cwField('Ticket Tailor / booking link (optional)','link',p.link,'url'):'')+'<label class=cw-inline><input type=checkbox name=pinned '+(p.pinned?'checked':'')+'> Pin to top</label><button class=blue>Save</button></form>')
+ cwModal(kind==='event'?'Upcoming event':'Announcement','<form class=cw-form onsubmit="cwSavePost(event,\''+kind+'\','+(id||'null')+')">'+cwField('Title','title',p.title,'text',true)+cwArea('Description','body',p.body)+(kind==='event'?cwField('Date','date',p.date,'date',true)+cwField('Time','time',p.time)+cwField('Ticket Tailor / booking link (optional)','link',p.link,'url')+'<label>Flyer (optional)<input type=file name=flyerFile accept="image/png,image/jpeg,image/webp"></label><small>PNG, JPG or WebP. Larger images are compressed to 350 KB or less.</small>'+(p.hasFlyer?'<label class=cw-inline><input type=checkbox name=removeFlyer> Remove existing flyer</label><small>A flyer is currently attached. Choose a new image to replace it.</small>':''):'')+'<label class=cw-inline><input type=checkbox name=pinned '+(p.pinned?'checked':'')+'> Pin to top</label><button class=blue>Save</button><small role=status class=cw-post-status></small></form>')
 }
-async function cwSavePost(event,kind,id){event.preventDefault();const f=event.currentTarget,fd=new FormData(f),data=Object.fromEntries(fd);data.pinned=fd.has('pinned');const r=await cwAdminAction('post',{kind,id,data});if(r)document.querySelector('dialog').close()}
+async function cwSavePost(event,kind,id){
+ event.preventDefault();const f=event.currentTarget,fd=new FormData(f),data=Object.fromEntries(fd),save=f.querySelector('button[type=submit],button.blue'),status=f.querySelector('.cw-post-status')
+ if(save.disabled)return
+ save.disabled=true;data.pinned=fd.has('pinned');delete data.flyerFile;delete data.removeFlyer
+ try{
+  const file=fd.get('flyerFile')
+  if(kind==='event'&&file?.size){status.textContent='Preparing flyer…';data.flyer=(await cwImagePrepare(file)).data}
+  else if(kind==='event'&&fd.has('removeFlyer'))data.flyer=null
+  if(!f.isConnected||!f.closest('dialog')?.open)return
+  status.textContent='Saving…';const r=await cwAdminAction('post',{kind,id,data})
+  if(r&&f.isConnected)f.closest('dialog').close()
+ }catch(e){status.textContent=e.message}
+ finally{save.disabled=false;if(status.textContent==='Saving…')status.textContent=''}
+}
 async function cwDeletePost(id){if(confirm('Remove this post from Home?'))await cwAdminAction('delete-post',{id})}
 function cwTermNew(){cwModal('New term planner','<form class=cw-form onsubmit="cwCreateTerm(event)">'+cwField('Term name','label','Term 1 · '+new Date().getFullYear(),'text',true)+cwField('First release date (Sunday)','start','','date',true)+'<small>Ten weekly slots, released Sunday 5 pm Brisbane time. Leave a slot unpublished for a break.</small><button class=blue>Create term</button></form>')}
 async function cwCreateTerm(event){event.preventDefault();const data=Object.fromEntries(new FormData(event.currentTarget));const r=await cwAdminAction('term',data);if(r){cw.term=r.terms.find(t=>t.label===data.label&&cwDay(t.start)===data.start)?.id??r.terms[0].id;document.querySelector('dialog').close();teacherView()}}
