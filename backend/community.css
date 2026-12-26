@@ -14,8 +14,10 @@ body.student-shell #student-shell-nav{grid-area:side;min-width:0;background:line
 .ss-nav-button{display:flex;align-items:center;gap:12px;text-align:left;width:100%;border:1px solid transparent;border-radius:10px;padding:15px 12px;background:transparent;color:#fff;font-size:15px;font-weight:680;white-space:nowrap;min-width:0}
 .ss-nav-button svg{flex:0 0 23px;width:23px;height:23px}.ss-nav-button:hover{color:#fff;background:#ffffff16;border-color:#ffffff24}.ss-nav-button.active,.ss-nav-button.active:hover{background:linear-gradient(100deg,#0666db,#2792f4);border-color:#5ba7f344;box-shadow:0 4px 10px #001e6155;color:#fff}
 .ss-nav-button:focus-visible{outline:2px solid #b4ddff;outline-offset:2px}
-body.student-shell>header{grid-area:head;min-width:0;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 24px;background:#f8fafd;box-shadow:none;border-bottom:1px solid #e0e8f4}
+body.student-shell>header{position:sticky;top:0;z-index:26;align-self:start;grid-area:head;min-width:0;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 24px;background:#f8fafd;box-shadow:none;border-bottom:1px solid #e0e8f4}
 .ss-header-title,.ss-user{display:flex;gap:12px;align-items:center;min-width:0}.ss-header-title{flex:1}.ss-mobile-brand{display:none}.ss-avatar{display:grid;place-items:center;width:40px;height:40px;flex:none;background:#cde5ff;color:#1456b3;border:1px solid #b6d8ff;border-radius:50%;font-weight:750}.ss-user-name{font-size:14px;font-weight:650;overflow-wrap:anywhere}.ss-user button{border-radius:10px;font-size:13px;padding:8px 12px;white-space:nowrap}.ss-user .save-status{font-size:12px}
+html:has(body.student-shell){scroll-padding-top:80px}
+@media(max-width:650px){html:has(body.student-shell){scroll-padding-top:112px}}
 body.student-shell>main{grid-area:main;min-width:0;padding:17px 24px 25px;background:#f1f5fa;overflow:visible}
 body.student-shell:has(.dashboard) main{background:#f1f5fa}body.student-shell .my-achievements{max-width:none;padding:0}
 body.student-shell .achievement-counts{grid-template-columns:repeat(5,minmax(0,1fr))}
@@ -164,15 +166,16 @@ body.student-shell #student-shell-nav{background:#25354b;position:relative;borde
 .ss-notice-count{flex:0 0 auto;border-radius:50%;min-width:18px;height:18px;background:#e6475c;color:white;font-size:10px;display:grid;place-items:center;font-weight:800;padding:0 3px}
 /* Full news items below navigation; narrow or very short screens keep the Home cards. */
 .ss-news{display:none}
-.ss-news-group{min-width:0;color:#e6edf6;font:400 12px/1.45 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-.ss-news-heading{display:flex;align-items:center;gap:6px;margin:0;padding:5px 7px;font-size:13px;line-height:1.25;font-weight:500;color:#e6edf6}
+.ss-news-group{min-width:0;overflow:hidden;border-radius:12px;background:#fff;color:#25354b;font:400 12px/1.45 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.ss-news-heading{display:flex;align-items:center;gap:6px;margin:0;padding:9px 10px;background:#3d6491;font-size:13px;line-height:1.25;font-weight:600;color:#fff}
+.ss-news-group[data-kind="announcement"] .ss-news-heading{background:#4f7775}
 .ss-news-heading svg{display:block;flex:0 0 17px;width:17px;height:17px;color:#fff}
-.ss-news-items{padding:0 7px 3px 30px;min-width:0;overflow-wrap:anywhere}
-.ss-news-items h4{font:600 12px/1.4 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;margin:0;color:#f1f5fa}
-.ss-news-items p{font-size:12px;line-height:1.45;color:#d1dbe7;margin:3px 0}
-.ss-news-items small{font-size:11px;color:#b8c6d7}
-.ss-news-items .hub-event,.ss-news-items .hub-announcement{display:block;background:none;border-radius:0;border:0;border-top:1px solid #43536a;padding:7px 0;margin:0;min-width:0}
-.ss-news-items .hub-event:first-of-type,.ss-news-items .hub-announcement:first-of-type{border-top:0;padding-top:2px}
+.ss-news-items{padding:9px 11px 10px;min-width:0;overflow-wrap:anywhere}
+.ss-news-items h4{font:650 12px/1.4 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;margin:0;color:#243247}
+.ss-news-items p{font-size:12px;line-height:1.45;color:#394b63;margin:3px 0}
+.ss-news-items small{font-size:10px;color:#566982}
+.ss-news-items .hub-event,.ss-news-items .hub-announcement{display:block;background:none;border-radius:0;border:0;border-top:1px solid #dce5ee;padding:7px 0;margin:0;min-width:0}
+.ss-news-items .hub-event:first-of-type,.ss-news-items .hub-announcement:first-of-type{border-top:0;padding-top:0}
 .hub-event-title{appearance:none;background:transparent;border:0;border-radius:0;box-shadow:none;text-align:left;padding:0;min-height:0;font:inherit;font-weight:600;color:#075bcb;text-decoration:underline;white-space:normal;overflow-wrap:anywhere;cursor:pointer}
 .hub-event-title:hover{background:transparent;color:#0449a6}
 .hub-event-title:focus-visible{outline:2px solid currentColor;outline-offset:3px}
@@ -181,17 +184,16 @@ body.student-shell #student-shell-nav{background:#25354b;position:relative;borde
 .hub-event-flyer-when{color:#52698d;font-weight:600}
 .hub-event-flyer-image img{display:block;max-width:100%;max-height:65vh;height:auto;width:auto;margin:auto;object-fit:contain}
 .hub-event-flyer .hub-ticket{justify-self:start}
-.ss-news-items .hub-event-title{color:#f1f5fa}
-.ss-news-items .hub-event-title:hover{color:#fff}
-.ss-news-items .hub-event-meta{font-size:11px;color:#c3c9d1;margin:2px 0}
-.ss-news-items .hub-ticket{display:inline-block;background:none;padding:0;border-radius:0;color:#c3ddff;text-decoration:underline;white-space:normal;margin-top:3px}
+.ss-news-items .hub-event-title{color:#243247}
+.ss-news-items .hub-event-title:hover{color:#1555b4}
+.ss-news-items .hub-event-meta{font-size:11px;color:#53637a;margin:2px 0}
+.ss-news-items .hub-ticket{display:inline-block;background:none;padding:0;border-radius:0;color:#1555b4;text-decoration:underline;white-space:normal;margin-top:3px}
 .ss-news-items .hub-empty{min-height:0;padding:0;background:none;border:0}
-.ss-news-items .hub-empty p{font-size:11px;font-weight:400;color:#b8c6d7;margin:0}
+.ss-news-items .hub-empty p{font-size:11px;font-weight:400;color:#53637a;margin:0}
 @media(min-width:901px) and (min-height:700px){
  .ss-nav-inner{display:flex;flex-direction:column;min-height:100vh;box-sizing:border-box}
  .ss-nav-inner>.ss-brand,.ss-nav-inner>nav{flex:none}
- .ss-news{display:grid;align-content:start;flex:1 0 auto;gap:7px;margin:6px -10px -12px;padding:8px 10px 12px;background:#303236;border-top:1px solid #484b51}
- .ss-news-items .hub-event,.ss-news-items .hub-announcement{border-color:#4c4f55}
+ .ss-news{display:grid;align-content:start;flex:1 0 auto;gap:12px;margin:12px 0 0;padding:0 0 8px;background:transparent;border:0}
  .hub-layout>.hub-news-home{display:none}
 }
 
@@ -593,7 +595,7 @@ dialog:has(.author-dialog){width:min(760px,94vw);max-width:94vw;max-height:88vh;
 #studio-root .st-layout:has(>.st-sidebar){grid-template-columns:minmax(0,7fr) minmax(230px,3fr)}
 #studio-root .st-layout:has(>.st-sidebar)>.st-paper{grid-column:1;grid-row:1;min-width:0}
  /* Override the app-wide aside rule (which otherwise spans both columns). */
-#studio-root .st-layout>.st-sidebar{display:grid;grid-column:2;grid-row:1;gap:10px;min-width:0;align-self:start;background:transparent;color:inherit;border-radius:0;padding:0;position:sticky;top:12px;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow-y:auto;scrollbar-width:thin;overscroll-behavior:contain}
+#studio-root .st-layout>.st-sidebar{display:grid;grid-column:2;grid-row:1;gap:10px;min-width:0;align-self:start;background:transparent;color:inherit;border-radius:0;padding:0;position:sticky;top:76px;max-height:calc(100vh - 88px);max-height:calc(100dvh - 88px);overflow-y:auto;scrollbar-width:thin;overscroll-behavior:contain}
 #studio-root .st-sidebar .st-fold{display:block;background:#fff;border:1px solid #dce7f4;border-radius:14px;padding:0;min-width:0;width:auto;max-width:none;overflow:hidden}
 #studio-root .st-sidebar .st-fold>summary{display:flex;align-items:center;gap:9px;cursor:pointer;list-style:none;padding:13px 14px;font-weight:700;font-size:15px;line-height:1.3;color:#142b50;user-select:none}
 #studio-root .st-sidebar .st-fold>summary::-webkit-details-marker,#studio-root .st-guide-group>summary::-webkit-details-marker{display:none}
