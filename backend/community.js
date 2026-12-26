@@ -202,18 +202,34 @@ function studentShell(v){
  if(v==='studio')m.innerHTML=studioView();
 }
 function hubIcon(k){return '<span class=hub-icon>'+ssIcon(k)+'</span>'}
+// Restrained, enamel-pin-style artwork; earned state uses the same silhouette as locked state.
+const rewardPaths={
+ practice:'M12 3l2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 9.4l6.1-.9z',
+ precision:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10z M12 11v2 M11 12h2',
+ improved:'M4 19v-4 M10 19v-7 M16 19V8 M4 11l6-5 4 2 6-5 M15 3h5v5',
+ paragraph:ssPaths.paragraphs,
+ weekly:'M7 3h10v7a5 5 0 0 1-10 0z M7 5H3v3a4 4 0 0 0 4 4 M17 5h4v3a4 4 0 0 1-4 4 M12 15v5 M7 21h10',
+ flame:'M12 3c1 4 6 6 6 11a6 6 0 1 1-12 0c0-3 2-5 4-7 0 3 1 4 2 4 2-2 2-5 0-8z',
+ check:'M5 12l4 4L19 6'
+};
+function rewardIcon(key){return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+rewardPaths[key]+'"/></svg>'}
+function rewardBadge(key,earned){return '<span class="reward-badge reward-badge-'+key+(earned?' is-earned':'')+'" aria-hidden="true"><span class=reward-badge-face>'+rewardIcon(key)+'</span></span>'}
+function hubTaskIcon(key){return '<span class="hub-task-icon hub-task-'+key+'" aria-hidden="true">'+(rewardPaths[key]?rewardIcon(key):ssIcon(key))+'</span>'}
 function cwTrifecta(p){
- const w=p?.current;
- const checks=[['Skills',Math.min(w?.rounds||0,3)+' / 3 rounds',(w?.rounds||0)>=3,'draw(0)','Skills'],['Paragraph',Math.min(w?.paragraphs||0,1)+' / 1 paragraph',(w?.paragraphs||0)>=1,"draw('paragraphs')",'Paragraphs'],['Challenge',w?.submitted?'Submitted':'Not submitted',!!w?.submitted,'openWeeklyChallenge()','Weekly Challenge']];
- const count=checks.filter(x=>x[2]).length;
- return '<section class="hub-panel hub-trifecta"><div class=hub-stat-title>'+hubIcon('target')+'<div><h3>Weekly Trifecta</h3><small>+150 points</small></div></div><div class=hub-trifecta-body><div class=hub-ring style="--progress:'+count*100/3+'%" role=img aria-label="'+count+' of 3 activities completed"><span>'+count+'/3</span></div><div class=hub-checks>'+checks.map(([title,desc,done,action,destination])=>'<button type=button class=hub-check aria-label="Go to '+destination+' · '+desc+'" onclick="'+action+'"><i class="'+(done?'done':'')+'" aria-hidden=true>'+(done?'✓':'○')+'</i><span>'+title+'<small>'+desc+'</small></span></button>').join('')+'</div></div>'+(w?'':'<small class=hub-stat-foot>No challenge scheduled this week</small>')+'</section>';
+ const w=p?.current,available=!!w,rounds=Math.min(w?.rounds||0,3),paragraphs=Math.min(w?.paragraphs||0,1);
+ const checks=[['Complete 3 skill rounds',rounds+' / 3',rounds>=3,'draw(0)','Skills','skills'],['Complete a paragraph',paragraphs+' / 1',paragraphs>=1,"draw('paragraphs')",'Paragraphs','paragraphs'],['Submit the weekly challenge',w?.submitted?'1 / 1':'0 / 1',!!w?.submitted,'openWeeklyChallenge()','Weekly Challenge','challenge']];
+ const count=checks.filter(x=>x[2]).length,earned=available&&!!w.trifecta;
+ const next=checks.find(x=>!x[2]),left=3-count;
+ const status=!p?(cw.loading?'Loading your progress…':'Progress unavailable. Try refreshing Home.'):!available?'Your next badge becomes available when a Weekly Challenge opens.':earned?'You earned your badge and 150 bonus points!':left===0?'All three goals completed. Your reward is being processed.':left+' more '+(left===1?'goal':'goals')+' to earn your badge and 150 bonus points.';
+ return '<section class="hub-panel hub-trifecta'+(earned?' hub-badge-earned':'')+'"><div class=hub-badge-intro>'+rewardBadge('weekly',earned)+'<div class=hub-badge-copy><div class=hub-badge-eyebrow>'+(earned?'Badge earned this week':'Your next badge')+'</div><h3>Weekly Writing Champion</h3><p>'+status+'</p>'+(available?'<div class=hub-badge-progress><div class=hub-progress-track role=progressbar aria-label="Weekly badge goals completed" aria-valuemin=0 aria-valuemax=3 aria-valuenow='+count+'><span style="width:'+count*100/3+'%"></span></div><small>'+count+' of 3 goals completed</small></div>':'')+'</div></div>'+(available?'<div class=hub-badge-tasks>'+checks.map(([title,desc,done,action,destination,key])=>'<button type=button class="hub-badge-task'+(done?' is-done':'')+'" aria-label="Go to '+destination+' · '+desc+(done?' · completed':'')+'" onclick="'+action+'">'+hubTaskIcon(key)+'<span class=hub-task-name>'+title+'</span><span class=hub-task-count>'+desc+'</span><span class=hub-task-state aria-hidden=true>'+(done?rewardIcon('check'):'')+'</span></button>').join('')+'</div>':'')+(available&&!earned&&next?'<button class="hub-next-action" type=button onclick="'+next[3]+'">'+(next[5]==='skills'?'Practise a skill':next[5]==='paragraphs'?'Complete a paragraph':'Open weekly challenge')+' <span aria-hidden=true>›</span></button>':'')+'</section>';
 }
 function hubStreak(p){
  const n=Number(p?.streak||0),best=Number(p?.best||0),next=[2,4,8,10].find(x=>x>n);
- return '<section class="hub-panel hub-streak-panel"><div class=hub-stat-title><span class="hub-art hub-flame" aria-hidden=true></span><div><h3>Current streak</h3></div></div><div class=hub-streak-main><div class=hub-number>'+n+' <span>'+ (n===1?'week':'weeks')+'</span></div><div class=hub-next><small>Personal best</small><b>'+best+' '+(best===1?'week':'weeks')+'</b></div></div><div class=hub-milestones>'+[2,4,8,10].map(x=>'<span class="'+(n>=x?'earned':'')+'">'+x+'w</span>').join('')+'</div><small class=hub-stat-foot>'+(next?'Next bonus at '+next+' weeks':'All streak milestones achieved!')+' · Breaks don’t count</small></section>';
+ const previous=[0,2,4,8].filter(x=>x<=n).at(-1)||0,span=next?next-previous:10,steps=next?n-previous:10;
+ return '<section class="hub-panel hub-streak-panel"><div class=hub-stat-title>'+hubTaskIcon('flame')+'<h3>Writing streak</h3></div><div class=hub-streak-main><div class=hub-number>'+(p?n+' <span>'+(n===1?'week':'weeks')+'</span>':'—')+'</div></div>'+(p?'<p class=hub-streak-goal>'+(next?(next-n)+' more '+(next-n===1?'week':'weeks')+' until your next bonus.':'All streak milestones achieved!')+'</p><div class="hub-progress-track hub-streak-track" role=progressbar aria-label="Progress to next streak bonus" aria-valuemin=0 aria-valuemax='+span+' aria-valuenow='+steps+'><span style="width:'+steps*100/span+'%"></span></div><small class=hub-stat-foot>Personal best: '+best+' '+(best===1?'week':'weeks')+' · Breaks don’t count</small>':'')+'</section>';
 }
 function hubPoints(){
- return '<section class="hub-panel hub-points-panel"><div class=hub-stat-title><span class="hub-art hub-star" aria-hidden=true></span><div><h3>All-time points</h3></div></div><div class=hub-number>'+ (stats(allLog())[2]+lifetimeParagraphPoints()+cw.total).toLocaleString('en-AU')+'</div><button class=hub-text-button onclick="openMyAchievements()">View certificates <span>›</span></button></section>';
+ return '<section class="hub-panel hub-points-panel"><div class=hub-stat-title>'+hubTaskIcon('practice')+'<h3>All-time points</h3></div><div class=hub-number>'+ (stats(allLog())[2]+lifetimeParagraphPoints()+cw.total).toLocaleString('en-AU')+'</div><button type=button class=hub-text-button onclick="openMyAchievements()">View certificates <span aria-hidden=true>›</span></button></section>';
 }
 function hubHero(){
  const first=String(live.name||'').trim().split(/\s+/)[0]||'writer';
@@ -242,7 +258,7 @@ function hubShowcase(show){
 }
 function cwHub(){
  const data=cw.data,p=data?.progress,current=data?.tasks.find(t=>t.current),posts=data?.posts||[],show=data?.showcased||[],ann=posts.filter(x=>x.kind==='announcement'),events=posts.filter(x=>x.kind==='event'),writers=show.filter(x=>x.writer);
- return '<div class=hub-layout>'+cwStatus()+(data?.tasks.filter(t=>t.work?.returned?.unread).map(t=>'<section class=cw-return-notice><div><b>Your writing has been marked!</b><small>'+cwE(t.title)+'</small></div>'+btn('View feedback','cwOpenReturned('+t.id+')','blue')+'</section>').join('')||'')+hubHero()+hubPublications()+'<div class=hub-feature-grid>'+hubRecognition(writers)+hubChallenge(current)+'</div><div class=hub-section-head><h2>My progress</h2></div><div class=hub-stat-grid>'+cwTrifecta(p)+hubStreak(p)+hubPoints()+'</div><div class=hub-community-grid>'+hubEvents(events)+hubAnnouncements(ann)+'</div>'+hubShowcase(show.filter(w=>w.showcase))+'</div>';
+ return '<div class=hub-layout>'+cwStatus()+(data?.tasks.filter(t=>t.work?.returned?.unread).map(t=>'<section class=cw-return-notice><div><b>Your writing has been marked!</b><small>'+cwE(t.title)+'</small></div>'+btn('View feedback','cwOpenReturned('+t.id+')','blue')+'</section>').join('')||'')+hubHero()+hubPublications()+'<div class=hub-feature-grid>'+hubRecognition(writers)+hubChallenge(current)+'</div><div class=hub-section-head><h2>My achievements</h2><button type=button class=hub-text-button onclick="openMyAchievements()">My badge collection <span aria-hidden=true>›</span></button></div><div class=hub-stat-grid>'+cwTrifecta(p)+hubStreak(p)+hubPoints()+'</div><div class=hub-community-grid>'+hubEvents(events)+hubAnnouncements(ann)+'</div>'+hubShowcase(show.filter(w=>w.showcase))+'</div>';
 }
 function cwKey(id){return 'skillsChallenge:'+live.uid+':'+id}
 function cwPersist(draft){try{localStorage.setItem(cwKey(draft.id),JSON.stringify({revision:draft.revision,body:draft.body,marks:draft.marks}))}catch{}}

@@ -1326,7 +1326,13 @@ function renderParagraph(){
 }
 
 
-const studentAwardTypes=[{name:'Practice Champion',symbol:'★',color:'#b78930'},{name:'Precision Writer',symbol:'◎',color:'#b78930'},{name:'Most Improved',symbol:'↗',color:'#2455c5'},{name:'Paragraph Master',symbol:'✎',color:'#2455c5'},{name:'Weekly Trifecta',symbol:'★',color:'#2455c5'}];
+const studentAwardTypes=[
+ {name:'Practice Champion',key:'practice',goal:'Complete 50 answers in a week.'},
+ {name:'Precision Writer',key:'precision',goal:'Reach 90% accuracy with at least 20 answers in a week.'},
+ {name:'Most Improved',key:'improved',goal:'Improve by 10 percentage points across two consecutive weeks, with 20 or more answers each week.'},
+ {name:'Paragraph Master',key:'paragraph',goal:'Complete 3 paragraphs in a week.'},
+ {name:'Weekly Trifecta',label:'Weekly Writing Champion',key:'weekly',goal:'Complete 3 skill rounds, a paragraph and the Weekly Challenge in one week.'}
+];
 let myAwards=null,myAwardsError='',myAwardsBusy=false,myAwardsSequence=0,myWeeklyEmails=true,myWeeklyPreferenceBusy=false,myWeeklyPreferenceMessage='';
 function viewAchievementPDF(id){
  if(Number.isSafeInteger(id)&&id>0)window.open('/api/certificate/'+id+'.pdf','_blank','noopener');
@@ -1353,9 +1359,10 @@ function renderMyAchievements(){
  if(myAwardsBusy)return top+'<p role=status>Loading your achievements…</p>';
  if(myAwardsError)return top+'<p role=alert>'+e(myAwardsError)+'</p>';
  const preferences='<section class=box style="margin-top:20px"><h3>Weekly emails</h3><label><input type="checkbox" '+(myWeeklyEmails?'checked ':'')+(myWeeklyPreferenceBusy?'disabled ':'')+'onchange="setMyWeeklyEmails(this.checked)"> Receive weekly writing reports</label><p role="status">'+e(myWeeklyPreferenceMessage)+'</p></section>';
- const counts=studentAwardTypes.map(a=>'<div class="achievement-count">'+awardRibbon(a.symbol,a.color)+'<strong>'+awards.filter(x=>x.name===a.name).length+'</strong><span>'+e(a.name)+'</span></div>').join('');
+ const unlocked=studentAwardTypes.filter(a=>awards.some(x=>x.name===a.name)).length;
+  const counts=studentAwardTypes.map(a=>{const n=awards.filter(x=>x.name===a.name).length;return '<div class="achievement-count reward-collection-item">'+rewardBadge(a.key,n>0)+'<h3>'+e(a.label||a.name)+'</h3><span class="reward-earned-count'+(n?' earned':'')+'">'+(n?n+' earned':'Not earned yet')+'</span><p>'+e(a.goal)+'</p></div>'}).join('');
  const cards=awards.map(a=>'<article class="achievement-record"><div class="achievement-ribbon">'+awardRibbon(a.symbol,a.color)+'</div><div class="achievement-info"><h3>'+e(a.name)+'</h3><p>'+e(a.detail)+'</p><small>'+e(a.dates)+'</small><div class="achievement-actions"><button type="button" onclick="viewAchievementPDF('+a.id+')">View / print</button><a href="/api/certificate/'+a.id+'.pdf?download=1">Download PDF</a></div></div></article>').join('');
- return '<section class="my-achievements">'+top+'<div class="achievement-banner"><h3>Your certificate collection</h3><p>'+awards.length+' award'+(awards.length===1?'':'s')+' earned across all your practice levels.</p></div><div class="achievement-counts">'+counts+'</div><h2>My certificates</h2>'+(cards?'<div class="achievement-records">'+cards+'</div>':'<div class="achievement-empty"><h3>Your first award awaits!</h3><p>Complete 50 answers, achieve 90% accuracy with at least 20 answers, improve by 10 percentage points across two qualifying weeks, or complete three paragraphs in a week.</p><p>New certificates are available after the Sunday 5 pm Brisbane reporting cutoff.</p>'+btn('Start practising','draw(0)','blue')+'</div>')+preferences+'</section>';
+ return '<section class="my-achievements">'+top+'<div class="reward-collection-heading"><div><h2>My badge collection</h2><p>Badges are added to your collection with your weekly certificates.</p></div><strong>'+unlocked+' of '+studentAwardTypes.length+' unlocked</strong></div><div class="achievement-counts reward-collection">'+counts+'</div><h2>My certificates</h2>'+(cards?'<div class="achievement-records">'+cards+'</div>':'<div class="achievement-empty"><h3>Your first award awaits!</h3><p>Complete 50 answers, achieve 90% accuracy with at least 20 answers, improve by 10 percentage points across two qualifying weeks, or complete three paragraphs in a week.</p><p>New certificates are available after the Sunday 5 pm Brisbane reporting cutoff.</p>'+btn('Start practising','draw(0)','blue')+'</div>')+preferences+'</section>';
 }
 
 function renderDashboard(run, done, points, accuracy) {
