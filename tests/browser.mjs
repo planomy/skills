@@ -310,6 +310,19 @@ try{
  const authorPanel=student.locator('#st-author-skills'),coverPanel=student.locator('#st-book-cover')
  assert.equal(await authorPanel.getAttribute('open'),null)
  assert.equal(await coverPanel.getAttribute('open'),null)
+ // Geometry regression: global aside styling must not place the tools below
+ // the editor. The desktop/laptop split is approximately 70:30.
+ const studioSplit=()=>{const paper=document.querySelector('#studio-root .st-paper').getBoundingClientRect(),side=document.querySelector('#studio-root .st-sidebar').getBoundingClientRect(),css=getComputedStyle(document.querySelector('#studio-root .st-sidebar'));return {paperX:paper.x,paperRight:paper.right,paperY:paper.y,paperWidth:paper.width,sideX:side.x,sideY:side.y,sideBottom:side.bottom,sideWidth:side.width,position:css.position,background:css.backgroundColor}}
+ for(const width of [1366,1024]){
+  await student.setViewportSize({width,height:850})
+  await evalPage(student,()=>window.scrollTo(0,0))
+  const split=await evalPage(student,studioSplit)
+  assert.ok(split.sideX>=split.paperRight&&Math.abs(split.paperY-split.sideY)<2,'Writing tools must be beside the paper')
+  assert.ok(Math.abs(split.sideWidth/(split.paperWidth+split.sideWidth)-.30)<.04,'Approximately 70:30 studio split')
+  assert.equal(split.position,'sticky')
+  assert.equal(split.background,'rgba(0, 0, 0, 0)')
+ }
+ await student.setViewportSize({width:1366,height:850})
  const unchangedDraft=await student.locator('#st-body').inputValue()
  await authorPanel.locator('summary').first().click()
  assert.equal(await authorPanel.getAttribute('open'),'')
@@ -319,6 +332,9 @@ try{
  assert.equal(await student.locator('#st-body').inputValue(),unchangedDraft)
  assert.equal(await student.locator('dialog[open]').count(),0)
  await student.setViewportSize({width:390,height:844})
+ const mobileSplit=await evalPage(student,studioSplit)
+ assert.ok(Math.abs(mobileSplit.paperX-mobileSplit.sideX)<2&&mobileSplit.sideBottom<=mobileSplit.paperY,'Mobile tools stack above the writing area')
+ assert.equal(mobileSplit.position,'static')
  assert.equal(await authorPanel.locator('summary').first().isVisible(),true)
  assert.equal(await evalPage(student,()=>document.documentElement.scrollWidth<=innerWidth),true)
  await student.setViewportSize({width:1366,height:850})
