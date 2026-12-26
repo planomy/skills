@@ -16,7 +16,7 @@ const partial=render({...p,current:{rounds:3,paragraphs:1,submitted:false,trifec
 assert.match(partial,/1 more goal to earn/);assert.match(partial,/aria-valuenow=2/);assert.match(partial,/Open weekly challenge/);assert.match(partial,/1 more week until your next bonus/);
 const done=render({...p,current:{rounds:3,paragraphs:1,submitted:true,trifecta:true},streak:2,best:2});
 assert.match(done,/Badge earned this week/);assert.match(done,/is-earned/);assert.match(done,/You earned your badge and 150 bonus points/);assert.doesNotMatch(done,/hub-next-action/);
-const no=render({...p,current:null});assert.match(no,/when a Weekly Challenge opens/);assert.doesNotMatch(no,/hub-badge-task"/);
+const no=render({...p,current:null});assert.match(no,/when a Weekly Challenge opens/);assert.doesNotMatch(no,/aria-label="Weekly badge goals completed"/);for(const destination of ['Skills','Paragraphs','Weekly Challenge'])assert.ok(no.includes('aria-label="Go to '+destination+'"'));
 assert.match(render(undefined),/Progress unavailable/);
 assert.match(render({...p,streak:10,best:10}),/All streak milestones achieved/);
 const awardHtml=vm.runInContext("myAwards=[{id:1,name:'Weekly Trifecta',detail:'Weekly goals',dates:'1 Dec'},{id:2,name:'Practice Champion',detail:'50 answers',dates:'1 Dec'}];renderMyAchievements()",context);
