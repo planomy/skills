@@ -10,7 +10,7 @@ db.exec("CREATE TABLE students(id INTEGER PRIMARY KEY,name TEXT,username TEXT,ye
 const insert=db.prepare('INSERT INTO students VALUES(?,?,?,?,1,0,?,NULL)');insert.run(1,'Alison','a',7,'{}');insert.run(2,'Ben','b',5,'{}')
 const day=86400000,now=Date.parse('2026-12-23T02:00:00Z'),q=db.prepare('INSERT INTO challenge_work VALUES(?,?,?,?)')
 q.run(1,1,now-2*day,1);q.run(1,2,now-11*day,1);q.run(1,3,null,1);q.run(1,4,now+day,1);q.run(2,1,now-2*day,0)
-createStudio(db)
+const studio=createStudio(db)
 const publication=db.prepare('INSERT INTO studio_works(student,genre,theme,status,updated_at,published_at) VALUES(?,?,?,?,?,?)')
 publication.run(1,'Adventure','forest','published',now-2*day,now-2*day)
 publication.run(1,'Adventure','forest','published',now-11*day,now-11*day)
@@ -43,7 +43,14 @@ pendingChallenge.run(14,now,null,0) // archived challenge (not in active challen
 db.prepare("INSERT INTO studio_profiles(student,status,updated_at) VALUES(1,'pending',?)").run(now)
 vm.runInContext(cut(server,'function adminWaitingCounts','function report'),serverCtx)
 const waiting=JSON.parse(JSON.stringify(vm.runInContext('adminWaitingCounts()',serverCtx)))
-assert.deepEqual(waiting,{at:now,menu:{8:5},challenges:1,publications:3,profiles:1})
+assert.deepEqual(waiting,{at:now,menu:{8:5},challenges:1,publications:3,profiles:1,penNames:0})
+// A real student request adds one actionable pen-name item, independently of profiles.
+const pen=studio.studentAction({action:'pen-name-submit',name:'Story Weaver',revision:0,acknowledged:true},{id:1}).penName
+const withPen=JSON.parse(JSON.stringify(vm.runInContext('adminWaitingCounts()',serverCtx)))
+assert.deepEqual(withPen,{at:now,menu:{8:6},challenges:1,publications:3,profiles:1,penNames:1})
+studio.adminAction({action:'pen-name-return',id:1,revision:pen.revision,note:'Please choose another.'})
+assert.equal(vm.runInContext('adminWaitingCounts().penNames',serverCtx),0)
+assert.equal(vm.runInContext('adminWaitingCounts().menu[8]',serverCtx),5)
 db.exec("UPDATE challenge_work SET returned_at=1 WHERE challenge=10; UPDATE studio_profiles SET status='published'; UPDATE studio_works SET status='draft' WHERE status='pending'; UPDATE studio_chapters SET status='draft';")
 assert.equal(vm.runInContext('adminWaitingCounts().menu[8]',serverCtx),0)
 
