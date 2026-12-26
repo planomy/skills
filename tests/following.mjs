@@ -20,11 +20,17 @@ const root=publish(pending('First story'))
 const alias=u(1,'list').alias
 assert.deepEqual(f(2,'view').items,[])
 assert.equal(f(2,'view').emailMode,'none')
+f(1,'email',{mode:'instant'})
 assert.throws(()=>f(1,'set',{id:root.id,enabled:true}),e=>e.status===400)
 assert.throws(()=>f(2,'set',{id:999,enabled:true}),e=>e.status===404)
 assert.equal(f(2,'set',{id:root.id,enabled:true}).isFollowing,true)
 assert.deepEqual(f(2,'set',{id:root.id,enabled:true}).following,[alias])
 assert.deepEqual(f(2,'view').items,[]) // no retroactive alert
+let authorInbox=f(1,'view');assert.equal(authorInbox.unread,1);assert.equal(authorInbox.items.length,1)
+const anon=authorInbox.items[0];assert.deepEqual(Object.keys(anon).sort(),['created','id','kind','read']);assert.equal(anon.kind,'follower')
+assert.throws(()=>f(3,'read',{kind:'follower',id:anon.id}),e=>e.status===404)
+assert.equal(f(1,'read',{kind:'follower',id:anon.id}).unread,0)
+await follows.tick();assert.equal(sent.length,0) // even the author's instant email preference cannot email follower alerts
 assert.equal(follows.profile(2,root.id).following,true)
 assert.equal(follows.profile(1,root.id).canFollow,false)
 assert.equal(u(2,'following').works[0].id,root.id)
@@ -72,22 +78,28 @@ assert.deepEqual(f(2,'view').items,[])
 publish(pending('After unfollow'))
 assert.equal(f(2,'view').unread,0);assert.deepEqual(u(2,'following').works,[])
 assert.equal(f(2,'set',{id:root.id,enabled:true}).unread,0)
+authorInbox=f(1,'view');assert.equal(authorInbox.items.filter(n=>n.kind==='follower').length,1);assert.equal(authorInbox.unread,0)
+// Backfill existing follows during startup without duplicating read notices.
+const restarted=createFollowing(db,{clock:()=>now});assert.equal(restarted.list(1).items.filter(n=>n.kind==='follower').length,1);assert.equal(restarted.unread(1),0)
+f(3,'set',{id:root.id,enabled:true});assert.equal(f(1,'view').unread,1);assert.equal(f(1,'read-all').unread,0);f(3,'unfollow',{alias})
 // Paused authors and readers cannot generate new visible alerts or email delivery.
 db.prepare('UPDATE students SET paused=1 WHERE id=1').run()
 assert.deepEqual(u(2,'following').works,[]);assert.equal(f(2,'view').unread,0)
 db.close()
+const legacy=new DatabaseSync(':memory:');legacy.exec("CREATE TABLE students(id INTEGER PRIMARY KEY,name TEXT,email TEXT,verified INTEGER,paused INTEGER); INSERT INTO students VALUES(1,'Author','a@example.invalid',1,0),(2,'Reader','b@example.invalid',1,0)");createStudio(legacy);legacy.exec('CREATE TABLE studio_follows(follower INTEGER,author INTEGER,created INTEGER,PRIMARY KEY(follower,author)); INSERT INTO studio_follows VALUES(2,1,123)');const backfilled=createFollowing(legacy);assert.equal(backfilled.unread(1),1);assert.deepEqual(backfilled.list(1).items.map(n=>[n.kind,n.created]),[['follower',123]]);legacy.close();
 console.log('Following: real Studio approval, chapter alerts, access isolation, read state, private feed, instant/digest email, retry deduplication and unfollow passed')
 
 // Exercise the actual client inbox renderer and click-to-chapter workflow without a browser.
 const client=readFileSync(new URL('../backend/community.js',import.meta.url),'utf8')
 const inbox=client.slice(client.indexOf('let publicationUnread=0;'),client.indexOf('function studentShell(v){'))
-const clickData={unread:1,following:['Ink-F00BA1'],emailAvailable:true,emailMode:'none',items:[{id:9,workId:70,created:1,read:false,author:'Ink-F00BA1',title:'Nightfall',chapter:2,chapterTitle:'The door'}]}
+const clickData={unread:2,following:['Ink-F00BA1'],emailAvailable:true,emailMode:'none',items:[{kind:'follower',id:9,created:2,read:false},{kind:'publication',id:9,workId:70,created:1,read:false,author:'Ink-F00BA1',title:'Nightfall',chapter:2,chapterTitle:'The door'}]}
 let opened=null,called=null
 const ctx=vm.createContext({cwE:v=>String(v),cwDate:()=> 'Today',rewardIcon:()=>'',document:{querySelector:()=>null},mode:'notifications',draw:()=>{},request:async(action,extra)=>{called={action,extra};return {...clickData,unread:0,items:clickData.items.map(n=>({...n,read:true}))}},openDiscover:(id,chapter)=>opened=[id,chapter]})
 vm.runInContext(inbox,ctx);ctx.clickData=clickData
 const rendered=vm.runInContext('followApply(clickData);renderNotifications()',ctx)
-assert.match(rendered,/Ink-F00BA1 published Chapter 2/);assert.match(rendered,/publication-notice-row unread/);assert.match(rendered,/In-app only/);assert.match(rendered,/Weekly email digest/)
+assert.match(rendered,/You’ve gained a new follower!/);assert.match(rendered,/Ink-F00BA1 published Chapter 2/);assert.match(rendered,/publication-notice-row unread/);assert.match(rendered,/In-app only/);assert.match(rendered,/Weekly email digest/)
 await vm.runInContext('openPublicationNotice(9)',ctx)
 assert.equal(called.action,'following');assert.equal(called.extra.action,'read');assert.equal(called.extra.id,9);assert.deepEqual(opened,[70,2])
 assert.doesNotMatch(vm.runInContext('renderNotifications()',ctx),/publication-notice-row unread/)
+opened=null;await vm.runInContext('openFollowerNotice(9)',ctx);assert.equal(called.extra.kind,'follower');assert.equal(called.extra.id,9);assert.equal(opened,null)
 console.log('Client notification rendering and chapter deep-link passed')

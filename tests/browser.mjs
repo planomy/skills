@@ -459,6 +459,16 @@ try{
  assert.equal(await follower.locator('.dc-book').count(),1)
  await follower.getByRole('button',{name:'Notifications',exact:true}).click()
  await follower.getByText('No new writing from followed authors yet.',{exact:true}).waitFor()
+ // The author is encouraged, without learning the reader's name or email.
+ await student.getByRole('button',{name:'Notifications',exact:true}).click()
+ const followerNotice=student.locator('.follower-notice').filter({hasText:'You’ve gained a new follower!'})
+ await followerNotice.waitFor()
+ assert.equal(await student.locator('[data-publication-nav] .ss-notice-count').innerText(),'1')
+ assert.doesNotMatch(await followerNotice.innerText(),/Reading Fixture|reader-fixture@example.invalid/)
+ await followerNotice.click()
+ await student.locator('.follower-notice:not(.unread)').waitFor()
+ assert.equal(await student.locator('[data-publication-nav] .ss-notice-count').count(),0)
+
  // Add chapters to an existing published story, including a name for Chapter 1.
  await student.getByRole('button',{name:'My Studio',exact:true}).click()
  await student.locator('.st-card').filter({hasText:'The Lantern'}).click()

@@ -1,4 +1,4 @@
-// Private follows and publication notices. Only moderated Studio publications create events.
+// Private follows, anonymous follower alerts, and moderated publication notifications.
 import {nextSundayCutoff} from './weekly.mjs'
 const WEEK=7*86400000
 const validId=x=>Number.isSafeInteger(x)&&x>0
@@ -8,6 +8,12 @@ export function createFollowing(db,{clock=Date.now,ready=()=>false,send=async()=
  db.exec(`
  CREATE TABLE IF NOT EXISTS studio_follows(follower INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,author INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,created INTEGER NOT NULL,PRIMARY KEY(follower,author),CHECK(follower!=author));
  CREATE INDEX IF NOT EXISTS studio_follows_author ON studio_follows(author);
+ -- Keep one private alert per reader/author pair, even after unfollowing and re-following.
+ CREATE TABLE IF NOT EXISTS studio_follower_notices(id INTEGER PRIMARY KEY AUTOINCREMENT,author INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,follower INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,created INTEGER NOT NULL,read_at INTEGER,UNIQUE(author,follower));
+ CREATE INDEX IF NOT EXISTS studio_follower_notices_author ON studio_follower_notices(author,created DESC);
+ INSERT OR IGNORE INTO studio_follower_notices(author,follower,created) SELECT author,follower,created FROM studio_follows;
+ CREATE TRIGGER IF NOT EXISTS studio_notify_new_follower AFTER INSERT ON studio_follows
+ BEGIN INSERT OR IGNORE INTO studio_follower_notices(author,follower,created) VALUES(NEW.author,NEW.follower,NEW.created); END;
  CREATE TABLE IF NOT EXISTS studio_notice_preferences(student INTEGER PRIMARY KEY REFERENCES students(id) ON DELETE CASCADE,mode TEXT NOT NULL CHECK(mode IN ('none','instant','digest')));
  CREATE TABLE IF NOT EXISTS studio_notices(id INTEGER PRIMARY KEY AUTOINCREMENT,follower INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,author INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,work INTEGER NOT NULL,chapter INTEGER NOT NULL DEFAULT 0,created INTEGER NOT NULL,read_at INTEGER,mail_mode TEXT NOT NULL DEFAULT 'none',mail_batch INTEGER,UNIQUE(follower,work,chapter));
  CREATE INDEX IF NOT EXISTS studio_notices_inbox ON studio_notices(follower,created DESC);
@@ -35,7 +41,9 @@ export function createFollowing(db,{clock=Date.now,ready=()=>false,send=async()=
  LEFT JOIN studio_chapters c ON c.id=n.chapter AND c.work=w.id
  WHERE (n.chapter=0 OR c.status='published')`
  const modeFor=uid=>sql('SELECT mode FROM studio_notice_preferences WHERE student=?').get(uid)?.mode||'none'
- function unread(uid){return sql('SELECT count(*) n '+visible+' AND n.follower=? AND n.read_at IS NULL').get(uid).n}
+ // The reader's identity is used only to suppress duplicate alerts, never returned to the author.
+ const visibleFollowers='FROM studio_follower_notices n JOIN studio_follows f ON f.author=n.author AND f.follower=n.follower'
+ function unread(uid){return sql('SELECT count(*) n '+visible+' AND n.follower=? AND n.read_at IS NULL').get(uid).n+sql('SELECT count(*) n '+visibleFollowers+' WHERE n.author=? AND n.read_at IS NULL').get(uid).n}
  function following(uid){return sql('SELECT a.alias FROM studio_follows f JOIN studio_aliases a ON a.student=f.author WHERE f.follower=? ORDER BY a.alias').all(uid).map(r=>r.alias)}
  function profile(uid,id){
   const w=sql("SELECT w.student,a.alias FROM studio_works w JOIN students s ON s.id=w.student JOIN studio_aliases a ON a.student=w.student WHERE w.id=? AND w.status='published' AND s.verified=1 AND s.paused=0").get(id)
@@ -44,7 +52,9 @@ export function createFollowing(db,{clock=Date.now,ready=()=>false,send=async()=
  }
  function list(uid){
   const items=sql('SELECT n.id,n.work,n.created,n.read_at,a.alias,w.title,CASE WHEN n.chapter=0 THEN NULL ELSE c.position END chapter,CASE WHEN n.chapter=0 THEN NULL ELSE c.title END chapter_title '+visible+' AND n.follower=? ORDER BY n.created DESC,n.id DESC LIMIT 100').all(uid)
-  return {items:items.map(r=>({id:r.id,workId:r.work,created:r.created,read: r.read_at!==null,author:r.alias,title:r.title,chapter:r.chapter,chapterTitle:r.chapter_title})),unread:unread(uid),following:following(uid),emailMode:modeFor(uid),emailAvailable:!!ready()}
+  const readerNotices=sql('SELECT n.id,n.created,n.read_at '+visibleFollowers+' WHERE n.author=? ORDER BY n.created DESC,n.id DESC LIMIT 100').all(uid)
+  const all=items.map(r=>({kind:'publication',id:r.id,workId:r.work,created:r.created,read:r.read_at!==null,author:r.alias,title:r.title,chapter:r.chapter,chapterTitle:r.chapter_title})).concat(readerNotices.map(r=>({kind:'follower',id:r.id,created:r.created,read:r.read_at!==null})))
+  return {items:all.sort((a,b)=>b.created-a.created||b.id-a.id).slice(0,100),unread:unread(uid),following:following(uid),emailMode:modeFor(uid),emailAvailable:!!ready()}
  }
  function remove(uid,author){
   db.exec('BEGIN')
@@ -68,10 +78,15 @@ export function createFollowing(db,{clock=Date.now,ready=()=>false,send=async()=
    }
    case 'read':{
     check(validId(b.id),'Notification not found.',404)
+    if(b.kind==='follower'){
+     const n=sql('SELECT n.id '+visibleFollowers+' WHERE n.author=? AND n.id=?').get(uid,b.id);check(n,'Notification not found.',404)
+     sql('UPDATE studio_follower_notices SET read_at=COALESCE(read_at,?) WHERE author=? AND id=?').run(clock(),uid,b.id);return list(uid)
+    }
+    check(b.kind===undefined||b.kind==='publication','Notification not found.',404)
     const n=sql('SELECT n.id '+visible+' AND n.follower=? AND n.id=?').get(uid,b.id);check(n,'Notification not found.',404)
     sql('UPDATE studio_notices SET read_at=COALESCE(read_at,?) WHERE follower=? AND id=?').run(clock(),uid,b.id);return list(uid)
    }
-   case 'read-all':sql('UPDATE studio_notices SET read_at=COALESCE(read_at,?) WHERE follower=?').run(clock(),uid);return list(uid)
+   case 'read-all':sql('UPDATE studio_notices SET read_at=COALESCE(read_at,?) WHERE follower=?').run(clock(),uid);sql('UPDATE studio_follower_notices SET read_at=COALESCE(read_at,?) WHERE author=?').run(clock(),uid);return list(uid)
    case 'email':{
     check(modes.includes(b.mode),'Invalid alert preference.')
     check(b.mode==='none'||ready(),'Email alerts are currently unavailable.',503)

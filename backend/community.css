@@ -519,3 +519,5 @@ dialog:has(.author-dialog){width:min(760px,94vw);max-width:94vw;max-height:88vh;
 .ss-brand .ss-brand-tagline{display:block;color:#d5e9ff;font-size:clamp(11px,.85vw,13px);font-weight:550;letter-spacing:0;line-height:1.3;text-align:center;margin:0 0 7px}
 .ss-mobile-brand .ss-brand-tagline{display:block;color:#d5e9ff;font-size:9px;font-weight:550;line-height:1.15;letter-spacing:0;text-align:center;margin:0 0 2px}
 .hub-welcome h1{max-width:100%;line-height:1.12}
+
+.follower-notice-icon{background:#2e817d;color:#fff}
