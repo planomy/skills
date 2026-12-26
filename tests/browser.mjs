@@ -752,10 +752,25 @@ try{
  await student.getByRole('button',{name:'Notifications',exact:true}).click()
  const followerNotice=student.locator('.follower-notice').filter({hasText:'You’ve gained a new follower!'})
  await followerNotice.waitFor()
- assert.equal(await student.locator('[data-publication-nav] .ss-notice-count').innerText(),'1')
+ const feedbackNotice=student.locator('.feedback-notice.unread').filter({hasText:'The Lantern'})
+ await feedbackNotice.waitFor()
+ // The emoji and fixed phrase coalesce into one encouragement card, even
+ // though the same reader also triggered an independent follower alert.
+ assert.equal(await student.locator('.feedback-notice').count(),1)
+ assert.equal(await student.locator('[data-publication-nav] .ss-notice-count').innerText(),'2')
+ assert.match(await feedbackNotice.innerText(),/❤️/)
+ assert.match(await feedbackNotice.innerText(),/I’d love to read more/)
+ assert.doesNotMatch(await feedbackNotice.innerText(),/Reading Fixture|reader-fixture@example.invalid/)
  assert.doesNotMatch(await followerNotice.innerText(),/Reading Fixture|reader-fixture@example.invalid/)
  await followerNotice.click()
  await student.locator('.follower-notice:not(.unread)').waitFor()
+ assert.equal(await student.locator('[data-publication-nav] .ss-notice-count').innerText(),'1')
+ await feedbackNotice.click()
+ await student.locator('#dc-reader-title').waitFor()
+ assert.equal(await student.locator('#dc-reader-title').innerText(),'The Lantern')
+ assert.equal(await student.locator('.dc-feedback').count(),0)
+ await student.getByRole('button',{name:'Notifications',exact:true}).click()
+ await student.locator('.feedback-notice:not(.unread)').waitFor()
  assert.equal(await student.locator('[data-publication-nav] .ss-notice-count').count(),0)
 
  // Add chapters to an existing published story, including a name for Chapter 1.
