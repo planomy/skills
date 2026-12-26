@@ -114,7 +114,7 @@ const ssInitials=n=>String(n||'').trim().split(/\s+/).slice(0,2).map(s=>s[0]||''
 // Private author notifications; sidebar count is refreshed with existing presence responses.
 let publicationUnread=0;
 const followInbox={data:null,busy:false,error:'',seq:0};
-const followApi=(action,extra={})=>request('following',{action,...extra});
+const followApi=(action,extra={})=>request('following',{action,...extra,schema:2});
 function applyPublicationUnread(n){
  if(!Number.isSafeInteger(n)||n<0)return;
  publicationUnread=n;
@@ -147,9 +147,16 @@ async function openFeedbackNotice(id){
  if(await followInboxAction('read',{kind:'feedback',id}))openDiscover(note.workId);
 }
 function renderFeedbackNotice(n){
- const emojis=(n.reactions||[]).map(i=>discoverReactions[i]?.[0]).filter(Boolean).join(' ');
+ const emojis=(n.reactions||[]).map(i=>discoverReactions[i]?.join(' ')).filter(Boolean).join(' · ');
  const message=Number.isInteger(n.message)?discoverMessages[n.message]||'':'';
- return '<button type=button class="publication-notice-row feedback-notice'+(n.read?'':' unread')+'" onclick="openFeedbackNotice('+n.id+')"><span class=publication-notice-icon>'+rewardIcon('reader')+'</span><span class=publication-notice-copy><strong>Someone enjoyed your writing!</strong><span>'+cwE(n.title)+'</span>'+(emojis?'<span>'+cwE(emojis)+'</span>':'')+(message?'<span>'+cwE(message)+'</span>':'')+'<small>'+cwDate(n.created)+'</small></span>'+(n.read?'':'<span class=publication-unread-dot aria-label="Unread"></span>')+'<span aria-hidden=true>›</span></button>';
+ return '<button type=button class="publication-notice-row feedback-notice'+(n.read?'':' unread')+'" onclick="openFeedbackNotice('+n.id+')"><span class=publication-notice-icon>'+rewardIcon('reader')+'</span><span class=publication-notice-copy><strong>Someone left feedback on your writing!</strong><span>'+cwE(n.title)+'</span>'+(emojis?'<span>'+cwE(emojis)+'</span>':'')+(message?'<span>'+cwE(message)+'</span>':'')+'<small>'+cwDate(n.created)+'</small></span>'+(n.read?'':'<span class=publication-unread-dot aria-label="Unread"></span>')+'<span aria-hidden=true>›</span></button>';
+}
+async function openBookshelfNotice(id){
+ const note=followInbox.data?.items.find(n=>n.id===id&&n.kind==='bookshelf');if(!note||followInbox.busy)return;
+ if(await followInboxAction('read',{kind:'bookshelf',id}))openDiscover(note.workId);
+}
+function renderBookshelfNotice(n){
+ return '<button type=button class="publication-notice-row bookshelf-notice'+(n.read?'':' unread')+'" onclick="openBookshelfNotice('+n.id+')"><span class=publication-notice-icon>'+rewardIcon('book')+'</span><span class=publication-notice-copy><strong>Someone saved your writing to their bookshelf!</strong><span>'+cwE(n.title)+'</span><small>'+cwDate(n.created)+'</small></span>'+(n.read?'':'<span class=publication-unread-dot aria-label="Unread"></span>')+'<span aria-hidden="true">›</span></button>';
 }
 function openFollowerNotice(id){return followInboxAction('read',{kind:'follower',id})}
 async function openReviewNotice(id){
@@ -173,7 +180,9 @@ function renderReviewNotice(n){
 function renderNoticeRow(n){
  if(n.kind==='review')return renderReviewNotice(n);
  if(n.kind==='feedback')return renderFeedbackNotice(n);
+ if(n.kind==='bookshelf')return renderBookshelfNotice(n);
  if(n.kind==='follower')return '<button type=button class="publication-notice-row follower-notice'+(n.read?'':' unread')+'" onclick="openFollowerNotice('+n.id+')"><span class="publication-notice-icon follower-notice-icon">'+rewardIcon('reader')+'</span><span class=publication-notice-copy><strong>You’ve gained a new follower!</strong><span>Someone is looking forward to your next publication.</span><small>'+cwDate(n.created)+'</small></span>'+(n.read?'':'<span class=publication-unread-dot aria-label="Unread"></span>')+'</button>';
+ if(n.kind!=='publication'||!n.author)return '<p role=status>New notification available. Refresh Scribblab to view it.</p>';
  return '<button type=button class="publication-notice-row'+(n.read?'':' unread')+'" onclick="openPublicationNotice('+n.id+')"><span class=publication-notice-icon>'+rewardIcon('book')+'</span><span class=publication-notice-copy><strong>'+cwE(n.author)+(n.chapter?' published Chapter '+n.chapter:' published a new work')+'</strong><span>'+cwE(n.title)+(n.chapterTitle?' · '+cwE(n.chapterTitle):'')+'</span><small>'+cwDate(n.created)+'</small></span>'+(n.read?'':'<span class=publication-unread-dot aria-label="Unread"></span>')+'<span aria-hidden=true>›</span></button>';
 }
 function renderNotifications(){

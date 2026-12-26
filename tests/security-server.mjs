@@ -40,6 +40,11 @@ try{
  ok(await post('/api/manage',{uid:u.id,approve:true},admin))
  assert.equal(ok(await post('/api/admin-waiting',{},admin)).data.waiting.admissions,0)
  let student=ok(await post('/api/login',{username,password:join.password})).cookie
+ assert.equal(ok(await post('/api/following',{action:'view'},student),409).data.code,'notifications_updated')
+ ok(await post('/api/following',{action:'view',schema:2},student))
+ const currentPage=await (await fetch(origin,{headers:{Cookie:student}})).text()
+ assert.match(currentPage,/community\.js\?v=[0-9a-f]{12}/)
+
  const state={practiceBand:1,levels:{1:{log:[{id:1000350,time:Date.now(),ok:true,p:10}],rounds:{},miss:[],run:null}}}
  // The browser still supplies answer correctness. This deliberately exercises
  // current practice semantics, not a claim that the answer itself was verified.

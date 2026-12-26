@@ -485,7 +485,7 @@ const server=http.createServer(async(req,res)=>{
    if(!admin&&!active)return reply(landingPage,200,true)
    const info=admin?{admin:true,owner,adminName:teacher?.name||'Admin',adminTeacherId:teacher?.id||0,groups:visibleGroups(),roster:report(true),waiting:adminWaitingCounts(),ready:mailReady,...(owner?{backup:backupStatus()}:{})}:{name:user.name,band:Math.floor((user.year-3)/2),uid:user.id,avatar:avatars.get(user.id),state:JSON.parse(user.state),progressDelta:1,rev:user.revision,lastSaveId:sql('SELECT save_id FROM save_receipts WHERE student=? AND revision=?').get(user.id,user.revision)?.save_id||null}
    info.packs=JSON.parse(setting('packs')||'[]')
-   return reply(app.replace('<script>',()=>'<script>window.LAB='+safe(info)+';'),200,true)
+   return reply(app.replace('/backend/community.js','/backend/community.js?v='+hash(communityScript).slice(0,12)).replace('<script>',()=>'<script>window.LAB='+safe(info)+';'),200,true)
   }
   check(req.method==='POST'&&path.startsWith('/api/'),'Not found',404)
   const origin=req.headers.origin
@@ -513,6 +513,8 @@ const server=http.createServer(async(req,res)=>{
   }
   if(path==='/api/following'){
    check(active,'Student access required',403)
+   // Do not let an older open tab mislabel new kinds as publication notices.
+   check(b.schema===2,'Scribblab has been updated. Refresh the page to see your notifications.',409,'notifications_updated')
    return reply(following.action(user.id,b))
   }
   if(path==='/api/community'){
