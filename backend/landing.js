@@ -227,6 +227,24 @@
   if(!reduced){drawSmoke(ctx,effects,time);drawFlasks(ctx,effects,time);drawRoach(ctx,effects.roach,time);}
   for(const page of simulation.pages.slice().sort((a,b)=>a.z-b.z))drawPage(ctx,page,time);
  }
+ // Let the lore drift by slowly without making the reader chase moving text.
+ function mountLore(){
+  const lore=document.querySelector('.landing-lore');if(!lore)return;
+  const motion=matchMedia('(prefers-reduced-motion: reduce)');
+  let delay=3500,manual=false,hover=false;
+  lore.addEventListener('pointerenter',e=>{if(e.pointerType!=='touch')hover=true});
+  lore.addEventListener('pointerleave',()=>{hover=false});
+  // A deliberate touch, wheel or keyboard interaction gives control to the reader.
+  for(const event of ['pointerdown','wheel','keydown'])lore.addEventListener(event,()=>{manual=true},{passive:true});
+  setInterval(()=>{
+   if(manual||hover||motion.matches||document.hidden||lore.contains(document.activeElement))return;
+   const end=lore.scrollHeight-lore.clientHeight;if(end<=0)return;
+   if(delay>0){delay-=150;return}
+   if(lore.scrollTop>=end-1){lore.scrollTop=0;delay=3500;return}
+   lore.scrollTop=Math.min(end,lore.scrollTop+1);
+   if(lore.scrollTop>=end-1)delay=6500;
+  },150);
+ }
  function mount(){
   const canvas=document.querySelector('.lab-animation'),scene=document.querySelector('.lab-scene');
   if(!canvas||!scene)return;
@@ -268,5 +286,5 @@
   resize();resume();
  }
  if(typeof module!=='undefined'&&module.exports)module.exports={createSimulation,paint,W,H};
- if(typeof document!=='undefined')mount();
+ if(typeof document!=='undefined'){mountLore();mount()}
 })();
