@@ -241,7 +241,7 @@ function studentShell(v){
  const first=String(live.name||'').trim().split(/\s+/)[0]||'Student';
  if((typeof deskEnabled==='function'&&deskEnabled())){
   deskShell(v,points,first,notices);
-  if(v==='discover')m.innerHTML=renderDiscover();
+  if(v==='discover'){m.innerHTML=renderDiscover();discoverSyncShelfControls()}
   if(v==='studio')m.innerHTML=studioView();
   if(v==='notifications')m.innerHTML=renderNotifications();
   return
@@ -259,7 +259,7 @@ function studentShell(v){
  }
  const portrait=live.avatar?avatarCanvas(live.avatar,'',192):cwE(ssInitials(live.name));
  document.querySelector('header').innerHTML='<div class=ss-header-title><span class=ss-mobile-brand><img class="brand-wordmark" src="/assets/scribblab-brand-v3.png" alt="scribblab — Imaginations running wild." width="768" height="256"></span><div class=ss-header-profile><button type=button class=ss-profile-avatar aria-label="Edit my avatar" onclick="ssNavigate(\'avatar\')">'+portrait+'</button><div class=ss-profile-info><strong title="'+cwE(live.name)+'">'+cwE(first)+'</strong><span class=ss-profile-points><span class=ss-points-coin aria-hidden=true>★</span> '+points.toLocaleString('en-AU')+' points</span></div></div></div><div class=ss-user>'+'<span id=save-status class=save-status role=status aria-live=polite></span>'+btn('Try writing desk','deskSetEnabled(true)')+btn('Log out','logout()')+'</div>';
- if(v==='discover')m.innerHTML=renderDiscover();
+ if(v==='discover'){m.innerHTML=renderDiscover();discoverSyncShelfControls()}
  if(v==='studio')m.innerHTML=studioView();
  if(v==='notifications')m.innerHTML=renderNotifications();
 }
@@ -953,6 +953,7 @@ const discoverState={genre:'All',query:'',scope:'all',book:null,gems:[],feedback
 function discoverInstallStyle(){
  if(document.getElementById('discover-style'))return;
  const style=document.createElement('style');style.id='discover-style';style.textContent=DISCOVER_CSS+'\n'+DISCOVER_CSS.replaceAll('#dc-root','.desk-project-panel')+'\n'+DISCOVER_CSS.split('\n').filter(line=>/^#dc-root \.dc-[a-z]+\{--dc-accent:/.test(line)).map(line=>line.replace('#dc-root','.hub-books')).join('\n');document.head.append(style);
+ window.addEventListener('resize',discoverSyncShelfControls);
 }
 async function openDiscover(publicationId=null,chapterPosition=null,scope='all',fromDeskShelf=false){
  if(!live||live.admin)return;
@@ -966,7 +967,7 @@ async function openDiscover(publicationId=null,chapterPosition=null,scope='all',
  const seq=discoverState.seq=(discoverState.seq||0)+1;
  if(publicationId!==null||scope!==discoverState.scope){discoverState.genre='All';discoverState.query=''}
  discoverState.scope=publicationId!==null?'all':['following','bookshelf'].includes(scope)?scope:'all';
- discoverState.book=null;discoverState.gems=[];discoverBooks.splice(discoverSampleCount);discoverState.libraryStatus='Loading student publications…';draw('discover');window.scrollTo(0,0);
+ discoverState.book=null;discoverState.gems=[];discoverState.shelfOffsets=[];discoverBooks.splice(discoverSampleCount);discoverState.libraryStatus='Loading student publications…';draw('discover');window.scrollTo(0,0);
  try{
   const result=await studioApi(discoverState.scope==='bookshelf'?'bookshelf':discoverState.scope==='following'?'following':'library');if(seq!==discoverState.seq)return;
   discoverState.gems=Array.isArray(result.hiddenGems)?result.hiddenGems.filter(Number.isSafeInteger):[];
@@ -984,31 +985,58 @@ async function openDiscover(publicationId=null,chapterPosition=null,scope='all',
 function openBookshelf(){return openDiscover(null,null,'bookshelf')}
 const studioCoverUrl=w=>'/api/studio-cover/'+Number(w.id)+'.png?v='+Number(w.revision||0);
 function discoverCover(b){if(b.coverTemplate&&typeof studioTemplateCover==='function')return studioTemplateCover(b.coverTemplate,b.title,b.author);if(!b.real&&b.sampleCover)return '<div class="dc-cover dc-upload" aria-hidden="true"><img src="'+cwE(b.sampleCover)+'" alt="" loading="lazy" decoding="async"></div>';if(b.hasCover&&Number.isSafeInteger(b.id)&&b.id>0)return '<div class="dc-cover dc-upload" aria-hidden="true"><img src="'+studioCoverUrl(b)+'" alt="" loading="lazy" decoding="async"></div>';return '<div class="dc-cover dc-'+b.theme+'" aria-hidden="true"><span class=dc-cover-symbol>'+cwE(b.symbol)+'</span><span class=dc-cover-title style="--cover-title-size:'+((b.title||'').length<=12?18:(b.title||'').length<=25?15:(b.title||'').length<=45?12:10)+'cqi">'+cwE(b.title)+'</span><span class=dc-cover-author>'+cwE(b.author)+'</span></div>'}
+// Classification uses published chapters only, or 1,000 words in a standalone piece.
+function discoverWordCount(b){return (String(b.body||'').trim().match(/\S+/gu)||[]).length}
+function discoverIsBook(b){return (b.chapterCount||1)>1||discoverWordCount(b)>=1000}
+function discoverBookLength(b){return (b.chapterCount||1)>1?b.chapterCount+' chapters':discoverWordCount(b).toLocaleString('en-AU')+' words'}
 function discoverCard(b,featured=false){
- const i=discoverBooks.indexOf(b),r=b.reading,shelf=discoverState.scope==='bookshelf'
- const card='<button type=button class=dc-book title="'+cwE(b.title)+'" onclick="discoverRead('+i+')">'+discoverCover(b)+'<span class=dc-card-info><span class=dc-card-title>'+cwE(b.title)+'</span><small>'+cwE(b.author)+' · '+cwE(b.genre)+(b.real?((b.chapterCount||1)>1?' · '+b.chapterCount+' chapters':''):' · Sample')+'</small>'+(featured&&typeof b.body==='string'?'<span class=dc-excerpt>'+cwE(b.body.split('\n\n')[0].slice(0,180))+'</span>':'')+(shelf&&r?.started?'<span class=dc-reading-note>'+cwE(r.finished?'Finished reading':r.newChapter?'New chapter available':'Continue · Chapter '+r.position+' of '+r.latestPosition)+'</span>':'')+'<span class=dc-read>'+(shelf&&r?.started&&!r.finished?'Continue reading →':'Read →')+'</span></span></button>'
+ const i=discoverBooks.indexOf(b),r=b.reading,shelf=discoverState.scope==='bookshelf',isBook=discoverIsBook(b);
+ const card='<button type=button class=dc-book title="'+cwE(b.title)+'" aria-label="'+cwE('Read '+b.title+' by '+b.author)+'" onclick="discoverRead('+i+')">'+discoverCover(b)+'<span class=dc-card-info><span class=dc-card-title>'+cwE(b.title)+'</span><span class=dc-card-author>'+cwE(b.author)+'</span><small>'+cwE(b.genre)+(!b.real?' · Sample':'')+(isBook?' · '+cwE(discoverBookLength(b)):'')+'</small>'+(featured&&typeof b.body==='string'?'<span class=dc-excerpt>'+cwE(b.body.split('\n\n')[0].slice(0,180))+'</span>':'')+(shelf&&r?.started?'<span class=dc-reading-note>'+cwE(r.finished?'Finished reading':r.newChapter?'New chapter available':'Continue · Chapter '+r.position+' of '+r.latestPosition)+'</span>':'')+'<span class=dc-read>'+(shelf&&r?.started&&!r.finished?'Continue reading →':'Read →')+'</span></span></button>'
  if(!b.real||!r)return card
- return '<div class=dc-book-wrap>'+card+'<div class=dc-card-actions><button type=button class=dc-save-book aria-pressed="'+!!r.saved+'" aria-label="'+(r.saved?'Remove bookmark for ':'Save to bookshelf: ')+cwE(b.title)+'" onclick="discoverChangeReading('+i+',\'reader-bookmark\',{enabled:'+(!r.saved)+'})">'+(r.saved?'✓ Saved':'Save to bookshelf')+'</button>'+(shelf?'<button type=button class=dc-remove-book aria-label="Remove '+cwE(b.title)+' from bookshelf" onclick="discoverRemoveBook('+i+')">Remove</button>':'')+'</div></div>'
+ const label=(r.saved?'Remove bookmark for ':'Save to bookshelf: ')+b.title;
+ return '<div class=dc-book-wrap>'+card+'<div class=dc-card-actions><button type=button class=dc-save-book aria-pressed="'+!!r.saved+'" aria-label="'+cwE(label)+'" title="'+cwE(label)+'" onclick="discoverChangeReading('+i+',\'reader-bookmark\',{enabled:'+(!r.saved)+'})"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12v17l-6-4-6 4z"/></svg></button>'+(shelf?'<button type=button class=dc-remove-book aria-label="Remove '+cwE(b.title)+' from bookshelf" title="Remove from bookshelf" onclick="discoverRemoveBook('+i+')">×</button>':'')+'</div></div>'
 }
 function discoverShelf(title,books,highlight=false){return books.length?'<section class="dc-shelf'+(highlight?' dc-featured':'')+'"><h2>'+cwE(title)+'</h2><div class=dc-books>'+books.map(b=>discoverCard(b,highlight)).join('')+'</div></section>':''}
+function discoverBrowseShelf(title,books,key,empty=''){
+ if(!books.length&&!empty)return '';
+ return '<section class="dc-shelf dc-scroll-shelf"><div class=dc-shelf-heading><h2>'+cwE(title)+'</h2>'+(books.length>1?'<div class=dc-shelf-arrows hidden><button type=button aria-label="Previous '+key+'" onclick="discoverScrollShelf(\''+key+'\',-1)">‹</button><button type=button aria-label="More '+key+'" onclick="discoverScrollShelf(\''+key+'\',1)">›</button></div>':'')+'</div>'+(books.length?'<div id="dc-shelf-'+key+'" class=dc-books tabindex=0 role=region aria-label="'+cwE(title)+'" onscroll="discoverSyncShelfControls()">'+books.map(b=>discoverCard(b)).join('')+'</div>':'<p class=dc-shelf-empty>'+cwE(empty)+'</p>')+'</section>'
+}
+function discoverSyncShelfControls(){
+ document.querySelectorAll('#dc-root .dc-scroll-shelf').forEach(shelf=>{
+  const track=shelf.querySelector('.dc-books'),arrows=shelf.querySelector('.dc-shelf-arrows');
+  if(!track||!arrows)return;
+  const max=track.scrollWidth-track.clientWidth,buttons=arrows.querySelectorAll('button');
+  if(buttons.length!==2)return;
+  arrows.hidden=max<=2;
+  buttons[0].disabled=track.scrollLeft<=2;buttons[1].disabled=track.scrollLeft>=max-2
+ })
+}
+function discoverScrollShelf(key,delta){
+ const track=document.getElementById('dc-shelf-'+key);if(!track)return;
+ track.scrollBy({left:delta*Math.max(110,track.clientWidth-120),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})
+}
 function discoverMatches(){const query=discoverState.query.trim().toLocaleLowerCase();return discoverBooks.filter(b=>(discoverState.scope==='all'||b.real)&&(discoverState.scope!=='bookshelf'||b.reading?.listed)&&(discoverState.genre==='All'||discoverState.genre===b.genre)&&(!query||[b.title,b.author,b.genre].some(s=>s.toLocaleLowerCase().includes(query))))}
 function discoverResults(){
  const list=discoverMatches();
  if(discoverState.scope==='bookshelf')return list.length?discoverShelf('Continue reading',list.filter(b=>b.reading.started&&!b.reading.finished))+discoverShelf('Want to read',list.filter(b=>!b.reading.started))+discoverShelf('Finished reading',list.filter(b=>b.reading.finished)):(discoverState.query.trim()||discoverState.genre!=='All'?'<p class=dc-empty>No matching saved books.</p>':'<section class=dc-empty><h2>Your bookshelf is empty</h2><p>Save a book in Discover or start reading one to add it here.</p><button type=button onclick="openDiscover()">Browse Discover</button></section>')
  if(discoverState.scope==='following')return list.length?discoverShelf('Authors you follow',list):'<p class=dc-empty>No matching publications from followed authors. Follow writers in Discover to build your reading list.</p>';
- if(discoverState.query.trim()||discoverState.genre!=='All')return '<p class=dc-result-count role=status>'+list.length+' publication'+(list.length===1?'':'s')+' found</p>'+(list.length?discoverShelf('Search results',list):'<p class=dc-empty>No matching publications. Try a different title, author or genre.</p>');
+ if(discoverState.query.trim()||discoverState.genre!=='All')return '<p class=dc-result-count role=status>'+list.length+' publication'+(list.length===1?'':'s')+' found</p>'+(list.length?discoverBrowseShelf('Browse books',list.filter(discoverIsBook),'books')+discoverBrowseShelf('Browse stories',list.filter(b=>!discoverIsBook(b)),'stories'):'<p class=dc-empty>No matching publications. Try a different title, author or genre.</p>');
  const selected=list.filter(b=>b.real&&b.featured),featured=selected.length?selected:list.filter(b=>!b.real&&b.featured),
   gems=discoverState.gems.map(id=>list.find(b=>b.real&&b.id===id&&!b.featured)).filter(Boolean),
   featuredSet=new Set([...featured,...gems]),browse=list.filter(b=>b.real&&!featuredSet.has(b)).concat(list.filter(b=>!b.real&&!featuredSet.has(b)));
- const highlights=discoverShelf(selected.length?'Featured publications':'Featured samples',featured,true)+discoverShelf('Hidden Gems',gems,true);
- return (highlights?'<div class=dc-highlights>'+highlights+'</div>':'')+discoverShelf('Browse publications',browse)
+ return discoverShelf('Featured stories',featured,true)+
+  discoverBrowseShelf('Browse books',list.filter(discoverIsBook),'books','No books published yet.')+
+  discoverBrowseShelf('Browse stories',browse.filter(b=>!discoverIsBook(b)),'stories')+
+  discoverShelf('Hidden Gems',gems,true)
 }
 function discoverSurprise(){const list=discoverMatches().filter(b=>b.real);if(!list.length){const status=document.getElementById('dc-library-status');if(status)status.textContent='No matching student publications yet.';return}discoverRead(discoverBooks.indexOf(list[Math.floor(Math.random()*list.length)]))}
 function discoverFilter(genre){if(!['All',...discoverBooks.map(b=>b.genre)].includes(genre))return;discoverState.genre=genre;document.querySelectorAll('#dc-root [data-dc-genre]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.dcGenre===genre)));discoverRefreshResults()}
 function discoverSearch(value){discoverState.query=value;discoverRefreshResults()}
-function discoverRefreshResults(){const el=document.getElementById('dc-results');if(el)el.innerHTML=discoverResults()}
+function discoverShelfOffsets(){return [...document.querySelectorAll('#dc-root .dc-scroll-shelf .dc-books')].map(track=>[track.id,track.scrollLeft])}
+function discoverRestoreShelfOffsets(offsets){for(const [id,left] of offsets||[]){const track=document.getElementById(id);if(track)track.scrollLeft=left}discoverSyncShelfControls()}
+function discoverRefreshResults(preserveScroll=false){const el=document.getElementById('dc-results');if(el){const offsets=preserveScroll?discoverShelfOffsets():[];el.innerHTML=discoverResults();discoverRestoreShelfOffsets(offsets)}}
 async function discoverRead(i,position=null){
- const b=discoverBooks[i];if(!b)return;discoverState.book=i;
+ const b=discoverBooks[i];if(!b)return;if(discoverState.book===null)discoverState.shelfOffsets=discoverShelfOffsets();discoverState.book=i;
  if(b.real){b.readerLoading=true;b.readerError='';b.readerChapters=null;b.readerIndex=0;b.readerFeedbackStatus=''}
  draw('discover');window.scrollTo(0,0);document.getElementById('dc-reader-title')?.focus({preventScroll:true});
  if(!b.real)return;
@@ -1037,7 +1065,7 @@ async function discoverChangeReading(i,action,extra={},redraw=true){
   b.readerBusy=false;
   if(mode==='discover'&&discoverBooks[i]===b){
    if(discoverState.book===i){if(redraw)draw('discover');else{const status=document.getElementById('dc-feedback-status');if(status)status.textContent=b.readerFeedbackStatus||''}}
-   else if(discoverState.book===null){discoverRefreshResults();const status=document.getElementById('dc-library-status');if(status)status.textContent=b.readerFeedbackStatus||''}
+   else if(discoverState.book===null){discoverRefreshResults(true);const status=document.getElementById('dc-library-status');if(status)status.textContent=b.readerFeedbackStatus||''}
   }
  }
 }
@@ -1049,7 +1077,7 @@ function discoverChapterBody(b,i){
  const navigation=list.length>1?'<div class=dc-chapter-nav><button type=button onclick="discoverChooseChapter('+i+','+(n-1)+')" '+(n===0?'disabled':'')+'>← Previous</button><label><span class=dc-chapter-label>Chapter</span><select aria-label="Choose chapter" onchange="discoverChooseChapter('+i+',Number(this.value))">'+list.map((x,j)=>'<option value="'+j+'" '+(j===n?'selected':'')+'>'+cwE(chapterLabel(x.position,x.title))+'</option>').join('')+'</select></label><button type=button onclick="discoverChooseChapter('+i+','+(n+1)+')" '+(n===list.length-1?'disabled':'')+'>Next →</button></div>':'';
  return navigation+'<div class=dc-story>'+((list.length>1&&c.title)?'<h2>'+cwE(c.title)+'</h2>':'')+c.body.split('\n\n').map(p=>'<p>'+cwE(p)+'</p>').join('')+'</div>'+(list.length>1&&n<list.length-1?'<button type=button class=dc-next-chapter onclick="discoverChooseChapter('+i+','+(n+1)+')">Next chapter →</button>':'')
 }
-function discoverBack(){const prev=discoverState.book;discoverState.book=null;draw('discover');if(prev!==null)document.querySelector('#dc-root .dc-book[onclick="discoverRead('+prev+')"]')?.focus({preventScroll:true});window.scrollTo(0,0)}
+function discoverBack(){const prev=discoverState.book;discoverState.book=null;draw('discover');discoverRestoreShelfOffsets(discoverState.shelfOffsets);if(prev!==null)document.querySelector('#dc-root .dc-book[onclick="discoverRead('+prev+')"]')?.focus({preventScroll:true});window.scrollTo(0,0)}
 function discoverFeedback(i){if(!discoverState.feedback.has(i))discoverState.feedback.set(i,{reactions:new Set(),message:null});return discoverState.feedback.get(i)}
 function discoverReact(i,r){
  if(discoverState.book!==i||!discoverReactions[r])return;const b=discoverBooks[i];

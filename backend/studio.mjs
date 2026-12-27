@@ -85,6 +85,8 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
  if(!db.prepare('PRAGMA table_info(studio_works)').all().some(c=>c.name==='cover_template'))db.exec('ALTER TABLE studio_works ADD COLUMN cover_template INTEGER')
  if(!db.prepare('PRAGMA table_info(studio_works)').all().some(c=>c.name==='featured_at'))db.exec('ALTER TABLE studio_works ADD COLUMN featured_at INTEGER')
  for(const column of ['chapter_title','public_chapter_title'])if(!db.prepare('PRAGMA table_info(studio_works)').all().some(c=>c.name===column))db.exec("ALTER TABLE studio_works ADD COLUMN "+column+" TEXT NOT NULL DEFAULT ''")
+ // Exact word count for finding longer, single-chapter publications.
+ db.function('studio_word_count',{deterministic:true},body=>words(body||''))
  const sql=q=>db.prepare(q)
  const chapterEntry=r=>({id:r.id,position:r.position,title:r.title,body:r.body,status:r.status,revision:r.revision,updatedAt:r.updated_at,publishedAt:r.published_at,note:r.note})
  const chapters=id=>sql('SELECT * FROM studio_chapters WHERE work=? ORDER BY position').all(id)
@@ -308,10 +310,16 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
   const where=id!==null?' AND w.id=?':shelf!==null?' AND EXISTS(SELECT 1 FROM studio_reader_activity x WHERE x.reader=? AND x.work=w.id AND x.listed=1)':follower!==null?' AND EXISTS(SELECT 1 FROM studio_follows f WHERE f.follower=? AND f.author=w.student)':'';
   const allDiscover=!latest&&viewer!==null&&id===null&&shelf===null&&follower===null
   const order=latest?"w.published_at DESC":(allDiscover?"w.featured_at DESC,":"")+"MAX(w.published_at,COALESCE((SELECT MAX(c.published_at) FROM studio_chapters c WHERE c.work=w.id AND c.status='published'),0)) DESC";
-  const query=sql(`SELECT w.student,w.id,w.title,${latest?'':'w.body,'}w.genre,w.theme,w.published_at,a.alias,w.cover_template,w.featured_at,w.cover IS NOT NULL AS has_cover
+  const baseQuery=`SELECT w.student,w.id,w.title,${latest?'':'w.body,'}w.genre,w.theme,w.published_at,a.alias,w.cover_template,w.featured_at,w.cover IS NOT NULL AS has_cover
     FROM studio_works w JOIN studio_aliases a ON a.student=w.student JOIN students s ON s.id=w.student
-    WHERE w.status='published' AND s.verified=1 AND s.paused=0${where} ORDER BY ${order},w.id DESC LIMIT ${latest?limit:shelf!==null?250:100}`)
+    WHERE w.status='published' AND s.verified=1 AND s.paused=0${where}`
+  // Give books their own recent-publications allowance so a busy short-story
+  // shelf cannot hide older chapter books or substantial single-chapter works.
+  const bookFilter="(EXISTS(SELECT 1 FROM studio_chapters c WHERE c.work=w.id AND c.status='published') OR (length(w.body)>=1000 AND studio_word_count(w.body)>=1000))";
+  const ordered=` ORDER BY ${order},w.id DESC LIMIT ${latest?limit:shelf!==null?250:100}`;
+  const query=sql(baseQuery+(allDiscover?' AND NOT '+bookFilter:'')+ordered)
   const rows=id!==null?query.all(id):shelf!==null?query.all(shelf):follower!==null?query.all(follower):query.all()
+  if(allDiscover)rows.push(...sql(baseQuery+' AND '+bookFilter+ordered).all())
   const hiddenGems=allDiscover?hiddenGemIds(viewer):null
   // Gems can be older than the main library's 100 most recent books.
   if(hiddenGems){
