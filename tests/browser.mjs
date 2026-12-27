@@ -191,9 +191,9 @@ try{
  assert.equal(await student.locator('.hub-points-panel, main .hub-showcase').count(),0)
  assert.equal(await student.locator('.hub-showcase-link').count(),0)
  assert.ok(await evalPage(student,()=>{const cards=Array.from(document.querySelectorAll('.hub-book'),e=>e.getBoundingClientRect().bottom);return Math.max(...cards)-Math.min(...cards)<2}))
- assert.ok(await evalPage(student,()=>document.querySelector('.hub-stat-grid').getBoundingClientRect().bottom<=innerHeight), 'Core Home cards fit at 1366×850')
+ const homeBounds=await evalPage(student,()=>({bottom:document.querySelector('.hub-stat-grid').getBoundingClientRect().bottom,height:innerHeight}));assert.ok(homeBounds.bottom<=homeBounds.height, 'Core Home cards fit at 1366×850: '+JSON.stringify(homeBounds))
  // Student identity and save status remain pinned while Home scrolls on a shorter viewport.
- await student.setViewportSize({width:1366,height:600})
+ await student.setViewportSize({width:1366,height:480})
  await evalPage(student,()=>window.scrollTo(0,350))
  await poll(student,()=>window.scrollY>100)
  assert.equal(await evalPage(student,()=>getComputedStyle(document.querySelector('body>header')).position),'sticky')
