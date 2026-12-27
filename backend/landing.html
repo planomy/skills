@@ -45,6 +45,20 @@
   .landing-status:not(:empty){padding:9px 12px;margin-top:10px;border-radius:6px;background:#202b3d;color:#e7efff}
   .landing-status[data-kind=account_paused]:not(:empty),.landing-status[data-kind=error]:not(:empty){background:#401f26;color:#ffdada}
   .landing-status[data-kind=account_pending]:not(:empty){background:#392c19;color:#ffe9b4}
+  /* Keep the laptop login understated; touch devices retain full-size controls. */
+  @media(min-width:701px) and (pointer:fine){
+   .landing-actions{width:min(100%,420px);font-size:12px;box-shadow:0 -8px 20px 10px #000}
+   .landing-login{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 92px;gap:8px}
+   .landing-field{gap:3px}
+   .landing-field input,.landing-login button{min-height:36px;border-radius:5px}
+   .landing-field input{font-size:13px;padding:7px 9px}
+   .password-field input{padding-right:34px}
+   .landing-login .password-toggle{width:32px}
+   .password-toggle svg{width:16px;height:16px}
+   .landing-login .login-submit{font-size:13px;padding:7px 9px}
+   .landing-links{margin-top:4px}
+   .landing-links a{padding:5px 0}
+  }
   @media(max-width:700px){
    .landing{padding:clamp(20px,6vh,54px) 22px max(36px,env(safe-area-inset-bottom))}
    .lab-stage{min-height:220px}
