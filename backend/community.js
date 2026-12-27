@@ -71,7 +71,8 @@ function cwShiftRanges(ranges,old,next,preserve=false){
 function cwLegend(skills){return '<div class=cw-legend>'+skills.map((k,i)=>'<span><i style="background:'+cwColours[i]+'">'+(i+1)+'</i>'+cwE(cwSkill(k))+'</span>').join('')+'</div>'}
 const cwChallengeActive=()=>mode==='challenge'||(typeof deskChallengeIsOpen==='function'&&deskChallengeIsOpen());
 function cwDrawChallenge(){if(typeof deskChallengeIsOpen==='function'&&deskChallengeIsOpen())deskRenderChallenge();else if(mode==='challenge')draw('challenge')}
-async function cwLoad(view,{overlay=false}={}){
+async function cwLoad(view){
+ const overlay=arguments[1]?.overlay===true;
  if(!live||live.admin)return
  const seq=++cw.seq;cw.loading=true;cw.error='';if(overlay)deskRenderChallenge();else draw(view)
  try{
