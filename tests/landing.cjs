@@ -50,6 +50,7 @@ assert.match(landing,/<aside class="landing-lore" aria-label="The lore of the Bo
 assert.match(landing,/High on a mountain, in a valley of even taller mountains, live the Bobblewicks/)
 assert.match(landing,/Deep within the mountain lies a rather extraordinary place known as the bobblab/)
 assert.match(landing,/\.landing-lore\{[^}]*overflow-y:auto/)
+assert.match(landing,/\.landing-lore\{[^}]*background:transparent;[^}]*border:0/)
 assert.match(landing,/touch-action:none/)
 assert.match(landing,/\.lab-scene\{[^}]*filter:brightness\(\.77\)/)
 assert.doesNotMatch(landing,/\.landing-(?:brand|actions)\{[^}]*filter:brightness/)

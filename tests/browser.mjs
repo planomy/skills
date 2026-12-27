@@ -47,6 +47,7 @@ try{
  assert.equal(await student.locator('.landing-login').count(),1)
  const lore=student.locator('.landing-lore')
  assert.equal(await lore.isVisible(),true)
+ assert.ok(await evalPage(student,()=>{const e=document.querySelector('.landing-lore'),r=e.getBoundingClientRect(),a=document.querySelector('.landing-actions').getBoundingClientRect(),css=getComputedStyle(e);return r.left>a.right&&r.bottom>=a.bottom-8&&css.backgroundColor==='rgba(0, 0, 0, 0)'&&css.borderTopWidth==='0px'}))
  assert.ok(await evalPage(student,()=>{const e=document.querySelector('.landing-lore');return e.scrollHeight>e.clientHeight*2&&e.clientHeight<220&&getComputedStyle(e).overflowY==='auto'}))
  await lore.evaluate(e=>{e.scrollTop=e.scrollHeight})
  assert.ok(await lore.evaluate(e=>e.scrollTop>0))

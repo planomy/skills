@@ -21,16 +21,17 @@
   .lab-art{object-fit:contain;pointer-events:none;animation:lab-reveal 1.7s ease-out both}
   .lab-animation{pointer-events:auto;touch-action:none;animation:lab-reveal 2s ease-out both}
   @keyframes lab-reveal{from{opacity:0}to{opacity:1}}
-  /* A small, independently scrollable extract from the Bobblewick lore. */
-  .landing-lore{position:absolute;z-index:2;right:clamp(12px,3vw,50px);top:50%;transform:translateY(-50%);width:clamp(240px,23vw,330px);height:10rem;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#9b7851 #dec9a4;padding:13px 16px;color:#392619;background:linear-gradient(125deg,#f2e2c5,#e2c9a1);border:1px solid #b18e60;border-radius:7px;box-shadow:0 5px 24px #0008,inset 0 0 18px #9b6e3020;font-family:Georgia,"Times New Roman",serif;font-size:clamp(15px,1.12vw,18px);line-height:1.52;font-weight:400;text-align:left;overflow-wrap:break-word}
+  /* The story sits quietly in the darkness, with no visible panel. */
+  .landing-lore{position:relative;z-index:2;width:min(100%,400px);height:8rem;flex:none;align-self:center;margin:0 0 14px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:transparent transparent;padding:0 4px;color:#98734c;background:transparent;border:0;border-radius:0;box-shadow:none;font-family:Georgia,"Times New Roman",serif;font-size:15px;line-height:1.52;font-weight:400;text-align:left;overflow-wrap:break-word}
   .landing-lore p{margin:0 0 .8em}
   .landing-lore p:last-child{margin-bottom:0}
-  .landing-lore:focus-visible{outline:2px solid #e8c58e;outline-offset:4px}
+  .landing-lore:hover,.landing-lore:focus-visible{scrollbar-color:#795936 transparent}
+  .landing-lore:focus-visible{outline:1px solid #98734c;outline-offset:4px}
   @media(min-width:901px){.lab-scene{left:47%}}
-  @media(max-width:900px) and (orientation:portrait),(max-width:700px){
-   .landing-lore{position:relative;right:auto;top:auto;transform:none;width:min(100%,400px);height:8rem;flex:none;align-self:center;margin:0 0 14px;font-size:15px}
+  @media(min-width:1020px) and (pointer:fine),(min-width:1320px){
+   .landing-lore{position:absolute;right:clamp(16px,2vw,42px);bottom:clamp(16px,3vh,36px);width:clamp(240px,23vw,330px);height:9.5rem;margin:0;font-size:clamp(15px,1.12vw,18px)}
   }
-  @media(max-height:520px) and (orientation:landscape) and (min-width:701px){.landing-lore{height:7.5rem;width:min(30vw,290px);padding:9px 12px;font-size:14px}}
+  @media(max-height:520px) and (orientation:landscape){.landing-lore{height:6.5rem;font-size:14px}}
   .landing-brand{position:relative;z-index:2;text-align:center;margin:0;color:#ebedf1;pointer-events:none;max-width:95vw}
   .landing-brand img{display:block;width:clamp(210px,22vw,320px);height:auto;margin:auto}
   .landing-actions{position:relative;z-index:3;width:min(100%,686px);margin:0 auto;background:#000;box-shadow:0 -12px 26px 15px #000;flex:none;color:#d8dee8;font-size:13px}
@@ -100,12 +101,12 @@
     <canvas class="lab-animation" aria-hidden="true"></canvas>
    </div>
   </div>
+  </div>
   <aside class="landing-lore" aria-label="The lore of the Bobblewicks" tabindex="0">
    <p>High on a mountain, in a valley of even taller mountains, live the Bobblewicks. A more intelligent race never existed. Peaceful, warm and loving, the Bobblewicks pose no threat to any living thing. They have little interest in gold, silver or precious stones. To a Bobblewick, there is nothing more valuable than a good story.</p>
    <p>For thousands of years, they have collected stories from every corner of the world. Some are true, some are not, and some are so utterly ridiculous that nobody quite knows.</p>
    <p>Deep within the mountain lies a rather extraordinary place known as the bobblab. It has many rooms, some of which haven't been opened for centuries...</p>
   </aside>
-  </div>
   <section class="landing-actions" aria-label="Account">
    <form class="landing-login" method="post" action="/api/login">
     <label class="landing-field" for="landing-username">Username
