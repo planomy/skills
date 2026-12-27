@@ -58,3 +58,7 @@ const previewMail=weeklyEmail(current,{test:true,attached:true})
 assert(previewMail.html.includes('Week to date'))
 assert(previewMail.html.includes('provisional, not issued awards'))
 assert(!previewMail.html.includes('Find them again in My Achievements'))
+
+const migrated=weeklyEmail(r,{appUrl:"https://bobblab.com"})
+assert(migrated.html.includes('href="https://bobblab.com"'));assert(migrated.text.includes("https://bobblab.com"))
+assert(!weeklyEmail(r).html.includes("skills.scribblers.au"));assert(!weeklyEmail(r).text.includes("skills.scribblers.au"))

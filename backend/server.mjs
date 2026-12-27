@@ -28,8 +28,10 @@ if(!APP_URL || !DB_PATH || !ADMIN_PASSWORD) throw Error('Missing service configu
 const local=APP_URL==='http://127.0.0.1:'+PORT
 if(!local && !APP_URL.startsWith('https://'))throw Error('HTTPS required')
 const permittedOrigins=new Set([APP_URL])
-const productionOrigins=['https://skills-lab-production.up.railway.app','https://skills.scribblers.au','https://scribblab.scribblers.au']
+const productionOrigins=['https://skills-lab-production.up.railway.app','https://skills.scribblers.au','https://scribblab.scribblers.au','https://bobblab.com']
 if(productionOrigins.includes(APP_URL))for(const origin of productionOrigins)permittedOrigins.add(origin)
+// Keep links on the working address until the new domain is verified and APP_URL is switched.
+const publicAppUrl=productionOrigins.includes(APP_URL)&&APP_URL!=='https://bobblab.com'?'https://scribblab.scribblers.au':APP_URL
 const mailReady=!!(RESEND_API_KEY && MAIL_FROM)
 const db=new DatabaseSync(DB_PATH)
 db.exec(`
@@ -118,7 +120,7 @@ const avatars=createAvatars(db)
 const studio=createStudio(db,{clock:now,avatar:avatars.get})
 // Enforce the recycle-bin retention even if no student opens My Studio.
 setInterval(()=>{try{studio.purgeTrash()}catch{console.error('Studio recycle-bin cleanup failed.')}},3600000).unref()
-const following=createFollowing(db,{clock:now,ready:()=>mailReady,from:'bobblab <'+MAIL_FROM+'>',appUrl:APP_URL,
+const following=createFollowing(db,{clock:now,ready:()=>mailReady,from:'bobblab <'+MAIL_FROM+'>',appUrl:publicAppUrl,
  send:(payload,key)=>fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':key},body:JSON.stringify(payload),signal:AbortSignal.timeout(30000)})
 })
 function runFollowMail(){following.tick().catch(e=>console.error('Publication notifications failed:',e.message))}
@@ -421,7 +423,7 @@ sweepAchievements();setInterval(sweepAchievements,15*60000).unref();
 const liveWeeklyReport=(p,at)=>enrichedWeeklyReport(p,at,-1)
 async function mailPayload(r,recipient,test=false){
  const attachments=await certificateAttachments(r)
- const email=weeklyEmail(r,{test,attached:attachments.length>0})
+ const email=weeklyEmail(r,{test,attached:attachments.length>0,appUrl:publicAppUrl})
  return {from:'bobblab <'+MAIL_FROM+'>',to:[recipient],...email,...(attachments.length?{attachments}:{})}
 }
 const emailEligible=(uid,recipient)=>{
@@ -706,7 +708,7 @@ const server=http.createServer(async(req,res)=>{
     const reports=eligible.map(student=>({p:student,r:liveWeeklyReport(student,at),receivesEmail:!optedOut(student.uid)}))
     const selected=reports.find(x=>x.p.uid===p?.uid),r=selected?.r??null
     const recipients=reports.filter(x=>x.receivesEmail)
-    return reply({eligible:reports.map(x=>({uid:x.p.uid,name:x.p.name,engaged:x.r.engaged,awards:x.r.awards.length,receivesEmail:x.receivesEmail})),selectedUid:p?.uid??null,report:r,previewHtml:r?weeklyEmail(r,{test:true,attached:r.awards.length>0}).html:null,summary:{recipients:recipients.length,active:recipients.filter(x=>x.r.engaged).length,awards:recipients.reduce((n,x)=>n+x.r.awards.length,0)},mailReady,automation:mailouts.status()})
+    return reply({eligible:reports.map(x=>({uid:x.p.uid,name:x.p.name,engaged:x.r.engaged,awards:x.r.awards.length,receivesEmail:x.receivesEmail})),selectedUid:p?.uid??null,report:r,previewHtml:r?weeklyEmail(r,{test:true,attached:r.awards.length>0,appUrl:publicAppUrl}).html:null,summary:{recipients:recipients.length,active:recipients.filter(x=>x.r.engaged).length,awards:recipients.reduce((n,x)=>n+x.r.awards.length,0)},mailReady,automation:mailouts.status()})
    }
    check(p,'Select an active, verified student.')
    check(mailReady,'Email delivery is not configured.',503)
