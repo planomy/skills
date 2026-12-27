@@ -400,6 +400,15 @@ teacher('approve',{id:readerId,revision:readerBook.revision,reviewed:true})
 readerBook=user(a,'get',{id:readerId}).work
 assert.equal(user(b,'library').reading[readerId].canInteract,true)
 assert.equal(user(a,'library').reading[readerId].canInteract,false)
+// Authors can bookmark their own publication without recording readership.
+const selfSave=user(a,'reader-bookmark',{id:readerId,enabled:true}).reading
+assert.equal(selfSave.saved,true)
+assert.equal(selfSave.started,false)
+assert.equal(selfSave.canInteract,false)
+assert.equal(user(a,'bookshelf').works[0].id,readerId)
+user(a,'reader-bookmark',{id:readerId,enabled:false})
+assert.equal(user(a,'bookshelf').works.length,0)
+
 fails(()=>user(a,'reader-open',{id:readerId}),403)
 fails(()=>user(a,'reader-feedback',{id:readerId,reactions:[0],message:0}),403)
 let reading=user(b,'reader-bookmark',{id:readerId,enabled:true}).reading
@@ -481,6 +490,11 @@ await readRun('openBookshelf()')
 assert.match(readRun('renderDiscover()'),/Want to read/)
 await readRun('discoverRead(discoverBooks.findIndex(b=>b.id===fixtureId))')
 assert.match(readRun('renderDiscover()'),/Your encouragement|The author can see your encouragement/)
+assert.match(readRun('renderDiscover()'),/class=dc-reader-side>.*Meet the author.*class="dc-save-book dc-reader-bookmark" aria-pressed="true"/)
+await readRun('discoverChangeReading(discoverState.book,"reader-bookmark",{enabled:false})')
+assert.match(readRun('renderDiscover()'),/class="dc-save-book dc-reader-bookmark" aria-pressed="false"/)
+await readRun('discoverChangeReading(discoverState.book,"reader-bookmark",{enabled:true})')
+assert.match(readRun('renderDiscover()'),/class="dc-save-book dc-reader-bookmark" aria-pressed="true"/)
 assert.match(readRun('renderDiscover()'),/Loved it/)
 await readRun('discoverReact(discoverState.book,0)')
 await readRun('discoverEncourage(discoverState.book,7)')

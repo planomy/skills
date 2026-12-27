@@ -987,7 +987,7 @@ function discoverCover(b){if(b.coverTemplate&&typeof studioTemplateCover==='func
 function discoverCard(b,featured=false){
  const i=discoverBooks.indexOf(b),r=b.reading,shelf=discoverState.scope==='bookshelf'
  const card='<button type=button class=dc-book title="'+cwE(b.title)+'" onclick="discoverRead('+i+')">'+discoverCover(b)+'<span class=dc-card-info><span class=dc-card-title>'+cwE(b.title)+'</span><small>'+cwE(b.author)+' · '+cwE(b.genre)+(b.real?((b.chapterCount||1)>1?' · '+b.chapterCount+' chapters':''):' · Sample')+'</small>'+(featured&&typeof b.body==='string'?'<span class=dc-excerpt>'+cwE(b.body.split('\n\n')[0].slice(0,180))+'</span>':'')+(shelf&&r?.started?'<span class=dc-reading-note>'+cwE(r.finished?'Finished reading':r.newChapter?'New chapter available':'Continue · Chapter '+r.position+' of '+r.latestPosition)+'</span>':'')+'<span class=dc-read>'+(shelf&&r?.started&&!r.finished?'Continue reading →':'Read →')+'</span></span></button>'
- if(!b.real||!r?.canInteract)return card
+ if(!b.real||!r)return card
  return '<div class=dc-book-wrap>'+card+'<div class=dc-card-actions><button type=button class=dc-save-book aria-pressed="'+!!r.saved+'" aria-label="'+(r.saved?'Remove bookmark for ':'Save to bookshelf: ')+cwE(b.title)+'" onclick="discoverChangeReading('+i+',\'reader-bookmark\',{enabled:'+(!r.saved)+'})">'+(r.saved?'✓ Saved':'Save to bookshelf')+'</button>'+(shelf?'<button type=button class=dc-remove-book aria-label="Remove '+cwE(b.title)+' from bookshelf" onclick="discoverRemoveBook('+i+')">Remove</button>':'')+'</div></div>'
 }
 function discoverShelf(title,books,highlight=false){return books.length?'<section class="dc-shelf'+(highlight?' dc-featured':'')+'"><h2>'+cwE(title)+'</h2><div class=dc-books>'+books.map(b=>discoverCard(b,highlight)).join('')+'</div></section>':''}
@@ -1028,7 +1028,7 @@ async function discoverChooseChapter(i,n){
  if(b.reading?.canInteract)await discoverChangeReading(i,'reader-open',{position:b.readerChapters[n].position},false)
 }
 async function discoverChangeReading(i,action,extra={},redraw=true){
- const b=discoverBooks[i];if(!b?.real||!b.reading?.canInteract||b.readerBusy)return;b.readerBusy=true
+ const b=discoverBooks[i];if(!b?.real||!b.reading||(!b.reading.canInteract&&!['reader-bookmark','reader-remove'].includes(action))||b.readerBusy)return;b.readerBusy=true
  try{
   const result=await studioApi(action,{id:b.id,...extra});b.reading=result.reading;
   b.readerFeedbackStatus=action==='reader-feedback'?'Your encouragement is saved.':action==='reader-finish'?(extra.enabled?'Marked as finished.':'Marked as currently reading.'):action==='reader-bookmark'?(extra.enabled?'Saved to your bookshelf.':'Bookmark removed.'):action==='reader-remove'?'Removed from your bookshelf.':''
@@ -1071,8 +1071,9 @@ function discoverReader(i){
  if(typeof deskEnabled==='function'&&deskEnabled())back=deskReaderToolbar(i,back);
  if(b.real){
  const current=b.readerChapters?.[b.readerIndex||0],latest=current&&current.position===b.readerChapters.at(-1).position;
- const tools=r?.canInteract&&!b.readerLoading&&!b.readerError?'<div class=dc-reader-tools><button type=button aria-pressed="'+r.saved+'" onclick="discoverChangeReading('+i+',\'reader-bookmark\',{enabled:'+(!r.saved)+'})">'+(r.saved?'✓ Saved to bookshelf':'Save to bookshelf')+'</button>'+(r.started&&(latest||r.finished)?'<button type=button onclick="discoverChangeReading('+i+',\'reader-finish\',{enabled:'+(!r.finished)+',position:'+Number(current?.position||1)+'})">'+(r.finished?'Mark as reading':'Mark finished reading')+'</button>':'')+'</div>':'';
- return back+'<article class=dc-reader><div class=dc-reader-head>'+discoverCover(b)+'<div><small>'+cwE(b.genre)+' · Student publication</small><h1 id=dc-reader-title tabindex=-1>'+cwE(b.title)+'</h1><p>By '+cwE(b.author)+'</p></div><button type=button class=author-meet onclick="discoverAuthor('+i+')" aria-label="Meet the author">'+authorPortrait(b.avatar,b.author)+'<span>Meet the author</span></button></div>'+tools+discoverChapterBody(b,i)+(r?.canInteract&&!b.readerLoading&&!b.readerError&&r.started?discoverFeedbackPanel(i,b):b.readerFeedbackStatus?'<p role=status>'+cwE(b.readerFeedbackStatus)+'</p>':'')+'</article>'
+ const bookmark=r&&!b.readerLoading&&!b.readerError?'<button type=button class="dc-save-book dc-reader-bookmark" aria-pressed="'+r.saved+'" onclick="discoverChangeReading('+i+',\'reader-bookmark\',{enabled:'+(!r.saved)+'})">'+(r.saved?'✓ Saved to bookshelf':'Save to bookshelf')+'</button>':'';
+ const tools=r?.canInteract&&!b.readerLoading&&!b.readerError&&r.started&&(latest||r.finished)?'<div class=dc-reader-tools><button type=button onclick="discoverChangeReading('+i+',\'reader-finish\',{enabled:'+(!r.finished)+',position:'+Number(current?.position||1)+'})">'+(r.finished?'Mark as reading':'Mark finished reading')+'</button></div>':'';
+ return back+'<article class=dc-reader><div class=dc-reader-head>'+discoverCover(b)+'<div><small>'+cwE(b.genre)+' · Student publication</small><h1 id=dc-reader-title tabindex=-1>'+cwE(b.title)+'</h1><p>By '+cwE(b.author)+'</p></div><div class=dc-reader-side><button type=button class=author-meet onclick="discoverAuthor('+i+')" aria-label="Meet the author">'+authorPortrait(b.avatar,b.author)+'<span>Meet the author</span></button>'+bookmark+'</div></div>'+tools+discoverChapterBody(b,i)+(r?.canInteract&&!b.readerLoading&&!b.readerError&&r.started?discoverFeedbackPanel(i,b):b.readerFeedbackStatus?'<p role=status>'+cwE(b.readerFeedbackStatus)+'</p>':'')+'</article>'
  }
  return back+'<article class=dc-reader><div class=dc-reader-head>'+discoverCover(b)+'<div><small>'+cwE(b.genre)+' · Sample publication</small><h1 id=dc-reader-title tabindex=-1>'+cwE(b.title)+'</h1><p>By '+cwE(b.author)+'</p></div></div><div class=dc-story>'+b.body.split('\n\n').map(p=>'<p>'+cwE(p)+'</p>').join('')+'</div>'+discoverFeedbackPanel(i,b)+'</article>'
 }

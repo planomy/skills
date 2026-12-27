@@ -243,7 +243,10 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
   return {canInteract:uid!==row.student,listed:!!a?.listed,saved:!!a?.saved,started:a?.opened_at!=null,position:current.position,latestPosition:latest.position,finished,newChapter:!!a?.finished_at&&!finished&&latest.id!==a.finished_chapter&&latest.published_at>a.finished_at,reactions:Array.from({length:reactionCount},(_,i)=>i).filter(i=>((a?.reactions||0)&(1<<i))!==0),message:a?.message??null}
  }
  function readerAction(uid,b){
-  const row=published(b.id),parts=publishedParts(row);check(uid!==row.student,'You cannot give feedback to your own writing.',403)
+  const row=published(b.id),parts=publishedParts(row);
+  // Authors may privately bookmark their own published stories, but must
+  // never create self-reads, self-feedback or self-finish records.
+  check(uid!==row.student||['reader-bookmark','reader-remove'].includes(b.action),'You cannot give feedback to your own writing.',403)
   const a=sql('SELECT * FROM studio_reader_activity WHERE reader=? AND work=?').get(uid,row.id)
   if(b.action==='reader-state')return {reading:readerState(uid,row,parts)}
   if(b.action==='reader-open'){

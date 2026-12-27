@@ -170,6 +170,12 @@ assert(!f(1,'view').items.some(n=>n.kind==='feedback'&&n.workId===feedbackStory.
 f(1,'read-all')
 console.log('Reader feedback alerts: emoji and phrase, recipient isolation, anonymous payload, read state, retry/toggle deduplication, pause/withdrawal and restart passed.')
 
+// Private self-bookmarks must never generate an author notification.
+u(1,'reader-bookmark',{id:root.id,enabled:true})
+assert(!f(1,'view').items.some(n=>n.kind==='bookshelf'))
+assert.equal(follows.unread(1),0)
+u(1,'reader-remove',{id:root.id})
+
 // A deliberate save earns one private notice, both for an existing reading
 // record and for a new bookmark made before opening the publication.
 u(2,'reader-bookmark',{id:root.id,enabled:true})

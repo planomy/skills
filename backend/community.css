@@ -940,3 +940,14 @@ body.desk-enabled #dc-root.dc-browse{max-width:none}
  min-width:0;font-size:7.2cqi;letter-spacing:.035em;line-height:1.12;
  overflow-wrap:anywhere;text-wrap:balance;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden
 }
+
+/* Bookmark alongside the author, without an extra full-width toolbar. */
+#dc-root .dc-reader-head>div:nth-child(2){min-width:0;flex:1;overflow-wrap:anywhere}
+#dc-root .dc-reader-side{display:flex;flex-direction:column;align-items:center;gap:5px;flex:0 0 auto;max-width:38%;margin-left:auto;align-self:flex-start}
+#dc-root .dc-reader-side .author-meet{margin:0;align-self:center}
+#dc-root .dc-reader-bookmark{flex:none;width:100%;font-size:12px;line-height:1.3;padding:8px 10px;white-space:normal}
+@media(max-width:570px){
+ #dc-root .dc-reader-side{flex:0 0 100%;max-width:none;flex-direction:row;flex-wrap:wrap;justify-content:flex-end;gap:10px}
+ #dc-root .dc-reader-side .author-meet{flex:0 0 auto;gap:6px}
+ #dc-root .dc-reader-bookmark{width:auto}
+}
