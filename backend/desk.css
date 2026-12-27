@@ -263,3 +263,6 @@ body.student-shell.desk-enabled.desk-challenge-open>main{overflow:hidden;min-hei
  body.desk-enabled #desk-challenge-sheet #cw-skill-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
  body.student-shell.desk-enabled.desk-challenge-open>main{min-height:550px}
 }
+
+/* Leave the header and desk visible around collection pop-ups. */
+body.desk-enabled dialog:has(.desk-achievement-panel){width:min(1000px,90vw);max-width:none;max-height:calc(100dvh - 170px);overflow:auto;text-align:left}

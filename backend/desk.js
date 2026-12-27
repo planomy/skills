@@ -13,7 +13,7 @@ try{
 }catch{}
 const deskEnabled=()=>deskOn&&!!live&&!live.admin;
 let deskRoom='midnight',deskOwner=null,deskShelfTimer=null,deskShelfSignature='',deskOpening=0;
-let deskShelfMode='press',deskProjectFilter='all',deskProjectOffset=0,deskPressOffset=0;
+let deskShelfMode='press',deskProjectFilter='all',deskProjectOffset=0,deskPressOffset=0,deskShelfAnimating=false;
 let deskProjects=[],deskProjectsLoading=false,deskProjectsError='',deskProjectsSeq=0,deskProjectStamp='';
 let deskChallengeOpen=false,deskChallengeClosing=false,deskProjectBusy=false,deskManuscriptScroll=0;
 function deskProgress(){
@@ -43,6 +43,7 @@ function deskChooseRoom(i){
  deskApplyRoom();document.querySelector('dialog')?.close()
 }
 function deskShowRooms(){
+ if(deskDismissMatching('.desk-room-grid'))return;
  const progress=deskProgress();
  cwModal('My rooms','<div class="desk-room-grid">'+deskRooms.map((r,i)=>{
   const unlocked=deskRoomAvailable(i),current=deskRoom===r.key;
@@ -67,8 +68,9 @@ function deskShell(v,points,first,notices){
  deskApplyRoom()
 }
 function deskNews(){
+ if(deskDismissMatching('.desk-news-panel'))return;
  const posts=cw.data?.posts||[];
- cwModal('News',hubEvents(posts.filter(p=>p.kind==='event'))+hubAnnouncements(posts.filter(p=>p.kind==='announcement')))
+ cwModal('News','<div class=desk-news-panel>'+hubEvents(posts.filter(p=>p.kind==='event'))+hubAnnouncements(posts.filter(p=>p.kind==='announcement'))+'</div>')
 }
 async function deskOpenHome(){
  if(deskChallengeOpen&&!await deskCloseChallenge())return;
@@ -89,11 +91,15 @@ async function deskLeave(){
  return true
 }
 async function deskNavigate(key){
+ if(key==='achievements'){
+  if(deskDismissMatching('.desk-achievement-panel'))return;
+  return openMyAchievements(true)
+ }
  if(!await deskLeave())return;
  if(key==='hub')return deskOpenHome();
  if(key==='studio')return deskToggleProjects();
  if(key==='challenge')return deskChallenge();
- const destinations={discover:()=>openDiscover(),bookshelf:()=>openBookshelf(),skills:()=>draw(0),paragraphs:()=>draw('paragraphs'),notifications:()=>openNotifications(),achievements:()=>openMyAchievements(),avatar:()=>openAvatar()};
+ const destinations={discover:()=>openDiscover(),bookshelf:()=>openBookshelf(),skills:()=>draw(0),paragraphs:()=>draw('paragraphs'),notifications:()=>openNotifications(),avatar:()=>openAvatar()};
  return destinations[key]?.()
 }
 function deskChallengeIsOpen(){return deskEnabled()&&deskChallengeOpen&&mode==='studio'}
@@ -225,15 +231,31 @@ function deskShelfHTML(){
  const disabled=(pool.length<=capacity&&project)||pool.length<2;
  return heading+'<div class=desk-shelf-content>'+controls+'<div class=desk-shelf-row><button class=desk-shelf-arrow type=button aria-label="Previous books" onclick="deskRotate(-1)" '+(disabled?'disabled':'')+'>‹</button><div class=desk-books style="--desk-count:'+capacity+'">'+(visible.length?visible.map(deskShelfCard).join(''):'<small class=desk-shelf-empty>'+empty+'</small>')+'</div><button class=desk-shelf-arrow type=button aria-label="Next books" onclick="deskRotate(1)" '+(disabled?'disabled':'')+'>›</button></div></div>'
 }
-function deskRotate(direction,automatic=false){
- const shelf=document.getElementById('desk-shelf'),books=shelf?.querySelector('.desk-books'),pool=deskShelfPool(),count=deskShelfCapacity();
- if(!books||pool.length<2||(deskShelfMode==='projects'&&pool.length<=count))return;
- if(automatic&&(deskShelfMode==='projects'||deskChallengeOpen||document.hidden||deskTyping(document.activeElement)||document.body.classList.contains('desk-writing-active')||document.body.classList.contains('desk-focus')||shelf.matches(':hover,:focus-within')||document.querySelector('dialog[open]')||matchMedia('(prefers-reduced-motion: reduce)').matches))return;
- if(deskShelfMode==='projects')deskProjectOffset=(deskProjectOffset+direction+pool.length)%pool.length;
- else deskPressOffset=(deskPressOffset+direction+pool.length)%pool.length;
- deskRefreshShelf();
- const next=shelf.querySelector('.desk-books');
- if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&next?.animate)next.animate([{opacity:.6,transform:'translateX('+(direction>0?'20px':'-20px')+')'},{opacity:1,transform:'translateX(0)'}],{duration:350,easing:'ease-out'})
+function deskShelfPaused(shelf){
+ return deskShelfMode==='projects'||deskChallengeOpen||document.hidden||deskTyping(document.activeElement)||document.body.classList.contains('desk-writing-active')||document.body.classList.contains('desk-focus')||shelf.matches(':hover,:focus-within')||document.querySelector('dialog[open]')||matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+async function deskRotate(direction,automatic=false){
+ const shelf=document.getElementById('desk-shelf'),books=shelf?.querySelector('.desk-books'),pool=deskShelfPool(),count=deskShelfCapacity(),kind=deskShelfMode;
+ if(!books||shelf.hidden||deskShelfAnimating||pool.length<2||(kind==='projects'&&pool.length<=count))return;
+ if(automatic&&deskShelfPaused(shelf))return;
+ const advance=()=>{
+  const total=deskShelfPool().length;if(total<2)return;
+  if(kind==='projects')deskProjectOffset=(deskProjectOffset+direction+total)%total;
+  else deskPressOffset=(deskPressOffset+direction+total)%total;
+  deskRefreshShelf()
+ };
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches||!books.animate){advance();return}
+ deskShelfAnimating=true;
+ let fade;
+ try{
+  fade=books.animate([{opacity:1},{opacity:0}],{duration:160,easing:'ease-in',fill:'forwards'});
+  await fade.finished;
+  if(!deskEnabled()||!books.isConnected||shelf.hidden||deskShelfMode!==kind||(automatic&&deskShelfPaused(shelf)))return;
+  advance();
+  fade.cancel();
+  const next=shelf.querySelector('.desk-books');
+  if(next?.animate)await next.animate([{opacity:0},{opacity:1}],{duration:200,easing:'ease-out'}).finished;
+ }catch{}finally{fade?.cancel();deskShelfAnimating=false}
 }
 function deskRefreshShelf(transition=false){
  const shelf=document.getElementById('desk-shelf');if(!shelf||shelf.hidden||!deskEnabled())return;
@@ -242,7 +264,7 @@ function deskRefreshShelf(transition=false){
   deskShelfSignature=html;shelf.innerHTML=html;shelf.dataset.shelfMode=deskShelfMode;
   shelf.setAttribute('aria-label',deskShelfMode==='projects'?'My Studio projects':'Fresh off the press');
   const bar=m.querySelector('.st-editor-bar [data-desk-projects]');if(bar)bar.setAttribute('aria-pressed',String(deskShelfMode==='projects'));
-  if(transition&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&shelf.querySelector('.desk-shelf-content')?.animate)shelf.querySelector('.desk-shelf-content').animate([{opacity:.25,transform:'translateX(22px)'},{opacity:1,transform:'translateX(0)'}],{duration:300,easing:'ease-out'})
+  if(transition&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&shelf.querySelector('.desk-shelf-content')?.animate)shelf.querySelector('.desk-shelf-content').animate([{opacity:.25},{opacity:1}],{duration:300,easing:'ease-out'})
  }
 }
 function deskElement(id,tag){
@@ -315,6 +337,31 @@ function deskAfterDraw(v){
 function deskTyping(target){
  return target?.matches?.('#st-body:not(:disabled),#st-title:not(:disabled),#st-chapter-title:not(:disabled),#cw-writing:not(:disabled)')
 }
+// Dismiss reading/collection pop-ups on a real backdrop click. Keep entry
+// forms protected so an accidental click outside cannot discard typed work.
+let deskBackdropDown=null;
+function deskDismissMatching(selector){
+ const dialog=document.querySelector('dialog[open]');
+ if(!dialog?.querySelector(selector))return false;
+ dialog.close();return true
+}
+function deskBackdropClick(e){
+ const dialog=document.querySelector('dialog[open]');
+ if(!dialog||e.target!==dialog)return null;
+ const r=dialog.getBoundingClientRect();
+ if(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom)return null;
+ if(dialog.querySelector('form:not([method=dialog]),input:not([readonly]):not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=hidden]),textarea:not([readonly]),[contenteditable=true]'))return null;
+ return dialog
+}
+document.addEventListener('pointerdown',e=>{
+ deskBackdropDown=deskEnabled()?deskBackdropClick(e):null;
+ if(!deskEnabled())return;
+ document.querySelectorAll('.desk-profile[open],.desk-menu[open]').forEach(menu=>{if(!menu.contains(e.target))menu.open=false})
+});
+document.addEventListener('click',e=>{
+ if(deskEnabled()&&deskBackdropDown&&deskBackdropDown===deskBackdropClick(e))deskBackdropDown.close();
+ deskBackdropDown=null
+});
 document.addEventListener('focusin',e=>{
  if(deskEnabled())document.body.classList.toggle('desk-writing-active',!!deskTyping(e.target))
 });
