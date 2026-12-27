@@ -140,7 +140,7 @@ async function deskChallenge(id){
  else{
   if(mode!=='studio'||!studioState.work){await deskOpenHome();if(mode!=='studio')return}
   if(studioState.loading)return;
-  deskFocus(false);deskChallengeOpen=true;
+  deskCloseTools();deskFocus(false);deskChallengeOpen=true;
  }
  if(id)cw.selected=id;else cw.selected=cw.data?.tasks?.find(t=>t.current)?.id??cw.selected;
  cw.original=null;
@@ -183,10 +183,7 @@ async function deskCloseReader(){
 function deskRefreshRail(){
  const r=document.getElementById('desk-rail');
  if(r&&!r.hidden){
-  const tools=r.querySelector('#desk-rail-tools');
-  if(tools)tools.remove();
   r.innerHTML=deskRailHTML();
-  if(tools)r.append(tools);
   if(typeof avatarPaintAll==='function')avatarPaintAll(r)
  }
  const counter=document.querySelector('.desk-name small');
@@ -265,12 +262,19 @@ async function deskManageProjects(){
 function deskRailHTML(){
  const current=cw.data?.tasks?.find(t=>t.current),submitted=!!current?.work?.submitted,
  writers=(cw.data?.showcased||[]).filter(w=>w.writer),w=writers[0],p=cw.data?.progress,wk=p?.current,
- goals=Number((wk?.rounds||0)>=3)+Number((wk?.paragraphs||0)>=1)+Number(!!wk?.submitted),
  title=current?.title||'No challenge this week',image=current?.spec?.imageUrl||current?.spec?.image;
  const challenge='<section class=desk-rail-section><h2>'+ssIcon('target')+(submitted?'Weekly Challenge completed':'Weekly Challenge')+'</h2><button class=desk-rail-link onclick="deskChallenge('+Number(current?.id||0)+')">'+(image?'<img class=desk-challenge-img src="'+cwE(image)+'" alt="">':'')+'<span><b>'+cwE(title)+'</b><small>'+(submitted?'✓ View submission':current?'Start writing · '+current.spec.min+'–'+current.spec.max+' words':'View challenges')+'</small></span><span aria-hidden=true>›</span></button>'+((cw.data?.showcased||[]).some(x=>x.showcase)?'<button class=desk-small-link onclick="hubOpenShowcase()">Read featured entries →</button>':'')+'</section>';
  const writer='<section class=desk-rail-section><h2>'+ssIcon('achievements')+'Writer of the Week</h2>'+(w?'<button class=desk-rail-link onclick="hubFeaturedWriter(0)"><span class=desk-winner>'+((w.avatar&&avatarCanvas(w.avatar,'',192))||cwE(ssInitials(w.first)))+'</span><span><b>'+cwE(w.first)+'</b><small>'+cwE(w.title)+'</small></span><span aria-hidden=true>›</span></button>':'<p>Could it be you?</p>')+'</section>';
- const progress=wk?'<div class=desk-goal-track role=progressbar aria-label="Weekly badge goals completed" aria-valuemin=0 aria-valuemax=3 aria-valuenow="'+goals+'"><span style="width:'+goals/3*100+'%"></span></div><small>'+goals+' of 3 goals completed</small>':'<small>'+(cw.loading?'Loading progress…':'Goals open with the next challenge.')+'</small>';
- const badge='<section class=desk-rail-section><h2>'+ssIcon('achievements')+(wk?.trifecta?'Badge earned':'Your next badge')+'</h2><b>Weekly Writing Champion</b>'+progress+'<div class=desk-rail-actions><button class=desk-small-link onclick="ssNavigate(\'achievements\')">View goals</button><button class=desk-small-link onclick="ssNavigate(\'skills\')">Practise now →</button></div></section>';
+ const goals=[
+  ['3 skill rounds',Math.min(3,Math.max(0,Number(wk?.rounds)||0)),3,'skills'],
+  ['1 paragraph',Math.min(1,Math.max(0,Number(wk?.paragraphs)||0)),1,'paragraphs'],
+  ['Weekly Challenge',Number(!!wk?.submitted),1,'challenge']
+ ];
+ const tiles=goals.map(([label,done,target,dest])=>{
+  const earned=!!wk&&done>=target,status=earned?'Done':wk?done+' / '+target:'—';
+  return '<button type=button class="desk-goal-tile'+(earned?' earned':'')+'" aria-label="'+cwE(label+' — '+(earned?'completed':wk?done+' of '+target+' completed':'progress unavailable'))+'" onclick="ssNavigate(\''+dest+'\')"><span class=desk-goal-check aria-hidden=true>'+(earned?'✓':'○')+'</span><span class=desk-goal-label>'+cwE(label)+'</span><small>'+status+'</small></button>'
+ }).join('');
+ const badge='<section class="desk-rail-section desk-badge-section"><h2>'+ssIcon('achievements')+(wk?.trifecta?'Badge earned':'Your next badge')+'</h2><b>Weekly Writing Champion</b><div class=desk-goal-tiles aria-label="Weekly badge goals">'+tiles+'</div>'+(!wk?'<small>'+(cw.loading?'Loading progress…':'Goals open with the next challenge.')+'</small>':'')+'</section>';
  return challenge+writer+badge
 }
 function deskShelfCapacity(){
@@ -328,7 +332,38 @@ function deskFocus(on){
  if(!deskEnabled())return;
  document.body.classList.toggle('desk-focus',!!on);
  const b=document.querySelector('.desk-focus-button');if(b){b.textContent=on?'Exit focus':'Focus';b.setAttribute('aria-pressed',String(!!on))}
- if(!on)document.body.classList.remove('desk-writing-active')
+ if(!on)document.body.classList.remove('desk-writing-active');
+ if(deskToolsIsOpen())deskPositionTools()
+}
+function deskToolsIsOpen(){
+ const panel=document.getElementById('desk-writing-tools');
+ return !!panel&&(typeof panel.showPopover==='function'?panel.matches(':popover-open'):!panel.hidden)
+}
+function deskPositionTools(){
+ const panel=document.getElementById('desk-writing-tools'),trigger=document.getElementById('desk-tools-trigger');
+ if(!panel||!trigger)return;
+ const r=trigger.getBoundingClientRect(),width=Math.min(365,innerWidth-24);
+ const top=Math.min(Math.max(12,r.bottom+8),Math.max(12,innerHeight-275));
+ panel.style.left=Math.max(12,Math.min(innerWidth-width-12,r.right-width))+'px';
+ panel.style.top=top+'px';panel.style.maxHeight=Math.max(120,innerHeight-top-12)+'px'
+}
+function deskCloseTools(){
+ const panel=document.getElementById('desk-writing-tools');
+ if(panel){
+  if(typeof panel.hidePopover==='function'){if(panel.matches(':popover-open'))panel.hidePopover()}
+  else panel.hidden=true
+ }
+ deskToolsOpen=false;document.getElementById('desk-tools-trigger')?.setAttribute('aria-expanded','false')
+}
+function deskToggleTools(force){
+ const panel=document.getElementById('desk-writing-tools'),trigger=document.getElementById('desk-tools-trigger');
+ if(!panel||!trigger||deskChallengeOpen)return;
+ const open=force===true||!deskToolsIsOpen();
+ if(!open){deskCloseTools();return}
+ deskPositionTools();
+ if(typeof panel.showPopover==='function'){if(!panel.matches(':popover-open'))panel.showPopover()}
+ else panel.hidden=false;
+ deskToolsOpen=true;trigger.setAttribute('aria-expanded','true')
 }
 function deskConfigureStudio(){
  const root=m.querySelector('#studio-root'),paper=root?.querySelector('.st-paper');
@@ -336,28 +371,29 @@ function deskConfigureStudio(){
  const primary=root.querySelector('.st-primary-actions'),chapter=root.querySelector('.st-chapters'),bar=root.querySelector('.st-editor-bar'),sidebar=root.querySelector('.st-sidebar'),tools=root.querySelector('.st-recovery-tools'),actions=paper.querySelector('.st-actions');
  if(primary)paper.insertBefore(primary,actions||null);
  if(chapter&&!chapter.querySelector('button'))chapter.hidden=true;
- // Move the live controls, not copies, so drafts, covers and chapter actions
- // retain their existing handlers and are still locked by the save workflow.
- const rail=document.getElementById('desk-rail');
- if(rail){
-  const details=document.createElement('details');details.id='desk-rail-tools';details.className='desk-editor-tools';details.open=deskToolsOpen;
-  const summary=document.createElement('summary');summary.innerHTML=ssIcon('book')+'<span>Writing tools &amp; cover</span><span aria-hidden=true class=desk-tools-chevron>⌃</span>';details.append(summary);
-  const content=document.createElement('div');content.className='desk-tools-content';
-  const genre=paper.querySelector('#st-genre'),genreLabel=paper.querySelector('label[for="st-genre"]');
-  if(genreLabel)content.append(genreLabel);if(genre)content.append(genre);
-  if(sidebar)content.append(sidebar);if(tools)content.append(tools);if(actions)content.append(actions);
-  details.append(content);details.addEventListener('toggle',()=>{if(details.isConnected)deskToolsOpen=details.open});rail.append(details)
- }
- if(bar){
-  const back=bar.querySelector('button');if(back){back.textContent='My Studio';back.setAttribute('onclick','deskToggleProjects()');back.setAttribute('data-desk-projects','')}
-  bar.insertAdjacentHTML('afterbegin','<button type=button onclick="deskNewWriting()">＋ New writing</button>');
- bar.insertAdjacentHTML('beforeend','<button type=button class=desk-focus-button aria-pressed="false" onclick="deskFocus(!document.body.classList.contains(\'desk-focus\'))">Focus</button>');
- }
+ if(!bar)return;
+ // One toolbar button opens the original controls without using manuscript or
+ // sidebar height. Native popovers escape the rotated paper's clipping.
+ const panel=document.createElement('div');panel.id='desk-writing-tools';panel.setAttribute('role','region');panel.setAttribute('aria-label','Writing tools and cover');
+ if(typeof panel.showPopover==='function')panel.setAttribute('popover','auto');else panel.hidden=true;
+ panel.innerHTML='<div class=desk-tools-heading><strong>Writing tools &amp; cover</strong><button type=button aria-label="Close writing tools" onclick="deskCloseTools()">×</button></div>';
+ const content=document.createElement('div');content.className='desk-tools-content';
+ const genre=paper.querySelector('#st-genre'),genreLabel=paper.querySelector('label[for="st-genre"]');
+ if(genreLabel)content.append(genreLabel);if(genre)content.append(genre);
+ if(sidebar)content.append(sidebar);if(tools)content.append(tools);if(actions)content.append(actions);
+ panel.append(content);document.body.append(panel);
+ panel.addEventListener('toggle',()=>{if(panel.isConnected){deskToolsOpen=deskToolsIsOpen();document.getElementById('desk-tools-trigger')?.setAttribute('aria-expanded',String(deskToolsOpen))}});
+ const back=bar.querySelector('button');if(back){back.textContent='My Studio';back.setAttribute('onclick','deskToggleProjects()');back.setAttribute('data-desk-projects','')}
+ bar.insertAdjacentHTML('afterbegin','<button type=button onclick="deskNewWriting()">＋ New writing</button>');
+ bar.insertAdjacentHTML('beforeend','<div class=desk-editor-controls><button id=desk-tools-trigger type=button aria-expanded="false" aria-controls="desk-writing-tools" popovertarget="desk-writing-tools" onclick="deskPositionTools();if(typeof document.getElementById(\'desk-writing-tools\').showPopover!==\'function\')deskToggleTools()">Writing tools &amp; cover</button><button type=button class=desk-focus-button aria-pressed="false" onclick="deskFocus(!document.body.classList.contains(\'desk-focus\'))">Focus</button></div>');
+ if(deskToolsOpen&&!deskChallengeOpen&&!document.querySelector('dialog[open]'))deskToggleTools(true);else deskToolsOpen=false
 }
 function deskAfterDraw(v){
  const rail=document.getElementById('desk-rail'),shelf=document.getElementById('desk-shelf'),props=document.getElementById('desk-props');
+ const oldTools=document.getElementById('desk-writing-tools');
+ if(oldTools){deskToolsOpen=deskToolsIsOpen();oldTools.remove()}
  if(!deskEnabled()){
-  rail?.querySelector('#desk-rail-tools')?.remove();
+  deskToolsOpen=false;
   document.body.classList.remove('desk-enabled','desk-writing-active','desk-focus','desk-writing-view','desk-challenge-open');deskChallengeOpen=false;
   delete document.body.dataset.deskView;delete document.body.dataset.deskRoom;
   if(rail)rail.hidden=true;if(shelf)shelf.hidden=true;if(props)props.hidden=true;
@@ -371,7 +407,7 @@ function deskAfterDraw(v){
  const writing=v==='studio'||v==='challenge'||v==='hub';
  document.body.classList.toggle('desk-writing-view',writing);
  const r=deskElement('desk-rail','aside'),s=deskElement('desk-shelf','footer');
- r.hidden=s.hidden=!writing;if(!writing){r.querySelector('#desk-rail-tools')?.remove();deskToolsOpen=false}
+ r.hidden=s.hidden=!writing;if(v!=='studio'||!studioState.work)deskToolsOpen=false
  const decor=deskElement('desk-props','div');decor.setAttribute('aria-hidden','true');decor.hidden=!(v==='studio'&&studioState.work);
  if(writing){
   r.setAttribute('aria-label','Writing news and progress');r.innerHTML=deskRailHTML();
@@ -410,6 +446,7 @@ function deskBackdropClick(e){
 document.addEventListener('pointerdown',e=>{
  deskBackdropDown=deskEnabled()?deskBackdropClick(e):null;
  if(!deskEnabled())return;
+ const tools=document.getElementById('desk-writing-tools');if(tools&&deskToolsIsOpen()&&!tools.contains(e.target)&&!document.getElementById('desk-tools-trigger')?.contains(e.target))deskCloseTools();
  document.querySelectorAll('.desk-profile[open],.desk-menu[open]').forEach(menu=>{if(!menu.contains(e.target))menu.open=false})
 });
 document.addEventListener('click',e=>{
@@ -422,5 +459,5 @@ document.addEventListener('focusin',e=>{
 document.addEventListener('input',e=>{if(deskEnabled()&&deskTyping(e.target))document.body.classList.add('desk-writing-active')});
 document.addEventListener('pointerdown',e=>{if(deskEnabled())document.body.classList.toggle('desk-writing-active',!!deskTyping(e.target))});
 document.addEventListener('pointerout',e=>{if(deskEnabled()&&e.pointerType==='mouse'&&m.contains(e.target)&&(!(e.relatedTarget instanceof Node)||!m.contains(e.relatedTarget)))document.body.classList.remove('desk-writing-active')});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&deskEnabled()&&!document.querySelector('dialog[open]')){if(deskChallengeIsOpen())deskCloseChallenge();else if(mode==='discover'&&discoverState.book!==null)deskCloseReader();else if(document.getElementById('desk-rail-tools')?.open)document.getElementById('desk-rail-tools').open=false;else deskFocus(false)}});
-if(typeof window!=='undefined')window.addEventListener('resize',()=>{if(deskEnabled())deskRefreshShelf()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&deskEnabled()&&!document.querySelector('dialog[open]')){if(deskChallengeIsOpen())deskCloseChallenge();else if(mode==='discover'&&discoverState.book!==null)deskCloseReader();else if(deskToolsIsOpen())deskCloseTools();else deskFocus(false)}});
+if(typeof window!=='undefined')window.addEventListener('resize',()=>{if(deskEnabled()){deskRefreshShelf();if(deskToolsIsOpen())deskPositionTools()}});

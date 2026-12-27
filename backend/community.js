@@ -1173,7 +1173,7 @@ async function studioCanLeave(){
 }
 function studioInstallStyle(){
  if(document.getElementById('studio-style'))return;
- const el=document.createElement('style');el.id='studio-style';const css=STUDIO_CSS+DISCOVER_CSS.replaceAll('#dc-root','#studio-root');el.textContent=css+css.replaceAll('#studio-root','#desk-rail-tools');document.head.append(el);
+ const el=document.createElement('style');el.id='studio-style';const css=STUDIO_CSS+DISCOVER_CSS.replaceAll('#dc-root','#studio-root');el.textContent=css+css.replaceAll('#studio-root','#desk-writing-tools');document.head.append(el);
 }
 async function openStudio(resume=false){
  if(!live||live.admin)return;
@@ -1227,7 +1227,7 @@ function studioChapterStrip(w){
  const chapters=w.chapters||[],active=studioState.chapter,c=studioChapter(),editable=(c||w).status==='draft',ready=!c||w.status==='published'&&chapters.filter(x=>x.position<c.position).every(x=>x.status==='published');
  return '<div class=st-chapters>'+ (chapters.length?'<div class=st-chapter-list><button type=button aria-pressed="'+(!active)+'" onclick="studioSelectChapter(0)">'+cwE(chapterLabel(1,w.chapterTitle))+'<small>'+studioLabel(w.status)+'</small></button>'+chapters.map(c=>'<button type=button draggable="'+(c.status==='draft')+'" ondragstart="studioChapterDrag(event,'+c.id+')" ondragover="event.preventDefault()" ondrop="studioChapterDrop(event,'+c.id+')" aria-pressed="'+(active===c.id)+'" onclick="studioSelectChapter('+c.id+')">'+cwE(chapterLabel(c.position,c.title))+'<small>'+studioLabel(c.status)+'</small></button>').join('')+'</div>':'')+'<div class=st-primary-actions><button type=button class=st-add-chapter onclick="studioAddChapter()" '+(chapters.length>=29?'disabled':'')+'>+ Add chapter</button>'+(editable?'<button type=button onclick="studioSaveManual()">Save draft</button><button type=button class=blue onclick="'+(c?'studioSubmitChapter()':'studioSubmit()')+'" '+(ready?'':'disabled')+'>Submit for review</button>':'')+'</div></div>'
 }
-function studioLock(){document.querySelectorAll('#studio-root input,#studio-root textarea,#studio-root select,#studio-root button,#desk-rail-tools input,#desk-rail-tools select,#desk-rail-tools button').forEach(el=>el.disabled=true)}
+function studioLock(){document.querySelectorAll('#studio-root input,#studio-root textarea,#studio-root select,#studio-root button,#desk-writing-tools input,#desk-writing-tools select,#desk-writing-tools button').forEach(el=>el.disabled=true)}
 async function studioFlush(){
  if(studioState.inflight)await studioState.inflight;
  if(studioState.conflict)return false;
@@ -1425,7 +1425,7 @@ function studioEdit(field,value){
  else{if(field==='theme'&&!studioThemes.some(x=>x[0]===value)||field==='genre'&&!studioGenres.includes(value))return;w[field]=value}
  studioState.dirty=true;studioStatus(studioState.conflict?'This draft changed elsewhere. Download your current writing before leaving.':'Unsaved changes — click Save draft.');
  const count=document.getElementById('st-count');if(count)count.textContent=studioWords((c||w).body)+' words';
- if(!c&&(field==='title'||field==='theme')){const cover=document.getElementById('st-cover-preview');if(cover)cover.innerHTML=studioCoverPreview(w);document.querySelectorAll('#studio-root .st-palette button,#desk-rail-tools .st-palette button').forEach(b=>b.setAttribute('aria-pressed',String(b.classList.contains('dc-'+w.theme))))}
+ if(!c&&(field==='title'||field==='theme')){const cover=document.getElementById('st-cover-preview');if(cover)cover.innerHTML=studioCoverPreview(w);document.querySelectorAll('#studio-root .st-palette button,#desk-writing-tools .st-palette button').forEach(b=>b.setAttribute('aria-pressed',String(b.classList.contains('dc-'+w.theme))))}
 }
 function studioPayload(w){return {id:w.id,revision:w.revision,title:w.title,body:w.body,genre:w.genre,theme:w.theme,chapterTitle:w.chapterTitle||'',...(w.coverTemplate!==undefined?{coverTemplate:w.coverTemplate}:{})}}
 async function studioSave(){

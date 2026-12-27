@@ -26,3 +26,18 @@ assert.equal(run('deskEnabled()'),false)
 run('live.admin=false; deskOn=false')
 assert.equal(run('deskEnabled()'),false)
 console.log('Desk room thresholds, completed vs unfinished paragraphs, per-student room selection, default classic and admin isolation passed.')
+context.cw={data:{tasks:[],showcased:[],progress:{current:{rounds:2,paragraphs:1,submitted:true,trifecta:false}}}}
+context.ssIcon=()=>'';context.cwE=String
+const goals=run('deskRailHTML()')
+assert.equal((goals.match(/class="desk-goal-tile(?: earned)?"/g)||[]).length,3)
+assert.equal((goals.match(/class="desk-goal-tile earned"/g)||[]).length,2)
+assert.match(goals,/3 skill rounds — 2 of 3 completed/)
+assert.match(goals,/1 paragraph — completed/)
+assert.match(goals,/Weekly Challenge — completed/)
+assert(!goals.includes('desk-goal-track'))
+context.cw.data.progress.current.rounds=3
+context.cw.data.progress.current.trifecta=true
+const allEarned=run('deskRailHTML()')
+assert.equal((allEarned.match(/class="desk-goal-tile earned"/g)||[]).length,3)
+assert.match(allEarned,/Badge earned/)
+console.log('Desk badge tiles reflect actual weekly completion.')
