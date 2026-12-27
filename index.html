@@ -858,7 +858,8 @@ async function refreshBackupStatus(){try{live.backup=await request('backup-statu
 
 function liveAccounts(people){
  if(!live.owner)return ''
- return table(['Student','Username','Years','Email','Access','Action'],[...people].sort((a,b)=>Number(!b.verified&&b.emailConfirmed&&!b.paused)-Number(!a.verified&&a.emailConfirmed&&!a.paused)).map(p=>[p.name,p.username,sortCell(bands[p.band],p.band),p.emailConfirmed?'Verified':'Pending',p.paused?'Paused':p.verified?'Active':p.emailConfirmed?'Awaiting approval':'Awaiting email confirmation',(!p.verified&&p.emailConfirmed&&!p.paused?btn('Approve','approveAccount('+p.uid+')','blue')+' ':'')+btn(p.paused?'Restore':'Pause','manage({uid:'+p.uid+',paused:'+!p.paused+'})')]),{key:'live-accounts'})+(live.owner?backupPanel():'')
+ const priority=p=>p.newlyActivated?2:!p.verified&&p.emailConfirmed&&!p.paused?1:0
+ return table(['Student','Username','Years','Email','Access','Action'],[...people].sort((a,b)=>priority(b)-priority(a)).map(p=>[p.name,p.username,sortCell(bands[p.band],p.band),p.emailConfirmed?'Verified':'Pending',(p.paused?'Paused':p.verified?'Active':p.emailConfirmed?'Awaiting approval':'Awaiting email confirmation')+(p.newlyActivated?' <span class="pill" style="background:#e3f1ff;color:#124d9d">New</span>':'') ,(!p.verified&&p.emailConfirmed&&!p.paused?btn('Approve','approveAccount('+p.uid+')','blue')+' ':'')+(p.newlyActivated?btn('Mark seen','manage({uid:'+p.uid+',activationSeen:true})')+' ':'')+btn(p.paused?'Restore':'Pause','manage({uid:'+p.uid+',paused:'+!p.paused+'})')]),{key:'live-accounts'})+backupPanel()
 }
 
 const bank=`Powerful Verbs|Replace the highlighted words with one precise verb.|High above the gorge, an eagle [flew round and round] until it spotted a rabbit.:circled:dived:hovered|Without waking the cat, a field mouse [moved slowly and quietly] across the kitchen tiles.:crept:bounded:scampered|As the storm broke, rain [fell in heavy sheets] across the oval.:poured:drizzled:sprinkled|Spotting a gap between the defenders, Mia [ran at full speed] towards the try line.:sprinted:jogged:trotted|After three days without food, the wolf [ate every scrap of] its meal in seconds.:devoured:nibbled:sampled
@@ -1665,7 +1666,7 @@ function navigate(index,filter='All students',id=null){
   if(page===8){if(!cwReviewCanLeave())return;cw.submissionSeq=(cw.submissionSeq||0)+1;cw.review=null;cw.submissionLoading=false}
   if(index===5){index=3;activityTab='paragraphs'}
   page=index;filterBy=filter;selected=id;reportBand='All levels';if(page===2&&id!==null)resultsTab='skills';teacherView();window.scrollTo(0,0)
-   if(page<3)refreshRoster()
+   if(page<3||page===4&&live?.owner)refreshRoster()
    if(page===7&&live?.admin)cwAdminLoad()
    if(page===8&&live?.admin)cwLoadSubmissions()
    if((page===9||page===10)&&live?.admin)groupAdmin('view')
@@ -2083,23 +2084,28 @@ function mergeRosterDelta(current,patch,base){
  return patch.order.map((uid,id)=>{const p=map.get(uid);return p.id===id?p:{...p,id}})
 }
 async function refreshRoster(){
- if(!live?.admin||mode!=='admin'||page>=3||selected!==null||document.hidden||rosterBusy||groupBusy)return
+ if(!live?.admin||mode!=='admin'||(page>=3&&!(page===4&&live.owner))||selected!==null||document.hidden||rosterBusy||groupBusy)return
  rosterBusy=true
  const viewPage=page,viewTab=resultsTab,base=live.rosterVersion,epoch=rosterEpoch
  try{
   const data=await request('roster',{summary:true,known:base,delta:true})
-  if(mode!=='admin'||page>=3||selected!==null||page!==viewPage||(page===2&&resultsTab!==viewTab)||groupBusy||epoch!==rosterEpoch||live.rosterVersion!==base)return
+  if(mode!=='admin'||(page>=3&&!(page===4&&live.owner))||selected!==null||page!==viewPage||(page===2&&resultsTab!==viewTab)||groupBusy||epoch!==rosterEpoch||live.rosterVersion!==base)return
   if(data.unchanged===true)return
   const nextRoster=Array.isArray(data.roster)?data.roster:mergeRosterDelta(roster,data.rosterDelta,base)
   if(!nextRoster){live.rosterVersion=null;return}
   // Metadata-only changes leave the same derived rounds and positional IDs.
   const roundsChanged=nextRoster.length!==roster.length||nextRoster.some((p,i)=>p.uid!==roster[i]?.uid||p.rounds!==roster[i]?.rounds)
+  // Accounts only needs account metadata, not a redraw for every practice answer.
+  const accountsChanged=viewPage!==4||nextRoster.length!==roster.length||nextRoster.some((p,i)=>['uid','name','username','band','classId','verified','emailConfirmed','paused','newlyActivated'].some(k=>p[k]!==roster[i]?.[k]))||(data.groups&&JSON.stringify(data.groups)!==JSON.stringify(live.groups))
   live.rosterVersion=data.rosterVersion||null
   const input=m.querySelector('input[aria-label="Find a student"],input[aria-label="Find a skill"]')
   const value=input?.value||'',focused=document.activeElement===input
   roster.splice(0,roster.length,...nextRoster);if(data.groups)live.groups=data.groups
   if(roundsChanged)allRounds=roster.flatMap(p=>p.rounds.map(r=>({...r,student:p.id})))
+  if(!accountsChanged)return
+  const recoveryOpen=viewPage===4&&m.querySelector('details.box')?.open
   teacherView()
+  if(recoveryOpen){const recovery=m.querySelector('details.box');if(recovery)recovery.open=true}
   const next=m.querySelector('input[aria-label="Find a student"],input[aria-label="Find a skill"]')
   if(next){next.value=value;searchRows(value);if(focused)next.focus({preventScroll:true})}
  }catch{}finally{rosterBusy=false}
@@ -2111,7 +2117,7 @@ async function refreshAdminWaiting(){
  try{await request('admin-waiting')}catch{}finally{adminWaitingBusy=false}
 }
 if(live){
- if(live.admin){setInterval(()=>{if(page<3&&selected===null)refreshRoster();else refreshAdminWaiting()},10000);document.addEventListener('visibilitychange',refreshAdminWaiting)}
+ if(live.admin){setInterval(()=>{if((page<3||page===4&&live?.owner)&&selected===null)refreshRoster();else refreshAdminWaiting()},10000);document.addEventListener('visibilitychange',refreshAdminWaiting)}
  else{setInterval(()=>{if(!document.hidden)sendPresence()},10000);document.addEventListener('visibilitychange',sendPresence)}
 }
 const render=draw;draw=v=>render(['home','play','admin'][v]||v);if(live?.admin&&live.owner&&location.search==='?accounts')page=4;if(live&&!live.admin)openHub();else draw(live?.admin?2:0)
