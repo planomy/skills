@@ -13,6 +13,9 @@ try{
 }catch{}
 const deskEnabled=()=>deskOn&&!!live&&!live.admin;
 let deskRoom='midnight',deskOwner=null,deskShelfTimer=null,deskShelfSignature='',deskOpening=0;
+let deskShelfMode='press',deskProjectFilter='all',deskProjectOffset=0,deskPressOffset=0;
+let deskProjects=[],deskProjectsLoading=false,deskProjectsError='',deskProjectsSeq=0,deskProjectStamp='';
+let deskChallengeOpen=false,deskChallengeClosing=false,deskProjectBusy=false,deskManuscriptScroll=0;
 function deskProgress(){
  let rounds=0,paragraphs=0;
  for(const level of Object.values(levels)){
@@ -24,7 +27,7 @@ function deskProgress(){
 function deskRoomAvailable(i){return (deskProgress()[i]||0)>=deskRooms[i].goal}
 function deskApplyRoom(){
  if(deskOwner!==live.uid){
-  deskOwner=live.uid;deskRoom='midnight';
+  deskOwner=live.uid;deskRoom='midnight';deskShelfMode='press';deskProjects=[];deskProjectFilter='all';deskProjectOffset=deskPressOffset=0;deskProjectsSeq++;deskProjectsLoading=false;deskProjectsError='';deskProjectStamp='';
   try{deskRoom=localStorage.getItem('scribblab-room:'+deskOwner)||'midnight'}catch{}
  }
  const i=deskRooms.findIndex(r=>r.key===deskRoom);
@@ -46,8 +49,9 @@ function deskShowRooms(){
   return '<article class="desk-room-card"><img src="/assets/desk-'+r.key+'-v1.webp" alt="'+cwE(r.name)+'"><h3>'+cwE(r.name)+'</h3><small>'+(i===0?'Ready to explore':Math.min(progress[i],r.goal)+' of '+r.goal+' '+r.label)+'</small><button type=button onclick="deskChooseRoom('+i+')" '+(!unlocked||current?'disabled':'')+'>'+(current?'Current room':unlocked?'Enter room':'Locked')+'</button></article>'
  }).join('')+'</div><p class=desk-room-hint>Complete Skills and Paragraphs to unlock more rooms.</p>');
 }
-function deskSetEnabled(on){
+async function deskSetEnabled(on){
  if(!live||live.admin)return;
+ if(!on&&!await deskCloseChallenge())return;
  deskOn=!!on;try{sessionStorage.setItem('scribblab-desk-preview',on?'1':'0')}catch{}
  // Rendering the current state does not discard a draft or submit anything.
  if(on&&mode==='hub')openHub();else draw(mode)
@@ -67,28 +71,125 @@ function deskNews(){
  cwModal('News',hubEvents(posts.filter(p=>p.kind==='event'))+hubAnnouncements(posts.filter(p=>p.kind==='announcement')))
 }
 async function deskOpenHome(){
+ if(deskChallengeOpen&&!await deskCloseChallenge())return;
+ if(mode==='studio'&&studioState.work){deskFocus(false);deskRefreshShelf();return}
  const seq=++deskOpening;
  hubStopPromptRotation();hubPromptIndex=0;hubLoadPublications();
  await cwLoad('hub');
  if(!deskEnabled()||seq!==deskOpening||mode!=='hub')return;
+ if(studioState.work){draw('studio');return}
  await openStudio(true);
  if(!deskEnabled()||seq!==deskOpening||mode!=='studio'||studioState.error||studioState.loading||studioState.work||studioRecoveryItems().length)return;
- // New work is an ordinary in-memory Studio draft. The existing explicit
- // privacy acknowledgement, Save draft and Submit for review still apply.
  await studioNew()
 }
 async function deskLeave(){
- if(mode==='studio'&&(studioState.acting||studioState.work&&!await studioCanLeave()))return false;
+ if(studioState.acting||studioState.inflight||studioState.loading||deskProjectBusy)return false;
+ if(!await deskCloseChallenge())return false;
  if(mode==='challenge'&&!await cwCanLeave())return false;
  return true
 }
-async function deskChallenge(id){
+async function deskNavigate(key){
  if(!await deskLeave())return;
- if(id)await cwOpenReturned(id);else openWeeklyChallenge()
+ if(key==='hub')return deskOpenHome();
+ if(key==='studio')return deskToggleProjects();
+ if(key==='challenge')return deskChallenge();
+ const destinations={discover:()=>openDiscover(),bookshelf:()=>openBookshelf(),skills:()=>draw(0),paragraphs:()=>draw('paragraphs'),notifications:()=>openNotifications(),achievements:()=>openMyAchievements(),avatar:()=>openAvatar()};
+ return destinations[key]?.()
+}
+function deskChallengeIsOpen(){return deskEnabled()&&deskChallengeOpen&&mode==='studio'}
+function deskRenderChallenge(){
+ if(!deskChallengeIsOpen())return;
+ const root=m.querySelector('#studio-root');if(root)root.inert=true;
+ let sheet=m.querySelector('#desk-challenge-sheet');
+ const first=!sheet;
+ if(!sheet){deskManuscriptScroll=m.scrollTop;m.scrollTop=0;sheet=document.createElement('section');sheet.id='desk-challenge-sheet';sheet.setAttribute('aria-label','Weekly Challenge writing sheet');m.append(sheet)}
+ document.body.classList.add('desk-challenge-open');
+ sheet.innerHTML='<div class=desk-challenge-top><button type=button onclick="deskCloseChallenge()">← My writing</button><span>Weekly Challenge</span></div>'+cwChallenge();
+ deskRefreshRail();
+ if(first)sheet.querySelector('button')?.focus({preventScroll:true});
+}
+async function deskCloseChallenge(){
+ if(!deskChallengeOpen)return true;
+ if(deskChallengeClosing)return false;
+ deskChallengeClosing=true;
+ try{
+  if(!await cwCanLeave())return false;
+  deskChallengeOpen=false;document.body.classList.remove('desk-challenge-open');
+  m.querySelector('#desk-challenge-sheet')?.remove();m.scrollTop=deskManuscriptScroll;
+  const root=m.querySelector('#studio-root');if(root)root.inert=false;
+  deskRefreshRail();
+  if(mode==='studio')document.getElementById('st-body')?.focus({preventScroll:true});
+  return true
+ }finally{deskChallengeClosing=false}
+}
+async function deskChallenge(id){
+ if(!deskEnabled()||studioState.acting||studioState.inflight||deskProjectBusy)return;
+ if(deskChallengeOpen){if(!await cwCanLeave())return}
+ else{
+  if(mode!=='studio'||!studioState.work){await deskOpenHome();if(mode!=='studio')return}
+  if(studioState.loading)return;
+  deskFocus(false);deskChallengeOpen=true;
+ }
+ if(id)cw.selected=id;else cw.selected=cw.data?.tasks?.find(t=>t.current)?.id??cw.selected;
+ cw.original=null;
+ await cwLoad('challenge',{overlay:true});
+ if(deskChallengeIsOpen())await cwAcknowledgeFeedback()
 }
 async function deskRead(id,sample=false){
  if(!await deskLeave())return;
  if(sample)hubReadExemplar(id);else openDiscover(id)
+}
+function deskRefreshRail(){
+ const r=document.getElementById('desk-rail');if(r&&!r.hidden){r.innerHTML=deskRailHTML();if(typeof avatarPaintAll==='function')avatarPaintAll(r)}
+ const counter=document.querySelector('.desk-name small');
+ if(counter)counter.textContent='★ '+(stats(allLog())[2]+lifetimeParagraphPoints()+cw.total).toLocaleString('en-AU')+' points';
+}
+async function deskLoadProjects(){
+ const seq=++deskProjectsSeq;deskProjectsLoading=true;deskProjectsError='';deskRefreshShelf();
+ try{const r=await studioApi('list');if(seq!==deskProjectsSeq)return;deskProjects=r.works||[];studioState.alias=r.alias||studioState.alias}
+ catch(e){if(seq===deskProjectsSeq)deskProjectsError=e.message}
+ finally{if(seq===deskProjectsSeq){deskProjectsLoading=false;deskRefreshShelf()}}
+}
+async function deskToggleProjects(){
+ if(!await deskLeave())return;
+ const already=mode==='studio'&&studioState.work;
+ if(!already){await deskOpenHome();if(mode!=='studio')return}
+ deskShelfMode=already&&deskShelfMode==='projects'?'press':'projects';
+ deskProjectFilter='all';deskProjectOffset=0;deskRefreshShelf(true);
+ if(deskShelfMode==='projects')await deskLoadProjects()
+}
+function deskFilterProjects(filter){
+ if(!['all','draft','published','pending'].includes(filter))return;
+ deskProjectFilter=filter;deskProjectOffset=0;deskRefreshShelf(true)
+}
+async function deskSaveBeforeSwitch(){
+ if(studioState.acting||studioState.inflight||studioState.loading||studioState.conflict)return false;
+ if(!studioState.work||!studioState.dirty)return true;
+ if(!studioConfirmPrivacy('Save the current draft before switching projects'))return false;
+ studioState.acting=true;studioLock();
+ try{return !!(await studioFlush())&&!studioState.dirty}
+ finally{studioState.acting=false;studioDraw()}
+}
+async function deskSelectProject(id,reload=false){
+ if(!Number.isSafeInteger(id)||id<=0||!await deskLeave())return;
+ if(mode!=='studio'){await deskOpenHome();if(mode!=='studio')return}
+ if(studioState.work?.id===id&&!reload)return;
+ if(!await deskSaveBeforeSwitch())return;
+ deskProjectBusy=true;
+ try{await studioOpen(id);if(studioState.error)studioStatus(studioState.error)}
+ finally{deskProjectBusy=false;deskRefreshShelf()}
+}
+async function deskNewWriting(){
+ if(!await deskLeave())return;
+ if(mode!=='studio'){await deskOpenHome();if(mode!=='studio')return}
+ if(!await deskSaveBeforeSwitch())return;
+ if(studioState.work&&!await studioCanLeave())return;
+ await studioNew();deskRefreshShelf()
+}
+async function deskManageProjects(){
+ if(!await deskLeave()||!await deskSaveBeforeSwitch())return;
+ if(studioState.work&&!await studioCanLeave())return;
+ await openStudio()
 }
 function deskRailHTML(){
  const current=cw.data?.tasks?.find(t=>t.current),submitted=!!current?.work?.submitted,
@@ -102,20 +203,47 @@ function deskRailHTML(){
  const streak='<button class=desk-streak onclick="ssNavigate(\'achievements\')">'+rewardIcon('flame')+' Writing streak <b>'+(p?Number(p.streak||0)+' '+(p.streak===1?'week':'weeks'):'—')+'</b></button>';
  return challenge+writer+badge+streak
 }
+function deskShelfCapacity(){
+ return matchMedia('(min-width:1200px)').matches?8:matchMedia('(min-width:1000px)').matches?6:matchMedia('(min-width:650px)').matches?4:2
+}
+function deskShelfPool(){
+ if(deskShelfMode==='projects')return deskProjects.filter(w=>deskProjectFilter==='all'||w.status===deskProjectFilter).map(w=>({kind:'project',work:w}))
+ return [...hubLibrary.works.map(w=>({kind:'public',work:w})),...hubExemplars.map(w=>({kind:'sample',work:w}))]
+}
+function deskShelfCard(item){
+ const w=item.work,project=item.kind==='project',current=project&&studioState.work?.id===w.id;
+ const label=project?studioLabel(w.status):'';
+ const click=project?'deskSelectProject('+w.id+')':item.kind==='sample'?'deskRead('+discoverBooks.indexOf(w)+',true)':'deskRead('+w.id+')';
+ return '<button type=button class="desk-book'+(current?' desk-book-current':'')+'" '+(project?'aria-pressed="'+current+'" ':'')+'aria-label="'+cwE((w.title||'Untitled')+(label?' · '+label:''))+'" title="'+cwE((w.title||'Untitled')+(label?' · '+label:''))+'" onclick="'+click+'">'+discoverCover(project?studioBook(w):w)+(project?'<span class="desk-book-status desk-book-'+cwE(w.status)+'">'+cwE(w.status==='draft'?'Draft':w.status==='pending'?'In review':'Published')+'</span>':'')+'</button>'
+}
 function deskShelfHTML(){
- const books=hubLibrary.works.slice(0,4),exemplars=hubExemplars.slice(0,4-books.length);
- return '<div class=desk-shelf-title><button onclick="ssNavigate(\'discover\')"><h2>'+ssIcon('book')+'<span>Fresh off<br>the press</span></h2><small>View all →</small></button></div><button class=desk-shelf-arrow type=button aria-label="Previous books" onclick="deskRotate(-1)">‹</button><div class=desk-books>'+books.map(w=>'<button type=button aria-label="'+cwE(w.title)+'" title="'+cwE(w.title)+'" onclick="deskRead('+w.id+')">'+discoverCover(w)+'</button>').join('')+exemplars.map(w=>'<button type=button aria-label="'+cwE(w.title)+'" title="'+cwE(w.title)+'" onclick="deskRead('+discoverBooks.indexOf(w)+',true)">'+discoverCover(w)+'</button>').join('')+(books.length+exemplars.length?'':hubLibrary.loading?'<small>Loading publications…</small>':'<small>No publications yet.</small>')+'</div><button class=desk-shelf-arrow type=button aria-label="Next books" onclick="deskRotate(1)">›</button>'
+ const project=deskShelfMode==='projects',pool=deskShelfPool(),capacity=deskShelfCapacity();
+ const offset=(project?deskProjectOffset:deskPressOffset)%Math.max(1,pool.length),visible=Array.from({length:Math.min(pool.length,capacity)},(_,i)=>pool[(offset+i)%pool.length]);
+ const heading='<div class=desk-shelf-title><h2>'+ssIcon('book')+'<span>'+(project?'My Studio':'Fresh off <br>the press')+'</span></h2><button class=desk-shelf-switch type=button onclick="deskToggleProjects()" aria-pressed="'+project+'">'+(project?'Fresh off the press':'My Studio')+' ↔</button>'+(project?'<button type=button class=desk-shelf-new onclick="deskNewWriting()">＋ New writing</button>':'')+'</div>';
+ const controls=project?'<div class=desk-project-controls aria-label="Filter my projects">'+[['all','All'],['draft','Drafts'],['published','Published'],['pending','Awaiting review']].map(([key,label])=>'<button type=button onclick="deskFilterProjects(\''+key+'\')" aria-pressed="'+(deskProjectFilter===key)+'">'+label+'</button>').join('')+'<button class=desk-project-manage type=button onclick="deskManageProjects()">Manage projects ›</button></div>':'';
+ const empty=project?(deskProjectsLoading?'Loading your projects…':deskProjectsError?'Projects unavailable. '+cwE(deskProjectsError):deskProjectFilter==='all'?'Your next story starts here. Select New writing.':'No projects in this group.'):(hubLibrary.loading?'Loading publications…':'No publications yet.');
+ const disabled=(pool.length<=capacity&&project)||pool.length<2;
+ return heading+'<div class=desk-shelf-content>'+controls+'<div class=desk-shelf-row><button class=desk-shelf-arrow type=button aria-label="Previous books" onclick="deskRotate(-1)" '+(disabled?'disabled':'')+'>‹</button><div class=desk-books style="--desk-count:'+capacity+'">'+(visible.length?visible.map(deskShelfCard).join(''):'<small class=desk-shelf-empty>'+empty+'</small>')+'</div><button class=desk-shelf-arrow type=button aria-label="Next books" onclick="deskRotate(1)" '+(disabled?'disabled':'')+'>›</button></div></div>'
 }
 function deskRotate(direction,automatic=false){
- const shelf=document.getElementById('desk-shelf'),books=shelf?.querySelector('.desk-books');
- if(!books||books.children.length<2)return;
- if(automatic&&(document.hidden||document.body.classList.contains('desk-writing-active')||document.body.classList.contains('desk-focus')||shelf.matches(':hover,:focus-within')||document.querySelector('dialog[open]')||matchMedia('(prefers-reduced-motion: reduce)').matches))return;
- if(direction>0)books.append(books.firstElementChild);else books.prepend(books.lastElementChild);
- if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&books.animate)books.animate([{opacity:.55,transform:'translateX('+(direction>0?'12px':'-12px')+')'},{opacity:1,transform:'translateX(0)'}],{duration:280,easing:'ease-out'})
+ const shelf=document.getElementById('desk-shelf'),books=shelf?.querySelector('.desk-books'),pool=deskShelfPool(),count=deskShelfCapacity();
+ if(!books||pool.length<2||(deskShelfMode==='projects'&&pool.length<=count))return;
+ if(automatic&&(deskShelfMode==='projects'||deskChallengeOpen||document.hidden||deskTyping(document.activeElement)||document.body.classList.contains('desk-writing-active')||document.body.classList.contains('desk-focus')||shelf.matches(':hover,:focus-within')||document.querySelector('dialog[open]')||matchMedia('(prefers-reduced-motion: reduce)').matches))return;
+ if(deskShelfMode==='projects')deskProjectOffset=(deskProjectOffset+direction+pool.length)%pool.length;
+ else deskPressOffset=(deskPressOffset+direction+pool.length)%pool.length;
+ deskRefreshShelf();
+ const next=shelf.querySelector('.desk-books');
+ if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&next?.animate)next.animate([{opacity:.6,transform:'translateX('+(direction>0?'20px':'-20px')+')'},{opacity:1,transform:'translateX(0)'}],{duration:350,easing:'ease-out'})
 }
-function deskRefreshShelf(){
+function deskRefreshShelf(transition=false){
  const shelf=document.getElementById('desk-shelf');if(!shelf||shelf.hidden||!deskEnabled())return;
- const html=deskShelfHTML();if(deskShelfSignature!==html){deskShelfSignature=html;shelf.innerHTML=html}
+ const html=deskShelfHTML();
+ if(deskShelfSignature!==html){
+  deskShelfSignature=html;shelf.innerHTML=html;shelf.dataset.shelfMode=deskShelfMode;
+  shelf.setAttribute('aria-label',deskShelfMode==='projects'?'My Studio projects':'Fresh off the press');
+  const bar=m.querySelector('.st-editor-bar [data-desk-projects]');if(bar)bar.setAttribute('aria-pressed',String(deskShelfMode==='projects'));
+  if(transition&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&shelf.querySelector('.desk-shelf-content')?.animate)shelf.querySelector('.desk-shelf-content').animate([{opacity:.25,transform:'translateX(22px)'},{opacity:1,transform:'translateX(0)'}],{duration:300,easing:'ease-out'})
+ }
 }
 function deskElement(id,tag){
  let el=document.getElementById(id);if(!el){el=document.createElement(tag);el.id=id;document.body.append(el)}return el
@@ -140,12 +268,16 @@ function deskConfigureStudio(){
  if(genreLabel)details.append(genreLabel);if(genre)details.append(genre);
  if(tools)details.append(tools);if(sidebar)details.append(sidebar);if(actions)details.append(actions);
  paper.append(details);
- if(bar)bar.insertAdjacentHTML('beforeend','<button type=button class=desk-focus-button aria-pressed="false" onclick="deskFocus(!document.body.classList.contains(\'desk-focus\'))">Focus</button>');
+ if(bar){
+  const back=bar.querySelector('button');if(back){back.textContent='My Studio';back.setAttribute('onclick','deskToggleProjects()');back.setAttribute('data-desk-projects','');back.setAttribute('aria-pressed',String(deskShelfMode==='projects'))}
+  bar.insertAdjacentHTML('afterbegin','<button type=button onclick="deskNewWriting()">＋ New writing</button>');
+ bar.insertAdjacentHTML('beforeend','<button type=button class=desk-focus-button aria-pressed="false" onclick="deskFocus(!document.body.classList.contains(\'desk-focus\'))">Focus</button>');
+ }
 }
 function deskAfterDraw(v){
  const rail=document.getElementById('desk-rail'),shelf=document.getElementById('desk-shelf'),props=document.getElementById('desk-props');
  if(!deskEnabled()){
-  document.body.classList.remove('desk-enabled','desk-writing-active','desk-focus','desk-writing-view');
+  document.body.classList.remove('desk-enabled','desk-writing-active','desk-focus','desk-writing-view','desk-challenge-open');deskChallengeOpen=false;
   delete document.body.dataset.deskView;delete document.body.dataset.deskRoom;
   if(rail)rail.hidden=true;if(shelf)shelf.hidden=true;if(props)props.hidden=true;
   if(deskShelfTimer){clearInterval(deskShelfTimer);deskShelfTimer=null}
@@ -162,10 +294,21 @@ function deskAfterDraw(v){
  const decor=deskElement('desk-props','div');decor.setAttribute('aria-hidden','true');decor.hidden=!(v==='studio'&&studioState.work);
  if(writing){
   r.setAttribute('aria-label','Writing news and progress');r.innerHTML=deskRailHTML();
-  s.setAttribute('aria-label','Fresh off the press');deskRefreshShelf();
+  deskRefreshShelf();
   if(!deskShelfTimer)deskShelfTimer=setInterval(()=>deskRotate(1,true),5000)
  }else if(deskShelfTimer){clearInterval(deskShelfTimer);deskShelfTimer=null}
- if(v==='studio')deskConfigureStudio();
+ if(v==='studio'){
+  deskConfigureStudio();
+  if(!studioState.work&&!studioState.loading&&!studioState.error){
+   if(deskShelfMode==='projects'){deskProjects=studioState.works||[];deskRefreshShelf()}
+   const hero=m.querySelector('.st-hero');if(hero&&!hero.querySelector('.desk-return-home'))hero.insertAdjacentHTML('afterbegin','<button type=button class=desk-return-home onclick="deskOpenHome()">← Writing desk</button>');
+  }
+  if(deskShelfMode==='projects'&&studioState.work){
+   const w=studioState.work,stamp=[w.id,w.revision,w.status].join(':');
+   if(stamp!==deskProjectStamp){deskProjectStamp=stamp;deskLoadProjects()}
+  }
+  if(deskChallengeOpen)deskRenderChallenge();
+ }else if(deskChallengeOpen){deskChallengeOpen=false;document.body.classList.remove('desk-challenge-open')}
  if(v==='challenge')m.insertAdjacentHTML('afterbegin','<div class=desk-challenge-top><button type=button onclick="ssNavigate(\'hub\')">← Writing desk</button><button class=desk-focus-button aria-pressed="false" onclick="deskFocus(!document.body.classList.contains(\'desk-focus\'))">Focus</button></div>');
  if(document.body.classList.contains('desk-focus'))deskFocus(true)
 }
@@ -178,4 +321,5 @@ document.addEventListener('focusin',e=>{
 document.addEventListener('input',e=>{if(deskEnabled()&&deskTyping(e.target))document.body.classList.add('desk-writing-active')});
 document.addEventListener('pointerdown',e=>{if(deskEnabled())document.body.classList.toggle('desk-writing-active',!!deskTyping(e.target))});
 document.addEventListener('pointerout',e=>{if(deskEnabled()&&e.pointerType==='mouse'&&m.contains(e.target)&&(!(e.relatedTarget instanceof Node)||!m.contains(e.relatedTarget)))document.body.classList.remove('desk-writing-active')});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&deskEnabled()&&!document.querySelector('dialog[open]'))deskFocus(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&deskEnabled()&&!document.querySelector('dialog[open]')){if(deskChallengeIsOpen())deskCloseChallenge();else deskFocus(false)}});
+if(typeof window!=='undefined')window.addEventListener('resize',()=>{if(deskEnabled())deskRefreshShelf()});

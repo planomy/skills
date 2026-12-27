@@ -69,9 +69,11 @@ function cwShiftRanges(ranges,old,next,preserve=false){
  })
 }
 function cwLegend(skills){return '<div class=cw-legend>'+skills.map((k,i)=>'<span><i style="background:'+cwColours[i]+'">'+(i+1)+'</i>'+cwE(cwSkill(k))+'</span>').join('')+'</div>'}
-async function cwLoad(view){
+const cwChallengeActive=()=>mode==='challenge'||(typeof deskChallengeIsOpen==='function'&&deskChallengeIsOpen());
+function cwDrawChallenge(){if(typeof deskChallengeIsOpen==='function'&&deskChallengeIsOpen())deskRenderChallenge();else if(mode==='challenge')draw('challenge')}
+async function cwLoad(view,{overlay=false}={}){
  if(!live||live.admin)return
- const seq=++cw.seq;cw.loading=true;cw.error='';draw(view)
+ const seq=++cw.seq;cw.loading=true;cw.error='';if(overlay)deskRenderChallenge();else draw(view)
  try{
   // A completed check can be queued behind the save for the final gap.
   // Wait for the entire queue, not just the first in-flight request.
@@ -82,21 +84,21 @@ async function cwLoad(view){
   }while(saving||live.rev!==rev)
   cw.data=data;cw.total=data.progress.total||0;for(const t of data.tasks){const d=cw.drafts.get(t.id);if(t.work?.submitted||d&&!d.dirty&&!d.busy&&t.work?.revision!==d.revision)cw.drafts.delete(t.id)}if(!data.tasks.some(t=>t.id===cw.selected))cw.selected=(data.tasks.find(t=>t.current)||data.tasks.at(-1))?.id??null}
  catch(e){if(seq===cw.seq)cw.error=e.message}
- finally{if(seq===cw.seq){cw.loading=false;if(mode===view)draw(view)}}
+ finally{if(seq===cw.seq){cw.loading=false;if(overlay){if(deskChallengeIsOpen())deskRenderChallenge()}else if(mode===view)draw(view)}}
 }
 const hubLibrary={works:[],loading:false,error:false,seq:0};
 async function hubLoadPublications(){
  const seq=++hubLibrary.seq;hubLibrary.works=[];hubLibrary.loading=true;hubLibrary.error=false;
- try{const data=await studioApi('latest');if(seq!==hubLibrary.seq)return;
-  hubLibrary.works=data.works.filter(w=>Number.isSafeInteger(w.id)&&w.id>0&&studioGenres.includes(w.genre)&&studioThemes.some(t=>t[0]===w.theme)).slice(0,4).map(w=>({...w,symbol:studioThemes.find(t=>t[0]===w.theme)?.[2]||'✦'}));
-  hubSelectExemplars(4-hubLibrary.works.length)
+ try{const expanded=typeof deskEnabled==='function'&&deskEnabled(),count=expanded?24:4;const data=await studioApi('latest',expanded?{limit:count}:{});if(seq!==hubLibrary.seq)return;
+  hubLibrary.works=data.works.filter(w=>Number.isSafeInteger(w.id)&&w.id>0&&studioGenres.includes(w.genre)&&studioThemes.some(t=>t[0]===w.theme)).slice(0,count).map(w=>({...w,symbol:studioThemes.find(t=>t[0]===w.theme)?.[2]||'✦'}));
+  hubSelectExemplars(Math.max(0,(expanded?8:4)-hubLibrary.works.length))
  }catch{if(seq===hubLibrary.seq)hubLibrary.error=true}
  finally{if(seq===hubLibrary.seq){hubLibrary.loading=false;if(mode==='hub'){const shelf=document.getElementById('hub-publications');if(shelf){shelf.outerHTML=hubPublications();if(!(typeof deskEnabled==='function'&&deskEnabled()))hubStartPromptRotation()}}if((typeof deskEnabled==='function'&&deskEnabled()))deskRefreshShelf()}}
 }
 function openHub(){if((typeof deskEnabled==='function'&&deskEnabled()))return deskOpenHome();hubStopPromptRotation();hubPromptIndex=0;hubLoadPublications();cwLoad('hub')}
-function openWeeklyChallenge(){cw.original=null;cwLoad('challenge').then(cwAcknowledgeFeedback)}
-async function cwOpenReturned(id){cw.selected=id;cw.original=null;await cwLoad('challenge');await cwAcknowledgeFeedback()}
-async function cwAcknowledgeFeedback(){const t=cwTask(),r=t?.work?.returned;if(mode!=='challenge'||!r?.unread)return;try{const result=await cwApi('feedback-seen',{id:t.id,returnedAt:r.at});t.work=result.work;if(mode==='challenge'&&cw.selected===t.id)draw('challenge')}catch{}}
+function openWeeklyChallenge(){if(typeof deskEnabled==='function'&&deskEnabled())return deskChallenge();cw.original=null;return cwLoad('challenge').then(cwAcknowledgeFeedback)}
+async function cwOpenReturned(id){if(typeof deskEnabled==='function'&&deskEnabled())return deskChallenge(id);cw.selected=id;cw.original=null;await cwLoad('challenge');await cwAcknowledgeFeedback()}
+async function cwAcknowledgeFeedback(){const t=cwTask(),r=t?.work?.returned;if(!cwChallengeActive()||!r?.unread)return;try{const result=await cwApi('feedback-seen',{id:t.id,returnedAt:r.at});t.work=result.work;if(cwChallengeActive()&&cw.selected===t.id)cwDrawChallenge()}catch{}}
 function cwStatus(){return cw.loading&&!cw.data?'<p role=status>Loading…</p>':cw.error?'<p role=alert>'+cwE(cw.error)+'</p>':''}
 // Shared student navigation. Hub content retains the line icons; the student menu uses colourful game-style icons.
 const ssPaths={avatar:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21v-2a8 8 0 0 1 16 0v2',hub:'M3 10l9-7 9 7v11H3z M9 21v-8h6v8',skills:'M12 3l10 5-10 5L2 8z M2 12l10 5 10-5 M2 16l10 5 10-5',paragraphs:'M5 3h10l4 4v14H5z M15 3v5h4 M8 12h8 M8 16h8',challenge:'M14 5l5 5 M3 21l5-1 13-13-4-4L4 16z',achievements:'M7 3h10v7a5 5 0 0 1-10 0z M7 5H3v3a4 4 0 0 0 4 4 M17 5h4v3a4 4 0 0 1-4 4 M12 15v5 M7 21h10',calendar:'M3 5h18v16H3z M7 3v4 M17 3v4 M3 10h18 M7 14h2 M12 14h2 M7 17h2 M12 17h2',megaphone:'M3 9h5l13-5v16L8 15H3z M8 15l2 6h4l-2-5',book:'M12 5C8 2 5 3 2 4v16c4-2 7-1 10 1 3-2 6-3 10-1V4c-3-1-6-2-10 1z M12 5v16',target:'M21 11a9 9 0 1 1-9-8 M17 12a5 5 0 1 1-5-5 M12 12l9-9 M17 3h4v4',chat:'M3 4h18v13h-9l-6 5v-5H3z M7 10h1 M12 10h1 M17 10h1'};
@@ -163,6 +165,10 @@ async function openReviewNotice(id){
  const note=followInbox.data?.items.find(n=>n.kind==='review'&&n.id===id);if(!note||followInbox.busy)return;
  if(!await followInboxAction('read',{kind:'review',id}))return;
  // Never replace an editor with unsaved work. Existing Studio recovery remains in control.
+ if(typeof deskEnabled==='function'&&deskEnabled()){
+  if(note.topic==='profile'||note.topic==='pen-name'){await authorEditOpen();return}
+  await deskSelectProject(note.workId,true);if(note.chapterId&&studioState.work?.id===note.workId)await studioSelectChapter(note.chapterId);return
+ }
  await openStudio();
  if(mode!=='studio'||studioState.loading||studioState.work||studioState.error)return;
  if(note.topic==='profile'||note.topic==='pen-name'){await authorEditOpen();return}
@@ -202,6 +208,7 @@ function ssSidebarNews(posts=[]){
  return '<section class=ss-news aria-label="Announcements and events">'+[['event','Upcoming events','calendar',hubEventsContent],['announcement','Announcements','megaphone',hubAnnouncementsContent]].map(([kind,label,icon,render])=>'<section class=ss-news-group data-kind="'+kind+'"><h2 class=ss-news-heading>'+ssIcon(icon)+'<span>'+label+'</span></h2><div class=ss-news-items>'+render(posts.filter(p=>p.kind===kind))+'</div></section>').join('')+'</section>';
 }
 async function ssNavigate(key){
+ if(typeof deskEnabled==='function'&&deskEnabled())return deskNavigate(key);
  if(mode==='studio'&&(studioState.acting||studioState.work&&!await studioCanLeave()))return
  if(mode==='challenge'&&key!=='challenge'&&!await cwCanLeave())return
  const destinations={hub:()=>openHub(),studio:()=>openStudio(),challenge:()=>openWeeklyChallenge(),discover:()=>openDiscover(),bookshelf:()=>openBookshelf(),skills:()=>draw(0),paragraphs:()=>draw('paragraphs'),notifications:()=>openNotifications(),achievements:()=>openMyAchievements(),avatar:()=>openAvatar()};
@@ -416,7 +423,7 @@ function cwGetDraft(task){
 }
 function cwTask(){return cw.data?.tasks.find(t=>t.id===cw.selected)}
 function cwCurrentDraft(){const t=cwTask();return t?cwGetDraft(t):null}
-async function cwChooseTask(id){if(!await cwCanLeave()){const select=document.querySelector('.cw-challenge-head select');if(select)select.value=String(cw.selected);return}cw.selected=Number(id);cw.original=null;draw('challenge');cwAcknowledgeFeedback()}
+async function cwChooseTask(id){if(!await cwCanLeave()){const select=document.querySelector('.cw-challenge-head select');if(select)select.value=String(cw.selected);return}cw.selected=Number(id);cw.original=null;cwDrawChallenge();cwAcknowledgeFeedback()}
 function cwSelect(){const el=document.getElementById('cw-writing'),d=cwCurrentDraft();if(el&&d)d.selection=[el.selectionStart,el.selectionEnd]}
 function cwWordMeter(body,spec){
  const count=cwWords(body),below=count<spec.min,over=count>spec.max
@@ -460,7 +467,7 @@ function cwAnnotate(k){
 }
 function cwRemoveMark(i){const d=cwCurrentDraft();if(!d||d.submitted)return;d.marks.splice(i,1);cwSchedule(d);cwRefreshEditor()}
 function cwRefreshEditor(){
- const t=cwTask(),d=cwCurrentDraft();if(!t||!d||mode!=='challenge')return
+ const t=cwTask(),d=cwCurrentDraft();if(!t||!d||!cwChallengeActive())return
  const set=(id,html)=>{const el=document.getElementById(id);if(el)el.innerHTML=html}
  cwEditorRefresh('cw-writing',d.body,d.marks,t.spec.skills)
  cwWordMeterRefresh(d.body,t.spec)
@@ -489,7 +496,7 @@ async function cwSubmit(){
  d.submitting=true;cwRefreshEditor();const el=document.getElementById('cw-writing');if(el)el.readOnly=true
  try{
   if(!(await cwSave(d)))throw Error('Your draft could not be saved. '+cwRecoveryStatus(d))
-  const out=await cwApi('submit',{id:t.id,revision:d.revision,body:d.body,marks:d.marks});t.work=out.work;d.submitted=out.work.submitted;d.revision=out.work.revision;cwForget(d);cw.data.progress=out.progress;cw.total=out.progress.total;draw('challenge')
+  const out=await cwApi('submit',{id:t.id,revision:d.revision,body:d.body,marks:d.marks});t.work=out.work;d.submitted=out.work.submitted;d.revision=out.work.revision;cwForget(d);cw.data.progress=out.progress;cw.total=out.progress.total;cwDrawChallenge()
  }catch(e){d.status=e.message+' · '+cwRecoveryStatus(d);if(el)el.readOnly=false}
  finally{d.submitting=false;cwRefreshEditor()}
 }
@@ -502,7 +509,7 @@ function cwChallenge(){
  return top+'<div class=cw-challenge-head><label>Challenge <select onchange="cwChooseTask(this.value)">'+data.tasks.map(x=>'<option value="'+x.id+'" '+(x.id===t.id?'selected':'')+'>'+cwE(x.term+' · Week '+(x.slot+1)+' · '+x.title)+(x.archived?' (archived)':x.work?.returned?' (feedback available)':x.current?' (current)':'')+'</option>').join('')+'</select></label><small>'+(t.archived?'Archived':'Closes '+cwDate(t.close))+'</small></div>'+
  '<section class=cw-card><small>'+cwE(t.genre)+' · '+t.spec.min+'–'+t.spec.max+' words</small><h2>'+cwE(t.title)+'</h2><p class=cw-pre>'+cwE(t.spec.instructions)+'</p>'+((t.spec.imageUrl||t.spec.image)?'<img class=cw-stimulus decoding="async" src="'+cwE(t.spec.imageUrl||t.spec.image)+'" alt="Writing stimulus">':'')+'</section>'+
  '<div class=cw-writing-grid><section class=cw-card><h3>Required skills</h3><p class=cw-muted>Highlight text in your paragraph, then click its numbered skill. A passage can carry more than one skill.</p><div id=cw-skill-list>'+cwSkills(t,d)+'</div></section><section class=cw-card><h3>Your paragraph</h3>'+(d.recovery?'<details><summary>Recover local copy</summary><textarea readonly rows=5>'+cwE(d.recovery.body)+'</textarea><small>Copy any missing text into the current version.</small></details>':'')+
-  (locked?'<div class=cw-return-toolbar>'+(returned?'<b>Feedback returned '+cwDate(returned.at)+'</b>'+btn(showReturned?'View original':'View marked work','cw.original='+(showReturned?t.id:'null')+';draw(\'challenge\')'):'')+'</div><div class=cw-paper>'+ (showReturned?cwVisual(returned.body,returned.marks,t.spec.skills,returned.bold,returned.comments):cwMarked(d.body,d.marks,t.spec.skills))+'</div>'+(showReturned?cwNotes(returned.body,returned.comments):''):cwWordMeterHTML(d.body,t.spec)+cwEditor('cw-writing',d.body,d.marks,t.spec.skills,[],[],'oninput="cwInput(this,event)" oncompositionend="cwInput(this)" onselect="cwSelect()" onkeyup="cwSelect()" onclick="cwSelect()"'))+'<div class=cw-writing-meta>'+(locked?'<small id=cw-count>'+cwWords(d.body)+' words · target '+t.spec.min+'–'+t.spec.max+'</small>':'<small id=cw-status role=status>'+cwE(d.limitMessage||d.status)+'</small>')+'</div>'+
+  (locked?'<div class=cw-return-toolbar>'+(returned?'<b>Feedback returned '+cwDate(returned.at)+'</b>'+btn(showReturned?'View original':'View marked work','cw.original='+(showReturned?t.id:'null')+';cwDrawChallenge()'):'')+'</div><div class=cw-paper>'+ (showReturned?cwVisual(returned.body,returned.marks,t.spec.skills,returned.bold,returned.comments):cwMarked(d.body,d.marks,t.spec.skills))+'</div>'+(showReturned?cwNotes(returned.body,returned.comments):''):cwWordMeterHTML(d.body,t.spec)+cwEditor('cw-writing',d.body,d.marks,t.spec.skills,[],[],'oninput="cwInput(this,event)" oncompositionend="cwInput(this)" onselect="cwSelect()" onkeyup="cwSelect()" onclick="cwSelect()"'))+'<div class=cw-writing-meta>'+(locked?'<small id=cw-count>'+cwWords(d.body)+' words · target '+t.spec.min+'–'+t.spec.max+'</small>':'<small id=cw-status role=status>'+cwE(d.limitMessage||d.status)+'</small>')+'</div>'+
  (locked?'':'<div class=cw-mobile-skills><small>Highlight text, then select a skill number:</small><div>'+t.spec.skills.map((k,i)=>'<button type=button onpointerdown="if(event.pointerType===\'mouse\')event.preventDefault()" onclick="cwAnnotate('+k+')" title="'+cwE(cwSkill(k))+'" '+(locked?'disabled':'')+' style="background:'+cwColours[i]+'">'+(i+1)+'</button>').join('')+'</div></div>')+(locked?cwLegend(t.spec.skills):'<div id=cw-mark-list class=cw-mark-list>'+cwMarkList(t,d)+'</div>')+
  (locked?'<div class=cw-submitted>'+(d.submitted?(returned?'✓ Feedback available · 200 points':'✓ Submitted · 200 points')+(w?.approved?' · 100 approval bonus':''):'Challenge closed')+'</div>'+(w?.feedback?'<p class=cw-pre><b>Feedback:</b> '+cwE(w.feedback)+'</p>':''):'<div class=cw-actions>'+btn('Save draft','cwSaveNow()')+btn('Download draft','cwDownloadDraft()')+'<button id=cw-submit class=blue onclick="cwSubmit()" '+(!t.spec.skills.every(k=>d.marks.some(m=>m.skill===k))||cwWords(d.body)<t.spec.min||cwWords(d.body)>t.spec.max?'disabled':'')+'>Submit writing · +200 points</button></div>')+'</section></div>'
 }

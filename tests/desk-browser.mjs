@@ -17,7 +17,7 @@ async function post(path,body,i=1){
 try{
  const db=new DatabaseSync(app.dbPath)
  db.prepare('INSERT INTO students(id,username,name,email,year,password,verified,created,state) VALUES(1,?,?,?,?,?,1,?,?)')
- .run('desktest','Sample Writer','desk@example.invalid',7,'unused',Date.now()-86400000,'{}')
+ .run('desktest','Sample Writer','desk@example.invalid',7,'unused',Date.now()-86400000,JSON.stringify({levels:{2:{log:[],miss:[],run:null,rounds:{},paragraphs:{}}},practiceBand:2}))
  for(let i=0;i<2;i++)db.prepare("INSERT INTO tokens VALUES(?,?,'session',?)").run(createHash('sha256').update(tokens[i]).digest('hex'),i,Date.now()+3600000)
  db.close()
  const term=(await post('community',{action:'current-term'},0)).currentTerm
@@ -37,6 +37,13 @@ try{
  assert.equal(await page.locator('#desk-shelf').isVisible(),true)
  assert.equal(await page.locator('#desk-props').isVisible(),true)
  assert.equal(await page.locator('#desk-rail h2').first().textContent(),'Weekly Challenge')
+ await page.locator('#desk-shelf .desk-book').nth(7).waitFor()
+ assert.equal(await page.locator('#desk-shelf .desk-book').count(),8)
+ await page.locator('.st-editor-bar [data-desk-projects]').click()
+ await page.locator('#desk-shelf[data-shelf-mode=projects] .desk-book').first().waitFor()
+ assert.equal(await page.locator('#st-title').inputValue(),'The Secret Door')
+ await page.locator('.st-editor-bar [data-desk-projects]').click()
+ await page.locator('#desk-shelf[data-shelf-mode=press]').waitFor()
  await page.locator('#desk-room-button').click()
  assert.equal(await page.locator('.desk-room-card').count(),3)
  assert.equal(await page.locator('.desk-room-card').nth(1).getByRole('button').isDisabled(),true)
@@ -58,7 +65,7 @@ try{
  // Navigate through the actual Weekly Challenge renderer, fill, annotate, submit.
  await page.locator('#desk-rail .desk-rail-link').first().click()
  await page.locator('#cw-writing').waitFor()
- assert.equal(await page.locator('main h2').first().textContent(),'Desk challenge')
+ assert.equal(await page.locator('#desk-challenge-sheet h2').first().textContent(),'Desk challenge')
  const submission='The little boat rocked against the shore as the grey sky darkened above the trees.'
  await page.locator('#cw-writing').fill(submission)
  await page.locator('#cw-writing').press('Control+Home')
@@ -70,6 +77,8 @@ try{
  assert.equal(data.tasks.find(t=>t.id===challenge.id).work.body,submission)
  assert(data.tasks.find(t=>t.id===challenge.id).work.submitted)
  assert.match(await page.locator('#desk-rail h2').first().textContent(),/completed/i)
+ await page.getByRole('button',{name:'← My writing',exact:true}).click()
+ assert.equal(await page.locator('#st-body').inputValue(),newBody)
  // Both real practice destinations remain reachable via the same top menu.
  const menu=page.locator('#student-shell-nav .desk-menu').nth(2)
  await menu.locator('summary').click()

@@ -2056,7 +2056,7 @@ let presenceBusy=false, rosterBusy=false
 async function sendPresence(){
  if(!live||live.admin||presenceBusy)return
  const run=d.run,playing=mode==='play'&&run,paragraph=mode==='paragraph'?paragraphRecord():null
- const screen=document.hidden?'away':mode==='challenge'?'challenge':mode==='paragraphs'?'paragraphs':paragraph?(paragraph.locked.every(Boolean)?'complete':'play'):playing?(run.rows.every(r=>r.done)?'complete':'play'):'home'
+ const screen=document.hidden?'away':(mode==='challenge'||(typeof deskChallengeIsOpen==='function'&&deskChallengeIsOpen()))?'challenge':mode==='paragraphs'?'paragraphs':paragraph?(paragraph.locked.every(Boolean)?'complete':'play'):playing?(run.rows.every(r=>r.done)?'complete':'play'):'home'
  const skill=playing?(run.i>=35?group(run.i):run.i):-1
  presenceBusy=true
  try{const data=await request('presence',{screen,band:bandNumber,skill:skill>=-2&&skill<35?skill:-1,set:playing?practiceSet(run):undefined,genre:paragraph?paragraphGenre:undefined,done:paragraph?paragraph.locked.filter(Boolean).length:playing?run.rows.filter(r=>r.done).length:0,total:paragraph?paragraph.locked.length:playing?run.rows.length:0});applyPublicationUnread(data.publicationUnread)}catch{}finally{presenceBusy=false}

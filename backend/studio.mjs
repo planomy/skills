@@ -300,12 +300,12 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
   }
   return picked
  }
- function library(latest=false,{follower=null,id=null,viewer=null,shelf=null}={}){
+ function library(latest=false,{follower=null,id=null,viewer=null,shelf=null,limit=4}={}){
   const where=id!==null?' AND w.id=?':shelf!==null?' AND EXISTS(SELECT 1 FROM studio_reader_activity x WHERE x.reader=? AND x.work=w.id AND x.listed=1)':follower!==null?' AND EXISTS(SELECT 1 FROM studio_follows f WHERE f.follower=? AND f.author=w.student)':'';
   const order=latest?"w.published_at":"MAX(w.published_at,COALESCE((SELECT MAX(c.published_at) FROM studio_chapters c WHERE c.work=w.id AND c.status='published'),0))";
   const query=sql(`SELECT w.student,w.id,w.title,${latest?'':'w.body,'}w.genre,w.theme,w.published_at,a.alias,w.cover_template,w.cover IS NOT NULL AS has_cover
     FROM studio_works w JOIN studio_aliases a ON a.student=w.student JOIN students s ON s.id=w.student
-    WHERE w.status='published' AND s.verified=1 AND s.paused=0${where} ORDER BY ${order} DESC,w.id DESC LIMIT ${latest?4:shelf!==null?250:100}`)
+    WHERE w.status='published' AND s.verified=1 AND s.paused=0${where} ORDER BY ${order} DESC,w.id DESC LIMIT ${latest?limit:shelf!==null?250:100}`)
   const rows=id!==null?query.all(id):shelf!==null?query.all(shelf):follower!==null?query.all(follower):query.all()
   const allDiscover=!latest&&viewer!==null&&id===null&&shelf===null&&follower===null
   const hiddenGems=allDiscover?hiddenGemIds(viewer):null
@@ -433,7 +433,7 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
    case 'author-activity':return {activity:authorActivity(uid)}
    case 'reader-state':case 'reader-open':case 'reader-bookmark':case 'reader-finish':case 'reader-remove':case 'reader-feedback':return readerAction(uid,b)
    case 'publication':check(safeId(b.id),'Publication not found.',404);return library(false,{id:b.id,viewer:uid})
-   case 'latest':return library(true)
+   case 'latest':return library(true,{limit:Number.isSafeInteger(b.limit)&&b.limit>=4&&b.limit<=32?b.limit:4})
    case 'get':return {work:workEntry(own(uid,b.id))}
    case 'read-chapters':return publicChapters(b.id)
    case 'chapter-create':case 'chapter-add':{
