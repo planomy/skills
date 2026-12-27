@@ -15,6 +15,8 @@ export function ensureWriterNotices(db){
 // Called after public-copy approval in the same transaction, and once at startup
 // to include already-published winners. Never expose private feedback or original writing.
 export function syncWriterNotices(db,at,challenge=null){
+ // Attachment-only tooling may initialise community before any roster exists.
+ if(!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='students'").get())return
  const eligible=`SELECT w.student,w.challenge,COALESCE(json_extract(c.data,'$.title'),'') AS title
   FROM challenge_work w JOIN challenges c ON c.id=w.challenge JOIN students s ON s.id=w.student
   WHERE w.writer=1 AND w.submitted IS NOT NULL AND w.public_copy IS NOT NULL`
