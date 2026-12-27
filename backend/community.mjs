@@ -1,5 +1,6 @@
 import {weeklyWindow,nextSundayCutoff} from './weekly.mjs'
 import {cleanCommunityImage} from './image-privacy.mjs'
+import {ensureWriterNotices,syncWriterNotices} from './writer-notices.mjs'
 const DAY=86400000,WEEK=7*DAY
 // Only recognised teacher reaction emojis may be published from a returned review.
 const publicEmojiSet=new Set(['👊','💥','🧨','🔥','⚡','🎯','💯','👌','✅','👏','🙌','👍','🏆','⭐','😍','🤩','😎','😊','😁','😂','🤣','😱','😮','🤯','👀','🤔','🧐','💭','✏️','🔍','⚠️','❓','💡','🧠','🚀','✨','❤️','💙','💎'])
@@ -124,6 +125,9 @@ export function createCommunity(db,{clock=Date.now,report,cutover=Infinity,avata
  for(const [name,definition] of [['teacher_draft','TEXT'],['teacher_returned','TEXT'],['review_revision','INTEGER NOT NULL DEFAULT 0'],['returned_at','INTEGER'],['feedback_seen_at','INTEGER'],['showcase_reactions','TEXT'],['archived','INTEGER NOT NULL DEFAULT 0'],['public_copy','TEXT']]){
   if(!workColumns.has(name))db.exec('ALTER TABLE challenge_work ADD COLUMN '+name+' '+definition)
  }
+ ensureWriterNotices(db)
+ // Include existing published winners without generating repeat alerts on restart.
+ db.exec('BEGIN IMMEDIATE');try{syncWriterNotices(db,clock());db.exec('COMMIT')}catch(e){db.exec('ROLLBACK');throw e}
  // Backfill older returned marking so already-featured pieces gain their reactions.
  for(const row of sql('SELECT challenge,student,body,teacher_returned FROM challenge_work WHERE teacher_returned IS NOT NULL AND showcase_reactions IS NULL').all()){
   const returned=parse(row.teacher_returned)
@@ -155,8 +159,10 @@ export function createCommunity(db,{clock=Date.now,report,cutover=Infinity,avata
     }else if(mode==='purge'){
      sql('DELETE FROM challenge_work WHERE challenge=?').run(x)
      sql('DELETE FROM challenge_rewards WHERE challenge=?').run(x)
+     sql('DELETE FROM challenge_writer_notices WHERE challenge=?').run(x)
     }
     sql('DELETE FROM challenges WHERE id=? AND term=?').run(x,term)
+    syncWriterNotices(db,clock(),x)
    }
    if(rows.length===ids.length)sql('DELETE FROM challenge_terms WHERE id=?').run(term)
    else sql('UPDATE challenge_terms SET revision=revision+1 WHERE id=?').run(term)
@@ -324,6 +330,7 @@ export function createCommunity(db,{clock=Date.now,report,cutover=Infinity,avata
      sql('DELETE FROM challenge_work WHERE challenge=?').run(c.id)
      sql('DELETE FROM challenge_rewards WHERE challenge=?').run(c.id)
      sql('DELETE FROM archived_challenges WHERE id=?').run(c.id)
+     sql('DELETE FROM challenge_writer_notices WHERE challenge=?').run(c.id)
      db.exec('COMMIT')
     }catch(e){db.exec('ROLLBACK');throw e}
     break
@@ -377,6 +384,7 @@ export function createCommunity(db,{clock=Date.now,report,cutover=Infinity,avata
       else sql('UPDATE challenge_work SET public_copy=NULL WHERE challenge=? AND student=? AND showcase=0 AND writer=0').run(c.id,w.student)
      }
      sql('UPDATE challenge_work SET public_copy=NULL WHERE challenge=? AND showcase=0 AND writer=0').run(c.id)
+     syncWriterNotices(db,at,c.id)
      db.exec('COMMIT')
     }catch(e){db.exec('ROLLBACK');throw e}
     return {ok:true,flags:touched.map(x=>({...sql('SELECT student,showcase,writer,archived,review_revision,public_copy IS NOT NULL AS published_copy FROM challenge_work WHERE challenge=? AND student=?').get(c.id,x.student),priorRevision:x.review_revision}))}
@@ -401,6 +409,7 @@ export function createCommunity(db,{clock=Date.now,report,cutover=Infinity,avata
      sql('UPDATE challenge_work SET teacher_draft=?,review_revision=review_revision+1,approved=?,showcase=?,writer=?,public_note=?,public_copy=? WHERE challenge=? AND student=?').run(encoded,Number(approved),Number(showcase),Number(writer),publicNote,publishedCopy,c.id,w.student)
      if(send)sql('UPDATE challenge_work SET teacher_returned=?,returned_at=?,feedback_seen_at=NULL,feedback=?,showcase_reactions=? WHERE challenge=? AND student=?').run(encoded,at,review.feedback,JSON.stringify(publicEmojiReactions(w.body,review.body)),c.id,w.student)
      if(approved)award(w.student,c.id,'approved',100,at)
+     syncWriterNotices(db,at,c.id)
      db.exec('COMMIT')
     }catch(e){db.exec('ROLLBACK');throw e}
     return {ok:true,reviewRevision:w.review_revision+1,returnedAt:send?at:w.returned_at,publishedCopy:!!sql('SELECT public_copy FROM challenge_work WHERE challenge=? AND student=?').get(c.id,w.student).public_copy}

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
 import {createCommunity,publicEmojiReactions} from '../backend/community.mjs'
+import {createStudio} from '../backend/studio.mjs'
+import {createFollowing} from '../backend/following.mjs'
 const db=new DatabaseSync(':memory:')
 db.exec('CREATE TABLE students(id INTEGER PRIMARY KEY,name TEXT,year INTEGER,created INTEGER,verified INTEGER,paused INTEGER)')
 const start=Date.parse('2026-12-20T07:00:00Z'),WEEK=604800000
@@ -9,6 +11,9 @@ const insert=db.prepare('INSERT INTO students VALUES(?,?,3,?,1,0)')
 insert.run(1,'Student One',start-WEEK);insert.run(2,'Student Two',start-WEEK)
 const opts={clock:()=>now,report:uid=>({uid,rounds:[],paragraphs:[]}),cutover:start,publicAlias:uid=>uid===1?'Approved Quill':'Approved Owl'}
 let app=createCommunity(db,opts)
+createStudio(db,{clock:()=>now})
+const follows=createFollowing(db,{clock:()=>now})
+const inbox=uid=>follows.list(uid).items.filter(n=>n.kind==='writer-award')
 const admin=(action,b={})=>app.adminAction({action,...b}),student=(uid,action,b={})=>app.studentAction({action,...b},{id:uid,year:3,created:start-WEEK})
 const term=admin('term',{label:'Term',start:'2026-12-20'}).terms[0]
 const data={title:'Challenge',genre:'Narrative',instructions:'Write a paragraph.',skills:[0],min:10,max:100,published:true}
@@ -62,11 +67,19 @@ student(2,'submit',{id,body,marks,revision:0})
 const flag=(uid,flag,value,extra={})=>{const w=admin('submissions',{id}).rows.find(w=>w.student===uid);return admin('review-flags',{challenge:id,student:uid,flag,value,reviewRevision:w.review_revision,...extra})}
 assert.throws(()=>flag(2,'showcase',true),/Confirm permission/)
 flag(1,'writer',true,{permission:true})
+assert.equal(inbox(1).length,1);assert.equal(inbox(2).length,0)
+const firstAward=inbox(1)[0];assert.equal(firstAward.title,'Challenge');assert.equal(firstAward.challengeId,id)
+assert.equal(follows.unread(1),1);assert.equal(follows.unread(2),0)
+assert.throws(()=>follows.action(2,{action:'read',kind:'writer-award',id:firstAward.id}),/Notification not found/)
+follows.action(1,{action:'read',kind:'writer-award',id:firstAward.id})
+flag(1,'writer',true,{permission:true})
+assert.equal(inbox(1).length,1);assert.equal(inbox(1)[0].read,true);assert.equal(follows.unread(1),0)
 assert.throws(()=>flag(2,'writer',true,{permission:true}),/confirm replacement/)
 assert.throws(()=>flag(2,'writer',true,{permission:true,replaceWriters:[99]}),/confirm replacement/)
 assert.throws(()=>admin('review',{challenge:id,student:2,annotation:{body,marks,bold:[],comments:[]},feedback:'',publicNote:'',writer:true,permission:true,reviewRevision:0}),/Select or replace/)
 const replacement=flag(2,'writer',true,{permission:true,replaceWriters:[1]})
 assert.equal(replacement.flags.length,2)
+assert.equal(inbox(1).length,0);assert.equal(inbox(2).length,1);assert.equal(follows.unread(2),1)
 assert.equal(admin('submissions',{id}).rows.filter(w=>w.writer).length,1)
 assert.equal(admin('submissions',{id}).rows.find(w=>w.writer).student,2)
 assert.throws(()=>admin('review-flags',{challenge:id,student:2,flag:'showcase',value:true,reviewRevision:0}),/Review changed/)
@@ -81,6 +94,15 @@ assert.equal(db.prepare("SELECT COUNT(*) n FROM challenge_rewards WHERE student=
 const current=admin('submissions',{id}).rows.find(w=>w.student===2)
 admin('review',{challenge:id,student:2,annotation:{body,marks,bold:[],comments:[]},feedback:'',publicNote:'',reviewRevision:current.review_revision})
 assert.equal(admin('submissions',{id}).rows.find(w=>w.student===2).writer,1)
+// Editing may suspend public approval, but republishing must reuse the original alert.
+const secondAward=db.prepare('SELECT id FROM challenge_writer_notices WHERE student=2').get().id
+flag(2,'writer',true,{permission:true})
+assert.equal(inbox(2).length,1);assert.equal(inbox(2)[0].id,secondAward)
+follows.action(2,{action:'read-all'});assert.equal(follows.unread(2),0)
+// A previously published winner gets a notice on upgrade, but not again on restart.
+db.exec('DELETE FROM challenge_writer_notices WHERE student=2');app=createCommunity(db,opts)
+assert.equal(inbox(2).length,1);const migratedId=inbox(2)[0].id
+app=createCommunity(db,opts);assert.equal(inbox(2).length,1);assert.equal(inbox(2)[0].id,migratedId)
 now=start+WEEK+1000
 assert.equal(view().returned.body,changed.body)
 assert.equal(view().body,body)
@@ -91,11 +113,13 @@ review(row.review_revision,false,{annotation:redacted,permission:true})
 assert.equal(student(2,'view').showcased.find(w=>w.first==='Approved Quill').body,redacted.body)
 db.exec('UPDATE challenge_work SET public_copy=NULL')
 app=createCommunity(db,opts)
+assert.equal(inbox(2).length,0)
 assert.equal(student(2,'view').showcased.length,0)
 assert.equal(view().body,body)
 assert.equal(admin('submissions',{id}).rows[0].showcase,1)
 flag(1,'showcase',true,{permission:true})
 assert.equal(student(2,'view').showcased[0].body,redacted.body)
+console.log('Writer award notifications: private inbox, unread count, deduplication, replacement, redaction and legacy migration passed.')
 console.log('Teacher review: private originals, explicit edited copies, pen names, redaction, legacy hiding, stale revisions and idempotent points passed.')
 
 const sample='The house loomed above the trees. Wow! 👏'

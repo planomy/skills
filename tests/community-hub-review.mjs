@@ -56,3 +56,14 @@ assert.throws(()=>run('cwMatrixPayload(cwMatrixDefaults({min:120,max:80,skills:[
 assert.throws(()=>run('cwMatrixPayload(cwMatrixDefaults({min:80,max:120,skills:[1],bands:{0:{enabled:false},1:{enabled:false},2:{enabled:false},3:{enabled:false},4:{enabled:false}}}))'),/at least one year/)
 assert.throws(()=>run('cwMatrixPayload(cwMatrixDefaults({min:80,max:120,skills:Array.from({length:13},(_,i)=>i),bands:{}}))'),/choose 1–12/)
 console.log('Challenge requirements matrix: 35 rows, 175 individual cells, legacy effective requirements preserved, year exclusion, invalid ranges and skill limits checked.')
+
+// Completed Home challenge: no deadline or instructions; awarded points remain clear.
+ctx.homeChallenge={id:1,title:'A story',genre:'Narrative',close:100,spec:{instructions:'Continue the story',min:80,max:120},work:{submitted:10}}
+const complete=run('hubChallenge(homeChallenge)')
+assert.match(complete,/Weekly Challenge Completed/);assert.match(complete,/Successfully submitted · \+200 points earned/);assert.match(complete,/View submission/);assert.doesNotMatch(complete,/Closes|Continue the story|80–120 words/)
+ctx.homeChallenge.work=null
+const incomplete=run('hubChallenge(homeChallenge)')
+assert.match(incomplete,/Start challenge/);assert.match(incomplete,/Closes/);assert.doesNotMatch(incomplete,/Weekly Challenge Completed/)
+assert.match(run("renderNoticeRow({kind:'writer-award',id:1,title:'A story',created:100,read:false})"),/Congratulations! You’re our Writer of the Week!/)
+assert.match(run("hubRecognition([{first:'Author',title:'A story',body:'Sample excerpt'}])"),/hub-spotlight-quote/)
+console.log('Completed challenge, featured excerpt wrapper and award notification rendering passed.')
