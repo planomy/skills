@@ -52,13 +52,15 @@ CREATE TABLE IF NOT EXISTS achievements(
 CREATE INDEX IF NOT EXISTS achievements_student_week ON achievements(student,week_start DESC);
 `)
 const sql=q=>db.prepare(q)
-// verified means admitted to Scribblab. Email confirmation is a separate step.
-// Existing admitted accounts retain their access; existing unverified accounts still need approval.
+// verified means admitted to Scribblab. New accounts are admitted when email is confirmed.
+// Preserve pre-existing admitted and previously held accounts during the migration.
 if(!sql('PRAGMA table_info(students)').all().some(c=>c.name==='email_confirmed')){
  db.exec('BEGIN IMMEDIATE')
  try{db.exec('ALTER TABLE students ADD COLUMN email_confirmed INTEGER NOT NULL DEFAULT 0; UPDATE students SET email_confirmed=1 WHERE verified=1; COMMIT')}
  catch(e){db.exec('ROLLBACK');throw e}
 }
+// A durable, owner-dismissible notification for newly activated students.
+if(!sql('PRAGMA table_info(students)').all().some(c=>c.name==='activation_notice'))sql('ALTER TABLE students ADD COLUMN activation_notice INTEGER NOT NULL DEFAULT 0').run()
 const now=Date.now, hour=3600000, day=24*hour
 const random=()=>randomBytes(32).toString('hex')
 const digest=s=>createHash('sha256').update(String(s)).digest()
@@ -289,14 +291,15 @@ function reportParagraphs(state,registered,at=now(),mail=false){
  }))
 }
 const rosterSync=createRosterSync()
-// An actionable queue count, not a count of accounts awaiting email activation.
-function adminWaitingCounts(){
+// Review queues and unread new-account alerts; unconfirmed accounts are not counted.
+function adminWaitingCounts(owner=false){
  const challenges=sql("SELECT count(*) n FROM challenge_work w JOIN challenges c ON c.id=w.challenge WHERE w.submitted IS NOT NULL AND w.returned_at IS NULL AND w.archived=0").get().n
  const publications=sql("SELECT count(*) n FROM studio_works WHERE status='pending'").get().n+sql("SELECT count(*) n FROM studio_chapters c JOIN studio_works w ON w.id=c.work WHERE c.status='pending' AND w.status='published'").get().n
  const profiles=sql("SELECT count(*) n FROM studio_profiles WHERE status='pending'").get().n
  const penNames=sql("SELECT count(*) n FROM studio_pen_names WHERE status='pending'").get().n
- const admissions=sql('SELECT count(*) n FROM students WHERE email_confirmed=1 AND verified=0 AND paused=0').get().n
- return {at:now(),menu:{4:admissions,8:challenges+publications+profiles+penNames},admissions,challenges,publications,profiles,penNames}
+ const admissions=owner?sql('SELECT count(*) n FROM students WHERE email_confirmed=1 AND verified=0 AND paused=0').get().n:0
+ const newAccounts=owner?sql('SELECT count(*) n FROM students WHERE verified=1 AND activation_notice=1').get().n:0
+ return {at:now(),menu:{4:admissions+newAccounts,8:challenges+publications+profiles+penNames},admissions,newAccounts,challenges,publications,profiles,penNames}
 }
 // Cache only the derived roster statistics for unchanged student progress.
 // Metadata, class, publication/review counts, and presence are always live.
@@ -335,7 +338,7 @@ function report(summary=false,uid=null,at=now(),mail=false){
    if(x.writer===1)writerCounts.set(x.student,(writerCounts.get(x.student)||0)+1)
   }
  }
- return (uid===null?sql('SELECT id,name,username,year,verified,email_confirmed,paused,state,seen FROM students ORDER BY name').all():sql('SELECT id,name,username,year,verified,email_confirmed,paused,state,seen FROM students WHERE id=?').all(uid)).map((p,id)=>{
+ return (uid===null?sql('SELECT id,name,username,year,verified,email_confirmed,activation_notice,paused,state,seen FROM students ORDER BY name').all():sql('SELECT id,name,username,year,verified,email_confirmed,activation_notice,paused,state,seen FROM students WHERE id=?').all(uid)).map((p,id)=>{
   const registered=Math.floor((p.year-3)/2)
   const build=()=>{
   const state=JSON.parse(p.state),log=reportLog(state,registered),rounds=[],daily=new Map()
@@ -373,7 +376,7 @@ function report(summary=false,uid=null,at=now(),mail=false){
   }
   const stats=summary&&!mail?cachedRosterStats(p,registered,brisbaneDay(at),packsKey,build):build()
   const activity=currentPresence(p.id)
-  return {...stats,id,uid:p.id,name:p.name,username:p.username,classId:classIds.get(p.id)||0,band:Math.floor((p.year-3)/2),verified:p.verified,emailConfirmed:!!(p.email_confirmed||p.verified),paused:p.paused,online:!!activity,activity,challengeDays:challengeDays.get(p.id)||[],writerOfWeekCount:writerCounts.get(p.id)||0,publicationDays:publicationDays.get(p.id)||[],pendingPublications:pendingPublications.get(p.id)||0}
+  return {...stats,id,uid:p.id,name:p.name,username:p.username,classId:classIds.get(p.id)||0,band:Math.floor((p.year-3)/2),verified:p.verified,emailConfirmed:!!(p.email_confirmed||p.verified),newlyActivated:!!(p.verified&&p.activation_notice),paused:p.paused,online:!!activity,activity,challengeDays:challengeDays.get(p.id)||[],writerOfWeekCount:writerCounts.get(p.id)||0,publicationDays:publicationDays.get(p.id)||[],pendingPublications:pendingPublications.get(p.id)||0}
  })
 }
 
@@ -543,7 +546,7 @@ const server=http.createServer(async(req,res)=>{
    if(query.get('account')==='1'||!admin&&!active&&(query.has('accounts')||session))return reply(authPage,200,true)
    if(!admin&&!active)return reply(publicLandingPage,200,true)
    if(active)user=getUser(user.id)
-   const info=admin?{admin:true,owner,adminName:teacher?.name||'Admin',adminTeacherId:teacher?.id||0,groups:visibleGroups(),roster:report(true),waiting:adminWaitingCounts(),ready:mailReady,...(owner?{backup:backupStatus()}:{})}:{name:user.name,band:Math.floor((user.year-3)/2),uid:user.id,avatar:avatars.get(user.id),state:JSON.parse(user.state),progressDelta:1,grading:1,rev:user.revision,lastSaveId:sql('SELECT save_id FROM save_receipts WHERE student=? AND revision=?').get(user.id,user.revision)?.save_id||null}
+   const info=admin?{admin:true,owner,adminName:teacher?.name||'Admin',adminTeacherId:teacher?.id||0,groups:visibleGroups(),roster:report(true),waiting:adminWaitingCounts(owner),ready:mailReady,...(owner?{backup:backupStatus()}:{})}:{name:user.name,band:Math.floor((user.year-3)/2),uid:user.id,avatar:avatars.get(user.id),state:JSON.parse(user.state),progressDelta:1,grading:1,rev:user.revision,lastSaveId:sql('SELECT save_id FROM save_receipts WHERE student=? AND revision=?').get(user.id,user.revision)?.save_id||null}
    if(admin)info.rosterVersion=rosterSync.version(info.roster,info.groups,owner?'owner':'teacher')
    info.packs=JSON.parse(setting('packs')||'[]')
    return reply(applicationPage.replace('<script>',()=>'<script>window.LAB='+safe(info)+';'),200,true)
@@ -567,11 +570,11 @@ const server=http.createServer(async(req,res)=>{
   }
   if(path==='/api/admin-waiting'){
    check(admin,'Teacher access required',403)
-   return reply({waiting:adminWaitingCounts()})
+   return reply({waiting:adminWaitingCounts(owner)})
   }
   if(path==='/api/studio'){
    check(admin||active,'Sign in to scribblab.',403)
-   if(admin)return reply({...studio.adminAction(b),waiting:adminWaitingCounts()})
+   if(admin)return reply({...studio.adminAction(b),waiting:adminWaitingCounts(owner)})
    const result=studio.studentAction(b,user)
    return reply(b.action==='author-profile'?{...result,...following.profile(user.id,b.id)}:result)
   }
@@ -585,8 +588,8 @@ const server=http.createServer(async(req,res)=>{
    check(admin||active,'Sign in to scribblab.',403)
    if(admin&&(b.action==='purge-archived'||b.action==='delete-tasks'&&b.mode==='purge'))check(owner,'Only the owner can permanently delete student writing and rewards.',403)
    const result=admin?community.adminAction(b):community.studentAction(b,user)
-   if(admin&&b.action==='submissions')return reply({...result,waiting:adminWaitingCounts(),groups:visibleGroups(),rows:result.rows.map(w=>({...w,classId:groups.classForStudent(w.student)}))})
-   return reply(admin?{...result,waiting:adminWaitingCounts()}:result)
+   if(admin&&b.action==='submissions')return reply({...result,waiting:adminWaitingCounts(owner),groups:visibleGroups(),rows:result.rows.map(w=>({...w,classId:groups.classForStudent(w.student)}))})
+   return reply(admin?{...result,waiting:adminWaitingCounts(owner)}:result)
   }
   if(path==='/api/presence'){
    check(active,'Student access required',403)
@@ -635,7 +638,7 @@ const server=http.createServer(async(req,res)=>{
   }
   if(path==='/api/roster'){
    check(admin,'Teacher access required',403)
-   const roster=report(b.summary===true),groups=visibleGroups(),waiting=adminWaitingCounts()
+   const roster=report(b.summary===true),groups=visibleGroups(),waiting=adminWaitingCounts(owner)
    if(b.summary===true)return reply(rosterSync.update(roster,groups,waiting,{known:b.known,delta:b.delta===true,scope:owner?'owner':'teacher'}))
    return reply({roster,groups,waiting})
   }
@@ -767,6 +770,11 @@ const server=http.createServer(async(req,res)=>{
    if(b.code!==undefined){
     check(owner,'Owner access required',403)
     check(false,'Registration codes are managed in Classes.',410)
+   }else if(b.activationSeen===true){
+    check(owner,'Owner access required',403)
+    check(validNumber(b.uid)&&b.uid>0&&!!getUser(b.uid),'Student not found.',404)
+    sql('UPDATE students SET activation_notice=0 WHERE id=?').run(b.uid)
+    return reply({waiting:adminWaitingCounts(owner)})
    }else if(b.approve===true){
     check(owner,'Owner access required',403)
     check(validNumber(b.uid)&&b.uid>0,'Invalid student.')
@@ -843,12 +851,15 @@ const server=http.createServer(async(req,res)=>{
     if(kind==='reset'){
      if(t.user<0)sql('UPDATE teacher_accounts SET password=? WHERE id=?').run(next,-t.user)
      else sql('UPDATE students SET password=? WHERE id=?').run(next,t.user)
-    }else sql('UPDATE students SET email_confirmed=1 WHERE id=?').run(t.user)
+    }else{
+     // Atomically admit only the student named by the single-use activation token.
+     check(sql('UPDATE students SET email_confirmed=1,verified=1,activation_notice=1 WHERE id=? AND email_confirmed=0 AND verified=0 AND paused=0').run(t.user).changes===1,'Link expired or already used.')
+    }
     sql('DELETE FROM tokens WHERE user=?').run(t.user)
     db.exec('COMMIT')
    }catch(e){db.exec('ROLLBACK');throw e}
    if(t.user>0)presence.delete(t.user)
-   return reply({message:kind==='activate'?'Email confirmed. Your account is awaiting Admin approval.':'Password changed. Please log in.'})
+   return reply({message:kind==='activate'?'Email confirmed. Your account is active. Please log in.':'Password changed. Please log in.'})
   }
   check(mailReady,'Email setup is pending. Registration and recovery are closed.',503)
   check(/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(email)&&email.length<255,'Check your email address.')
@@ -868,7 +879,7 @@ const server=http.createServer(async(req,res)=>{
    const id=sql('INSERT INTO students(username,name,email,year,password,created) VALUES(?,?,?,?,?,?)').run(uname,name,email,+b.year,pass,now()).lastInsertRowid
    groups.assign(Number(id),group.id)
    try{await send(getUser(id),'activate',origin)}catch(e){sql('DELETE FROM students WHERE id=? AND email_confirmed=0 AND verified=0').run(id);throw e}
-   return reply({message:'Your username is '+uname+'. Check your email to confirm your address. Admin must then approve your account.'})
+   return reply({message:'Your username is '+uname+'. Check your email to confirm your account. You can log in as soon as it is confirmed.'})
   }
   check(['/api/resend','/api/forgot'].includes(path))
   const teacherRecovery=groups.byLogin(username)
