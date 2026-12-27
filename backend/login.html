@@ -2,7 +2,7 @@
 <style>
 *{box-sizing:border-box}body{margin:0;color:#091e50;background:#f2f7ff;font:16px system-ui}header{font-size:23px;background:white;font-weight:850;padding:20px 5%;border-bottom:1px solid #dfebff}span{color:#1251cb}main{width:min(94%,466px);margin:5vh auto;background:white;border-radius:24px;padding:clamp(20px,5vw,36px);box-shadow:0 14px 45px #163e8110;border:1px solid #d7e4fd}h1{margin:0 0 22px;letter-spacing:-1px}label{display:block;font-weight:650;font-size:14px;margin:12px 0}input,select,button{font:inherit;border:1px solid #adc6ed;background:white;border-radius:11px;color:inherit;padding:12px;width:100%;margin-top:5px}input,select{font-size:16px}button{font-weight:700;background:#1055d6;color:white;cursor:pointer;border:none}button:disabled{opacity:.6}nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:15px}nav button{background:none;color:#134eaf;font-size:14px;padding:4px;width:auto;margin:auto}p{font-size:14px;color:#425d85;line-height:1.5}#status:not(:empty){padding:12px;background:#eef6ff;border-radius:10px}#status{margin-bottom:0}#status[data-kind=account_paused]:not(:empty){background:#fde8e8;color:#b42318}#status[data-kind=account_pending]:not(:empty){background:#fff4d6;color:#92600a}
 @media(max-width:640px),(pointer:coarse){nav button{min-height:44px;padding:8px 4px}}
-header{background:#082b64;padding:9px 5%;border:0}header .brand-wordmark{display:block;width:min(230px,64vw);height:auto}header a{display:inline-block}header a:focus-visible{outline:2px solid white;outline-offset:4px}</style>
+.email-help{display:block;color:#697586;font-size:13px;line-height:1.45;margin:-6px 0 12px}header{background:#082b64;padding:9px 5%;border:0}header .brand-wordmark{display:block;width:min(230px,64vw);height:auto}header a{display:inline-block}header a:focus-visible{outline:2px solid white;outline-offset:4px}</style>
 <header><a href="/" aria-label="Scribblab home"><img class="brand-wordmark" src="/assets/scribblab-brand-v3.png" alt="scribblab — Imaginations running wild." width="768" height="256"></a></header>
 <main><h1></h1><form></form><p id=status role=status></p><nav></nav></main>
 <script>
@@ -22,9 +22,9 @@ function show(key,message=''){
  form.innerHTML=list.split(' ').filter(Boolean).map(k=>{
  const secret=k==='password'||k==='confirm'
  const input=k==='year'?'<select required name=year><option value="">Choose year</option>'+Array.from({length:10},(_,i)=>'<option value="'+(3+i)+'">Year '+(3+i)+'</option>').join('')+'</select>':
- '<input required name="'+k+'" type="'+(secret?'password':k==='email'?'email':'text')+'" '+(secret?'maxlength=128 autocomplete="'+(page==='login'?'current-password':'new-password')+'" '+(page==='login'?'':'minlength=8'):'')+'>'
- return '<label>'+fields[k]+input+'</label>'
- }).join('')+(list.includes('confirm')?'<p>Use at least 8 characters.</p>':'')+(key==='join'?'<p>We’ll email your username and a link to confirm your email. Admin must approve your account before you can log in.</p>':'')+'<button>'+title+'</button>'
+ '<input required name="'+k+'" type="'+(secret?'password':k==='email'?'email':'text')+'" '+(secret?'maxlength=128 autocomplete="'+(page==='login'?'current-password':'new-password')+'" '+(page==='login'?'':'minlength=8'):'')+(key==='join'&&k==='email'?'autocomplete="email" aria-describedby="join-email-help"':'')+'>'
+ return '<label>'+fields[k]+input+'</label>'+(key==='join'&&k==='email'?'<small id="join-email-help" class="email-help">You will receive an email shortly to confirm your account.</small>':'')
+ }).join('')+(list.includes('confirm')?'<p>Use at least 8 characters.</p>':'')+'<button>'+title+'</button>'
  setStatus(message||(!ready?'Email setup is pending. Registration and password recovery are closed.':''))
  nav.innerHTML=''
  for(const k of key==='login'?['join','forgot','resend']:['login']){
