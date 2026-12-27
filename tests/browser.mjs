@@ -185,12 +185,21 @@ try{
  assert.equal(await student.locator('header .ss-header-profile .ss-profile-avatar').isVisible(),true)
  assert.equal(await student.locator('header .ss-profile-points').isVisible(),true)
  assert.equal(await student.locator('#student-shell-nav .ss-profile-points').count(),0)
- // Student identity and save status remain pinned while Home scrolls.
+ // The compact Home should fit its core content in the standard laptop viewport.
+ await poll(student,()=>!!cw.data&&!cw.loading)
+ assert.equal(await student.locator('.hub-publications h2').innerText(),'Fresh off the press')
+ assert.equal(await student.locator('.hub-points-panel, main .hub-showcase').count(),0)
+ assert.equal(await student.locator('.hub-showcase-link').count(),0)
+ assert.ok(await evalPage(student,()=>{const cards=Array.from(document.querySelectorAll('.hub-book'),e=>e.getBoundingClientRect().bottom);return Math.max(...cards)-Math.min(...cards)<2}))
+ assert.ok(await evalPage(student,()=>document.querySelector('.hub-stat-grid').getBoundingClientRect().bottom<=innerHeight), 'Core Home cards fit at 1366×850')
+ // Student identity and save status remain pinned while Home scrolls on a shorter viewport.
+ await student.setViewportSize({width:1366,height:600})
  await evalPage(student,()=>window.scrollTo(0,350))
  await poll(student,()=>window.scrollY>100)
  assert.equal(await evalPage(student,()=>getComputedStyle(document.querySelector('body>header')).position),'sticky')
  assert.ok(await evalPage(student,()=>Math.abs(document.querySelector('body>header').getBoundingClientRect().top)<1))
  await evalPage(student,()=>window.scrollTo(0,0))
+ await student.setViewportSize({width:1366,height:850})
 
  await poll(student,()=>!!cw.data&&!cw.loading)
  assert.match(await student.locator('.hub-streak-panel').innerText(),/Start your streak!/)
@@ -1094,6 +1103,14 @@ try{
  await student.getByRole('button',{name:'Read featured writing',exact:true}).click()
  assert.match(await student.locator('dialog .cw-paper').innerText(),/hidden door/)
  await student.locator('dialog').getByRole('button',{name:'Close',exact:true}).click()
+ // Showcase is optional, only includes explicitly showcased copies, and never occupies a Home card.
+ await evalPage(student,()=>{cw.data.showcased.unshift({first:'Showcased',title:'Approved adventure',body:'The ship sailed to a hidden island.',writer:false,showcase:true,marks:[],skills:[],reactions:[],note:'Wonderful detail.'});draw('hub')})
+ await student.getByRole('button',{name:'Read featured entries',exact:true}).click()
+ await student.locator('dialog[open] .hub-showcase-dialog').waitFor()
+ assert.match(await student.locator('dialog[open] .hub-showcase-dialog').innerText(),/Approved adventure.*hidden island/s)
+ assert.doesNotMatch(await student.locator('dialog[open] .hub-showcase-dialog').innerText(),/A mystery in the garden/)
+ await student.locator('dialog[open]').getByRole('button',{name:'Close',exact:true}).click()
+ assert.equal(await student.locator('main .hub-showcase').count(),0)
  // A ghost cover opens a local manuscript. It persists only after confirmation.
  await student.locator('.hub-ghost').hover()
  const promptGenre=await student.locator('.hub-ghost').getAttribute('data-genre')
