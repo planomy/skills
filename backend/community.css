@@ -922,3 +922,21 @@ body.desk-enabled #dc-root.dc-browse{max-width:none}
  #dc-root.dc-browse .dc-controls{display:grid;grid-template-columns:minmax(0,1fr)}
  #dc-root.dc-browse .dc-genres{width:100%;min-width:0}
 }
+
+/* Fit generated cover typography to the actual preview, not the viewport.
+   Preserve the cover artwork and uploaded/photo cover rendering. */
+:is(#studio-root,#desk-writing-tools) #st-cover-preview>.dc-cover:not(.dc-upload){
+ container-type:inline-size;display:grid;grid-template-rows:36% minmax(0,1fr) auto;
+ justify-content:stretch;gap:4px;padding:9%;text-align:center
+}
+:is(#studio-root,#desk-writing-tools) #st-cover-preview .dc-cover-symbol{
+ align-self:center;justify-self:center;font-size:40cqi;line-height:1
+}
+:is(#studio-root,#desk-writing-tools) #st-cover-preview .dc-cover-title{
+ align-self:center;min-width:0;max-height:100%;font-size:var(--cover-title-size,15cqi);line-height:1.08;
+ overflow-wrap:anywhere;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4
+}
+:is(#studio-root,#desk-writing-tools) #st-cover-preview .dc-cover-author{
+ min-width:0;font-size:7.2cqi;letter-spacing:.035em;line-height:1.12;
+ overflow-wrap:anywhere;text-wrap:balance;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden
+}

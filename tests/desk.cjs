@@ -97,3 +97,12 @@ assert.equal(body.dataset.deskRoom,'conservatory')
 assert.match(run('deskRoomsHTML()'),/Paragraph Builder badge/)
 assert.match(run('deskRoomsHTML()'),/5 of 6 rooms unlocked/)
 console.log('Expanded rooms use actual permanent achievements, isolate students, restore saved rooms, and adapt the shelf to viewport width.')
+
+context.cw.data.posts=[]
+assert.equal(run('deskNewsCount()'),0)
+assert.doesNotMatch(run('deskNewsButton()'),/ss-notice-count/)
+context.cw.data.posts=[{kind:'event'},{kind:'announcement'},{kind:'announcement'}]
+assert.equal(run('deskNewsCount()'),3)
+assert.match(run('deskNewsButton()'),/<span class=ss-notice-count aria-hidden=true>3<\/span>/)
+assert.match(run('deskNewsButton()'),/aria-description="3 current items"/)
+console.log('Desk news count reflects current announcements and events; empty news has no badge.')
