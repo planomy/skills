@@ -49,7 +49,7 @@ form.onsubmit=async e=>{
 }
 function openLink(){
  const match=location.hash.match(/^#(activate|reset)=([a-f0-9]{64})$/)
- if(match){token=match[2];history.replaceState(null,'','/?account=1');show(match[1])}else show(ready&&new URLSearchParams(location.search).get('mode')==='join'?'join':'login')
+ if(match){token=match[2];history.replaceState(null,'','/?account=1');show(match[1])}else{const mode=new URLSearchParams(location.search).get('mode');show(ready&&['join','forgot','resend'].includes(mode)?mode:'login')}
 }
 openLink();window.onhashchange=openLink
 </script></html>
