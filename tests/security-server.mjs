@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
+import {createHash,randomBytes} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {createGradingBank} from '../backend/grading.mjs'
 const gradingBank=createGradingBank(readFileSync('index.html','utf8'),readFileSync('backend/sets.js','utf8'),readFileSync('backend/set2.js','utf8'))
@@ -35,14 +36,35 @@ try{
  assert.match(await accountPage.text(),/const pages=\{login:/)
  let db=new DatabaseSync(dbPath),u=db.prepare('SELECT id FROM students WHERE username=?').get(username);assert.equal(db.prepare('SELECT g.name FROM student_classes c JOIN class_groups g ON g.id=c.class_id WHERE c.student=?').get(u.id).name,'TV1');db.close()
  ok(await post('/api/manage',{uid:u.id,approve:true},admin),409)
- ok(await post('/api/activate',{token},admin))
- ok(await post('/api/activate',{token},admin),400)
- assert.equal(ok(await post('/api/login',{username,password:join.password}),403).data.code,'account_pending')
- ok(await post('/api/manage',{uid:u.id,approve:true}),403)
- assert.equal(ok(await post('/api/admin-waiting',{},admin)).data.waiting.admissions,1)
- ok(await post('/api/manage',{uid:u.id,approve:true},admin))
- assert.equal(ok(await post('/api/admin-waiting',{},admin)).data.waiting.admissions,0)
+ assert.equal(ok(await post('/api/admin-waiting',{},admin)).data.waiting.newAccounts,0)
+ const activated=ok(await post('/api/activate',{token}));assert.match(activated.data.message,/Your account is active/)
+ ok(await post('/api/activate',{token}),400)
+ // New students can sign in before an owner has opened the new-account alert.
  let student=ok(await post('/api/login',{username,password:join.password})).cookie
+ ok(await post('/api/manage',{uid:u.id,approve:true}),403)
+ ok(await post('/api/manage',{uid:u.id,approve:true},admin),409)
+ ok(await post('/api/manage',{uid:u.id,activationSeen:true},student),403)
+ const newWaiting=ok(await post('/api/admin-waiting',{},admin)).data.waiting
+ assert.equal(newWaiting.admissions,0);assert.equal(newWaiting.newAccounts,1);assert.equal(newWaiting.menu[4],1)
+ assert.equal(ok(await post('/api/roster',{summary:true},admin)).data.roster.find(p=>p.uid===u.id).newlyActivated,true)
+ // Non-owner teacher accounts cannot dismiss or receive owner-specific alerts.
+ db=new DatabaseSync(dbPath)
+ const teacherId=Number(db.prepare('INSERT INTO teacher_accounts(username,name,email,password,created) VALUES(?,?,?,?,?)').run('notice-test','Notice Test','notice-test@example.invalid','unused',Date.now()).lastInsertRowid)
+ const teacherToken=randomBytes(32).toString('hex')
+ db.prepare('INSERT INTO tokens VALUES(?,?,?,?)').run(createHash('sha256').update(teacherToken).digest('hex'),-teacherId,'session',Date.now()+3600000)
+ const teacherCookie='lab='+teacherToken;db.close()
+ ok(await post('/api/manage',{uid:u.id,activationSeen:true},teacherCookie),403)
+ assert.equal(ok(await post('/api/admin-waiting',{},teacherCookie)).data.waiting.newAccounts,0)
+ // The notification survives a process restart until the owner dismisses it.
+ await app.stop();await app.start()
+ assert.equal(ok(await post('/api/admin-waiting',{},admin)).data.waiting.newAccounts,1)
+ ok(await post('/api/manage',{uid:u.id,activationSeen:true},admin));ok(await post('/api/manage',{uid:u.id,activationSeen:true},admin))
+ const seenWaiting=ok(await post('/api/admin-waiting',{},admin)).data.waiting
+ assert.equal(seenWaiting.newAccounts,0);assert.equal(seenWaiting.menu[4],0)
+ assert.equal(ok(await post('/api/roster',{summary:true},admin)).data.roster.find(p=>p.uid===u.id).newlyActivated,false)
+ // Dismissing a notification is not an account-access change.
+ assert.equal((await fetch(origin,{headers:{Cookie:student}})).status,200)
+ db=new DatabaseSync(dbPath);const active=db.prepare('SELECT verified,email_confirmed,activation_notice FROM students WHERE id=?').get(u.id);assert.equal(active.verified,1);assert.equal(active.email_confirmed,1);assert.equal(active.activation_notice,0);db.close()
  assert.equal(ok(await post('/api/following',{action:'view'},student),409).data.code,'notifications_updated')
  ok(await post('/api/following',{action:'view',schema:2},student))
  const currentPage=await (await fetch(origin,{headers:{Cookie:student}})).text()
@@ -83,6 +105,19 @@ try{
  ok(await post('/api/logout',{},student))
  ok(await post('/api/save',{uid:u.id,rev:1,state},student),401)
  db=new DatabaseSync(dbPath);assert.equal(db.prepare('SELECT revision FROM students WHERE id=?').get(u.id).revision,1);db.close()
+ // A paused, not-yet-confirmed student cannot use their activation link.
+ db=new DatabaseSync(dbPath)
+ const pausedId=Number(db.prepare('INSERT INTO students(username,name,email,year,password,created,paused) VALUES(?,?,?,?,?,?,1)').run('pausedjoin','Paused Join','paused-join@example.invalid',5,'unused',Date.now()).lastInsertRowid)
+ const pausedToken=randomBytes(32).toString('hex')
+ db.prepare('INSERT INTO tokens VALUES(?,?,?,?)').run(createHash('sha256').update(pausedToken).digest('hex'),pausedId,'activate',Date.now()+3600000);db.close()
+ ok(await post('/api/activate',{token:pausedToken}),400)
+ db=new DatabaseSync(dbPath);assert.equal(db.prepare('SELECT verified FROM students WHERE id=?').get(pausedId).verified,0);db.close()
+ // Do not silently grant access to a previously held, email-confirmed student.
+ db=new DatabaseSync(dbPath)
+ const legacyId=Number(db.prepare('INSERT INTO students(username,name,email,year,password,created,email_confirmed,verified) VALUES(?,?,?,?,?,?,1,0)').run('heldstudent','Held Student','held@example.invalid',5,'unused',Date.now()).lastInsertRowid)
+ db.close();await app.stop();await app.start()
+ assert.equal(ok(await post('/api/admin-waiting',{},admin)).data.waiting.admissions,1)
+ ok(await post('/api/manage',{uid:legacyId,approve:true},admin));assert.equal(ok(await post('/api/admin-waiting',{},admin)).data.waiting.admissions,0)
  const backup=ok(await post('/api/backup-status',{},admin))
  assert.equal(typeof backup.data.count,'number')
  console.log('Accounts/security: registration, activation, replay rejection, role separation, cross-account saves, origin checks, pause/restore, password reset and logout passed')
