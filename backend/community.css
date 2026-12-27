@@ -916,3 +916,9 @@ body.desk-enabled #dc-root.dc-browse{max-width:none}
 .studio-admin #st-feature-status:empty{display:none}
 #dc-root.dc-browse .dc-featured .dc-excerpt{font-size:11px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:2px}
 @media(max-width:650px){#dc-root.dc-browse .dc-featured .dc-excerpt{display:none}}
+/* Result changes must not scroll the filter underneath a pointer on mobile. */
+#dc-root.dc-browse #dc-results{overflow-anchor:none}
+@media(max-width:650px){
+ #dc-root.dc-browse .dc-controls{display:grid;grid-template-columns:minmax(0,1fr)}
+ #dc-root.dc-browse .dc-genres{width:100%;min-width:0}
+}

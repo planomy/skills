@@ -1049,7 +1049,7 @@ function discoverChapterBody(b,i){
  const navigation=list.length>1?'<div class=dc-chapter-nav><button type=button onclick="discoverChooseChapter('+i+','+(n-1)+')" '+(n===0?'disabled':'')+'>← Previous</button><label><span class=dc-chapter-label>Chapter</span><select aria-label="Choose chapter" onchange="discoverChooseChapter('+i+',Number(this.value))">'+list.map((x,j)=>'<option value="'+j+'" '+(j===n?'selected':'')+'>'+cwE(chapterLabel(x.position,x.title))+'</option>').join('')+'</select></label><button type=button onclick="discoverChooseChapter('+i+','+(n+1)+')" '+(n===list.length-1?'disabled':'')+'>Next →</button></div>':'';
  return navigation+'<div class=dc-story>'+((list.length>1&&c.title)?'<h2>'+cwE(c.title)+'</h2>':'')+c.body.split('\n\n').map(p=>'<p>'+cwE(p)+'</p>').join('')+'</div>'+(list.length>1&&n<list.length-1?'<button type=button class=dc-next-chapter onclick="discoverChooseChapter('+i+','+(n+1)+')">Next chapter →</button>':'')
 }
-function discoverBack(){const prev=discoverState.book;discoverState.book=null;draw('discover');if(prev!==null)document.querySelector('#dc-root .dc-book[onclick="discoverRead('+prev+')"]')?.focus()}
+function discoverBack(){const prev=discoverState.book;discoverState.book=null;draw('discover');if(prev!==null)document.querySelector('#dc-root .dc-book[onclick="discoverRead('+prev+')"]')?.focus({preventScroll:true});window.scrollTo(0,0)}
 function discoverFeedback(i){if(!discoverState.feedback.has(i))discoverState.feedback.set(i,{reactions:new Set(),message:null});return discoverState.feedback.get(i)}
 function discoverReact(i,r){
  if(discoverState.book!==i||!discoverReactions[r])return;const b=discoverBooks[i];

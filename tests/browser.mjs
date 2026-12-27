@@ -376,6 +376,7 @@ try{
  assert.equal(await student.getByRole('searchbox',{name:'Search publications'}).inputValue(),'robot')
  await student.getByRole('searchbox',{name:'Search publications'}).fill('')
  await student.getByRole('button',{name:'Mystery',exact:true}).click()
+ await poll(student,()=>discoverState.genre==='Mystery'&&document.querySelectorAll('.dc-book').length===2)
  assert.equal(await student.locator('.dc-book').count(),2)
  await student.getByRole('button',{name:'All',exact:true}).click()
  assert.equal(await evalPage(student,()=>document.documentElement.scrollWidth<=innerWidth),true)
