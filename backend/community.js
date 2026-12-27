@@ -128,18 +128,26 @@ function applyPublicationUnread(n){
  if(n)count.textContent=n;else count?.remove();
 }
 function followApply(data){followInbox.data=data;applyPublicationUnread(data.unread)}
-async function openNotifications(){
+function refreshNotifications(){
+ const panel=document.querySelector('dialog[open] .desk-notification-panel');
+ if(panel)panel.innerHTML=renderNotifications(true);
+ else if(mode==='notifications')draw('notifications')
+}
+async function openNotifications(asDialog=false){
  if(!live||live.admin)return;const seq=++followInbox.seq;
- followInbox.busy=true;followInbox.error='';draw('notifications');window.scrollTo(0,0);
+ followInbox.busy=true;followInbox.error='';
+ if(asDialog){const dialog=cwModal('Notifications','<div class=desk-notification-panel>'+renderNotifications(true)+'</div>');const close=dialog.querySelector('.cw-close button');if(close){close.textContent='×';close.setAttribute('aria-label','Close notifications')}}
+ else{draw('notifications');window.scrollTo(0,0)}
+
  try{const data=await followApi('view');if(seq===followInbox.seq)followApply(data)}
  catch(e){if(seq===followInbox.seq)followInbox.error=e.message}
- finally{if(seq===followInbox.seq){followInbox.busy=false;if(mode==='notifications')draw('notifications')}}
+ finally{if(seq===followInbox.seq){followInbox.busy=false;refreshNotifications()}}
 }
 async function followInboxAction(action,extra={}){
  if(followInbox.busy)return false;followInbox.busy=true;followInbox.error='';
  try{followApply(await followApi(action,extra));return true}
  catch(e){followInbox.error=e.message;return false}
- finally{followInbox.busy=false;if(mode==='notifications')draw('notifications')}
+ finally{followInbox.busy=false;refreshNotifications()}
 }
 async function openPublicationNotice(id){
  const note=followInbox.data?.items.find(n=>n.id===id&&n.kind==='publication');if(!note||followInbox.busy)return;
@@ -167,6 +175,7 @@ async function openReviewNotice(id){
  if(!await followInboxAction('read',{kind:'review',id}))return;
  // Never replace an editor with unsaved work. Existing Studio recovery remains in control.
  if(typeof deskEnabled==='function'&&deskEnabled()){
+  deskDismissMatching('.desk-notification-panel');
   if(note.topic==='profile'||note.topic==='pen-name'){await authorEditOpen();return}
   await deskSelectProject(note.workId,true);if(note.chapterId&&studioState.work?.id===note.workId)await studioSelectChapter(note.chapterId);return
  }
@@ -186,7 +195,10 @@ function renderReviewNotice(n){
 }
 async function openWriterAward(id){
  const note=followInbox.data?.items.find(n=>n.kind==='writer-award'&&n.id===id);if(!note||followInbox.busy)return;
- if(await followInboxAction('read',{kind:'writer-award',id}))await cwOpenReturned(note.challengeId);
+ if(await followInboxAction('read',{kind:'writer-award',id})){
+  if(typeof deskEnabled==='function'&&deskEnabled())deskDismissMatching('.desk-notification-panel');
+  await cwOpenReturned(note.challengeId)
+ }
 }
 function renderWriterAward(n){
  return '<button type=button class="publication-notice-row review-notice writer-award-notice'+(n.read?'':' unread')+'" onclick="openWriterAward('+n.id+')"><span class=publication-notice-icon aria-hidden=true>🏆</span><span class=publication-notice-copy><strong>Congratulations! You’re our Writer of the Week!</strong><span>'+cwE(n.title)+'</span><span>Your writing has been featured on Home.</span><small>'+cwDate(n.created)+'</small></span>'+(n.read?'':'<span class=publication-unread-dot aria-label="Unread"></span>')+'<span aria-hidden=true>›</span></button>';
@@ -200,10 +212,10 @@ function renderNoticeRow(n){
  if(n.kind!=='publication'||!n.author)return '<p role=status>New notification available. Refresh Scribblab to view it.</p>';
  return '<button type=button class="publication-notice-row'+(n.read?'':' unread')+'" onclick="openPublicationNotice('+n.id+')"><span class=publication-notice-icon>'+rewardIcon('book')+'</span><span class=publication-notice-copy><strong>'+cwE(n.author)+(n.chapter?' published Chapter '+n.chapter:' published a new work')+'</strong><span>'+cwE(n.title)+(n.chapterTitle?' · '+cwE(n.chapterTitle):'')+'</span><small>'+cwDate(n.created)+'</small></span>'+(n.read?'':'<span class=publication-unread-dot aria-label="Unread"></span>')+'<span aria-hidden=true>›</span></button>';
 }
-function renderNotifications(){
+function renderNotifications(asDialog=false){
  const d=followInbox.data,items=d?.items||[],authors=d?.following||[];
  const modes=[['none','In-app only'],['instant','Email when new writing is published'],['digest','Weekly email digest']];
- return '<div id=publication-notifications><div class=publication-notice-head><h1>Notifications</h1><button type=button onclick="openNotifications()">Refresh</button></div>'+(followInbox.error?'<p role=alert>'+cwE(followInbox.error)+'</p>':'')+(followInbox.busy&&!d?'<p role=status>Loading notifications…</p>':!d?'<p>No notifications available.</p>':'<section class=publication-notice-panel><div class=publication-notice-head><h2>Updates</h2>'+(d.unread?'<button type=button class=hub-text-button onclick="followInboxAction(\'read-all\')">Mark all as read</button>':'')+'</div>'+(items.length?items.map(renderNoticeRow).join(''):'<p class=publication-empty>'+(authors.length?'No new writing from followed authors yet.':'Follow an author in Discover to be notified when they publish new writing.')+'</p>')+'</section><section class=publication-notice-panel><div class=publication-notice-head><h2>Authors I follow</h2><button type=button class=hub-text-button onclick="openDiscover(null,null,\'following\')">See their writing ›</button></div>'+(authors.length?authors.map(alias=>'<div class=publication-follow-row><span>'+cwE(alias)+'</span><button type=button data-alias="'+cwE(alias)+'" onclick="followInboxAction(\'unfollow\',{alias:this.dataset.alias})">Unfollow</button></div>').join(''):'<p class=publication-empty>You haven’t followed any authors yet.</p>')+'</section><section class=publication-notice-panel><h2>Email alerts</h2><label class=publication-email-label for=publication-email-mode>New publications</label><select id=publication-email-mode onchange="followInboxAction(\'email\',{mode:this.value})">'+modes.map(([key,label])=>'<option value="'+key+'" '+(d.emailMode===key?'selected ':'')+(!d.emailAvailable&&key!=='none'?'disabled':'')+'>'+label+'</option>').join('')+'</select><p class=publication-empty>'+(d.emailAvailable?'Emails go to the registered account address. Ask a parent or carer before enabling email alerts.':'Email alerts are unavailable; in-app notifications still work.')+'</p></section>')+'</div>';
+ return '<div id=publication-notifications><div class=publication-notice-head>'+(asDialog?'':'<h1>Notifications</h1>')+'<button type=button onclick="openNotifications('+asDialog+')">Refresh</button></div>'+(followInbox.error?'<p role=alert>'+cwE(followInbox.error)+'</p>':'')+(followInbox.busy&&!d?'<p role=status>Loading notifications…</p>':!d?'<p>No notifications available.</p>':'<section class=publication-notice-panel><div class=publication-notice-head><h2>Updates</h2>'+(d.unread?'<button type=button class=hub-text-button onclick="followInboxAction(\'read-all\')">Mark all as read</button>':'')+'</div>'+(items.length?items.map(renderNoticeRow).join(''):'<p class=publication-empty>'+(authors.length?'No new writing from followed authors yet.':'Follow an author in Discover to be notified when they publish new writing.')+'</p>')+'</section><section class=publication-notice-panel><div class=publication-notice-head><h2>Authors I follow</h2><button type=button class=hub-text-button onclick="openDiscover(null,null,\'following\')">See their writing ›</button></div>'+(authors.length?authors.map(alias=>'<div class=publication-follow-row><span>'+cwE(alias)+'</span><button type=button data-alias="'+cwE(alias)+'" onclick="followInboxAction(\'unfollow\',{alias:this.dataset.alias})">Unfollow</button></div>').join(''):'<p class=publication-empty>You haven’t followed any authors yet.</p>')+'</section><section class=publication-notice-panel><h2>Email alerts</h2><label class=publication-email-label for=publication-email-mode>New publications</label><select id=publication-email-mode onchange="followInboxAction(\'email\',{mode:this.value})">'+modes.map(([key,label])=>'<option value="'+key+'" '+(d.emailMode===key?'selected ':'')+(!d.emailAvailable&&key!=='none'?'disabled':'')+'>'+label+'</option>').join('')+'</select><p class=publication-empty>'+(d.emailAvailable?'Emails go to the registered account address. Ask a parent or carer before enabling email alerts.':'Email alerts are unavailable; in-app notifications still work.')+'</p></section>')+'</div>';
 }
 function ssSidebarNews(posts=[]){
  return '<section class=ss-news aria-label="Announcements and events">'+[['event','Upcoming events','calendar',hubEventsContent],['announcement','Announcements','megaphone',hubAnnouncementsContent]].map(([kind,label,icon,render])=>'<section class=ss-news-group data-kind="'+kind+'"><h2 class=ss-news-heading>'+ssIcon(icon)+'<span>'+label+'</span></h2><div class=ss-news-items>'+render(posts.filter(p=>p.kind===kind))+'</div></section>').join('')+'</section>';
@@ -940,10 +952,17 @@ const discoverMessages=['Your ending was brilliant!','I could really picture the
 const discoverState={genre:'All',query:'',scope:'all',book:null,gems:[],feedback:new Map()};
 function discoverInstallStyle(){
  if(document.getElementById('discover-style'))return;
- const style=document.createElement('style');style.id='discover-style';style.textContent=DISCOVER_CSS+'\n'+DISCOVER_CSS.split('\n').filter(line=>/^#dc-root \.dc-[a-z]+\{--dc-accent:/.test(line)).map(line=>line.replace('#dc-root','.hub-books')).join('\n');document.head.append(style);
+ const style=document.createElement('style');style.id='discover-style';style.textContent=DISCOVER_CSS+'\n'+DISCOVER_CSS.replaceAll('#dc-root','.desk-project-panel')+'\n'+DISCOVER_CSS.split('\n').filter(line=>/^#dc-root \.dc-[a-z]+\{--dc-accent:/.test(line)).map(line=>line.replace('#dc-root','.hub-books')).join('\n');document.head.append(style);
 }
-async function openDiscover(publicationId=null,chapterPosition=null,scope='all'){
+async function openDiscover(publicationId=null,chapterPosition=null,scope='all',fromDeskShelf=false){
  if(!live||live.admin)return;
+ if(typeof deskEnabled==='function'&&deskEnabled()){
+  if(document.querySelector('dialog[open] .desk-notification-panel')){
+   if(!await deskLeave())return;
+   deskDismissMatching('.desk-notification-panel')
+  }
+  if(!fromDeskShelf)deskReaderQueue=null
+ }
  const seq=discoverState.seq=(discoverState.seq||0)+1;
  if(publicationId!==null||scope!==discoverState.scope){discoverState.genre='All';discoverState.query=''}
  discoverState.scope=publicationId!==null?'all':['following','bookshelf'].includes(scope)?scope:'all';
@@ -1046,7 +1065,8 @@ function discoverFeedbackPanel(i,b){
 }
 function discoverReader(i){
  const b=discoverBooks[i],r=b.reading;
- const back='<button class=dc-back onclick="discoverBack()">← '+(discoverState.scope==='bookshelf'?'My Bookshelf':'Discover')+'</button>';
+ let back='<button class=dc-back onclick="discoverBack()">← '+(discoverState.scope==='bookshelf'?'My Bookshelf':'Discover')+'</button>';
+ if(typeof deskEnabled==='function'&&deskEnabled())back=deskReaderToolbar(i,back);
  if(b.real){
  const current=b.readerChapters?.[b.readerIndex||0],latest=current&&current.position===b.readerChapters.at(-1).position;
  const tools=r?.canInteract&&!b.readerLoading&&!b.readerError?'<div class=dc-reader-tools><button type=button aria-pressed="'+r.saved+'" onclick="discoverChangeReading('+i+',\'reader-bookmark\',{enabled:'+(!r.saved)+'})">'+(r.saved?'✓ Saved to bookshelf':'Save to bookshelf')+'</button>'+(r.started&&(latest||r.finished)?'<button type=button onclick="discoverChangeReading('+i+',\'reader-finish\',{enabled:'+(!r.finished)+',position:'+Number(current?.position||1)+'})">'+(r.finished?'Mark as reading':'Mark finished reading')+'</button>':'')+'</div>':'';
@@ -1153,7 +1173,7 @@ async function studioCanLeave(){
 }
 function studioInstallStyle(){
  if(document.getElementById('studio-style'))return;
- const el=document.createElement('style');el.id='studio-style';el.textContent=STUDIO_CSS+DISCOVER_CSS.replaceAll('#dc-root','#studio-root');document.head.append(el);
+ const el=document.createElement('style');el.id='studio-style';const css=STUDIO_CSS+DISCOVER_CSS.replaceAll('#dc-root','#studio-root');el.textContent=css+css.replaceAll('#studio-root','#desk-rail-tools');document.head.append(el);
 }
 async function openStudio(resume=false){
  if(!live||live.admin)return;
@@ -1207,7 +1227,7 @@ function studioChapterStrip(w){
  const chapters=w.chapters||[],active=studioState.chapter,c=studioChapter(),editable=(c||w).status==='draft',ready=!c||w.status==='published'&&chapters.filter(x=>x.position<c.position).every(x=>x.status==='published');
  return '<div class=st-chapters>'+ (chapters.length?'<div class=st-chapter-list><button type=button aria-pressed="'+(!active)+'" onclick="studioSelectChapter(0)">'+cwE(chapterLabel(1,w.chapterTitle))+'<small>'+studioLabel(w.status)+'</small></button>'+chapters.map(c=>'<button type=button draggable="'+(c.status==='draft')+'" ondragstart="studioChapterDrag(event,'+c.id+')" ondragover="event.preventDefault()" ondrop="studioChapterDrop(event,'+c.id+')" aria-pressed="'+(active===c.id)+'" onclick="studioSelectChapter('+c.id+')">'+cwE(chapterLabel(c.position,c.title))+'<small>'+studioLabel(c.status)+'</small></button>').join('')+'</div>':'')+'<div class=st-primary-actions><button type=button class=st-add-chapter onclick="studioAddChapter()" '+(chapters.length>=29?'disabled':'')+'>+ Add chapter</button>'+(editable?'<button type=button onclick="studioSaveManual()">Save draft</button><button type=button class=blue onclick="'+(c?'studioSubmitChapter()':'studioSubmit()')+'" '+(ready?'':'disabled')+'>Submit for review</button>':'')+'</div></div>'
 }
-function studioLock(){document.querySelectorAll('#studio-root input,#studio-root textarea,#studio-root select,#studio-root button').forEach(el=>el.disabled=true)}
+function studioLock(){document.querySelectorAll('#studio-root input,#studio-root textarea,#studio-root select,#studio-root button,#desk-rail-tools input,#desk-rail-tools select,#desk-rail-tools button').forEach(el=>el.disabled=true)}
 async function studioFlush(){
  if(studioState.inflight)await studioState.inflight;
  if(studioState.conflict)return false;
@@ -1405,7 +1425,7 @@ function studioEdit(field,value){
  else{if(field==='theme'&&!studioThemes.some(x=>x[0]===value)||field==='genre'&&!studioGenres.includes(value))return;w[field]=value}
  studioState.dirty=true;studioStatus(studioState.conflict?'This draft changed elsewhere. Download your current writing before leaving.':'Unsaved changes — click Save draft.');
  const count=document.getElementById('st-count');if(count)count.textContent=studioWords((c||w).body)+' words';
- if(!c&&(field==='title'||field==='theme')){const cover=document.getElementById('st-cover-preview');if(cover)cover.innerHTML=studioCoverPreview(w);document.querySelectorAll('#studio-root .st-palette button').forEach(b=>b.setAttribute('aria-pressed',String(b.classList.contains('dc-'+w.theme))))}
+ if(!c&&(field==='title'||field==='theme')){const cover=document.getElementById('st-cover-preview');if(cover)cover.innerHTML=studioCoverPreview(w);document.querySelectorAll('#studio-root .st-palette button,#desk-rail-tools .st-palette button').forEach(b=>b.setAttribute('aria-pressed',String(b.classList.contains('dc-'+w.theme))))}
 }
 function studioPayload(w){return {id:w.id,revision:w.revision,title:w.title,body:w.body,genre:w.genre,theme:w.theme,chapterTitle:w.chapterTitle||'',...(w.coverTemplate!==undefined?{coverTemplate:w.coverTemplate}:{})}}
 async function studioSave(){
