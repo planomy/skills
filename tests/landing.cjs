@@ -81,16 +81,16 @@ async function checkLogin(){
 }
 checkLogin().catch(error=>{console.error(error);process.exitCode=1})
 // All public/account/dashboard brand surfaces share the same transparent logo.
-for(const name of ['backend/landing.html','backend/login.html','backend/community.js','index.html']){
+for(const name of ['backend/landing.html','backend/login.html','backend/community.js','backend/desk.js','index.html']){
  const source=fs.readFileSync(path.join(root,name),'utf8')
- assert.ok(source.includes('/assets/scribblab-brand-v3.png'),name)
- assert.ok(source.includes('alt="scribblab — Imaginations running wild."'),name)
+ assert.ok(source.includes('/assets/bobblab-brand-v1.png'),name)
+ assert.ok(source.includes('alt="bobblab — Imaginations running wild."'),name)
  assert.ok(!source.includes('/assets/scribblab-brand-v1.png'),name)
  assert.ok(!source.includes('ss-brand-tagline'),name)
 }
 assert.doesNotMatch(landing,/<span>Imaginations running wild\.<\/span>/)
 for(const [name,w,h] of [['brand',768,256],['icon',64,64]]){
- const png=fs.readFileSync(path.join(root,'backend/scribblab-'+name+'-v2.png'))
+ const png=fs.readFileSync(path.join(root,'backend/'+(name==='brand'?'bobblab-brand-v1':'scribblab-icon-v2')+'.png'))
  assert.equal(png.toString('ascii',1,4),'PNG')
  assert.equal(png.readUInt32BE(16),w);assert.equal(png.readUInt32BE(20),h)
  assert.ok(png.length<350000)

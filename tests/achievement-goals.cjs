@@ -99,7 +99,7 @@ assert.equal(hubRun("ssItems.flatMap(x=>x[1].map(y=>y[0])).join(',')"),'hub,stud
 // All published news appears inline; the desktop sidebar and mobile Home share renderers.
 const newsContent=s.slice(s.indexOf('function hubEventWhen('),s.indexOf('function hubShowcase('));
 const newsSource=s.slice(s.indexOf('function ssSidebarNews('),s.indexOf('function studentShell('));
-const newsPosts=[{id:1,hasFlyer:true,kind:'event',title:'Writing & reading',date:'2027-01-01',time:'10 am',body:'Bring a notebook.',link:'https://example.com/tickets'},{id:2,kind:'event',title:'Poetry workshop',date:'2027-01-02',time:'11 am',body:'Bring a poem.'},{kind:'announcement',title:'<New term>',body:'Welcome to Scribblab!',pinned:true},{kind:'announcement',title:'Term reminder',body:'Remember to save your work.'}];
+const newsPosts=[{id:1,hasFlyer:true,kind:'event',title:'Writing & reading',date:'2027-01-01',time:'10 am',body:'Bring a notebook.',link:'https://example.com/tickets'},{id:2,kind:'event',title:'Poetry workshop',date:'2027-01-02',time:'11 am',body:'Bring a poem.'},{kind:'announcement',title:'<New term>',body:'Welcome to bobblab!',pinned:true},{kind:'announcement',title:'Term reminder',body:'Remember to save your work.'}];
 const flyerImage={isConnected:true,innerHTML:''};
 const newsContext=vm.createContext({cwE:escaped,ssIcon:()=>'<svg></svg>',hubIcon:()=>'<svg></svg>',newsPosts,cw:{data:{posts:newsPosts}},cwApi:async(action,b)=>{assert.equal(action,'event-flyer');assert.equal(b.id,1);return {image:'data:image/png;base64,AAAA'}},cwModal:(title,body)=>{newsContext.modal={title,body};return {open:true,querySelector:()=>body.includes('hub-event-flyer-image')?flyerImage:null}}});
 vm.runInContext(newsContent+newsSource,newsContext);
@@ -107,7 +107,7 @@ const newsRun=code=>vm.runInContext(code,newsContext);
 const newsHtml=newsRun('ssSidebarNews(newsPosts)');
 assert.match(newsHtml,/Writing &amp; reading/);assert.match(newsHtml,/&lt;New term&gt;/);
 assert.ok(newsHtml.indexOf('>Upcoming events<')<newsHtml.indexOf('>Announcements<'));
-for(const text of ['Welcome to Scribblab','Poetry workshop','Term reminder','Remember to save your work','1 Jan · 10 am','2 Jan · 11 am','PINNED'])assert.ok(newsHtml.includes(text),text);
+for(const text of ['Welcome to bobblab','Poetry workshop','Term reminder','Remember to save your work','1 Jan · 10 am','2 Jan · 11 am','PINNED'])assert.ok(newsHtml.includes(text),text);
 assert.doesNotMatch(newsHtml,/Bring a notebook|Bring a poem|Ask a parent or carer to book/);
 assert.match(newsHtml,/hubOpenEvent\(1\)/);
 assert.match(newsHtml,/href="https:\/\/example\.com\/tickets"/);

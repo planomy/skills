@@ -1,6 +1,6 @@
-# Scribblab offsite recovery
+# bobblab offsite recovery
 
-Scribblab still creates verified local SQLite snapshots. If all five environment variables below are configured, the service compresses and encrypts the verified snapshot using AES-256-GCM before uploading to its private Cloudflare R2 bucket. It reads back and authenticates the objects before rotating the oldest copies. It retains up to seven daily and four weekly copies, and retries hourly after failure. A partial configuration does not stop the application.
+bobblab still creates verified local SQLite snapshots. If all five environment variables below are configured, the service compresses and encrypts the verified snapshot using AES-256-GCM before uploading to its private Cloudflare R2 bucket. It reads back and authenticates the objects before rotating the oldest copies. It retains up to seven daily and four weekly copies, and retries hourly after failure. A partial configuration does not stop the application.
 
 Set variables in the existing service (never commit credentials):
 - R2_ENDPOINT: the bucket account's S3 HTTPS endpoint.

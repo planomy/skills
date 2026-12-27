@@ -52,7 +52,7 @@ CREATE TABLE IF NOT EXISTS achievements(
 CREATE INDEX IF NOT EXISTS achievements_student_week ON achievements(student,week_start DESC);
 `)
 const sql=q=>db.prepare(q)
-// verified means admitted to Scribblab. New accounts are admitted when email is confirmed.
+// verified means admitted to bobblab. New accounts are admitted when email is confirmed.
 // Preserve pre-existing admitted and previously held accounts during the migration.
 if(!sql('PRAGMA table_info(students)').all().some(c=>c.name==='email_confirmed')){
  db.exec('BEGIN IMMEDIATE')
@@ -118,7 +118,7 @@ const avatars=createAvatars(db)
 const studio=createStudio(db,{clock:now,avatar:avatars.get})
 // Enforce the recycle-bin retention even if no student opens My Studio.
 setInterval(()=>{try{studio.purgeTrash()}catch{console.error('Studio recycle-bin cleanup failed.')}},3600000).unref()
-const following=createFollowing(db,{clock:now,ready:()=>mailReady,from:'scribblab <'+MAIL_FROM+'>',appUrl:APP_URL,
+const following=createFollowing(db,{clock:now,ready:()=>mailReady,from:'bobblab <'+MAIL_FROM+'>',appUrl:APP_URL,
  send:(payload,key)=>fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':key},body:JSON.stringify(payload),signal:AbortSignal.timeout(30000)})
 })
 function runFollowMail(){following.tick().catch(e=>console.error('Publication notifications failed:',e.message))}
@@ -150,8 +150,8 @@ async function send(u,kind,origin){
  const token=issue(u.id,kind,kind==='activate'?day:hour)
  const title=kind==='activate'?'Activate your account':'Reset your password'
  const link=origin+'/?account=1#'+kind+'='+token
- const data={from:'scribblab <'+MAIL_FROM+'>',to:[u.email],subject:'scribblab — '+title,
- text:'Your scribblab username is '+u.username+'.\n\n'+title+' within '+(kind==='activate'?'24 hours':'one hour')+':\n'+link+'\n\nIf you did not request this, ignore this email.'}
+ const data={from:'bobblab <'+MAIL_FROM+'>',to:[u.email],subject:'bobblab — '+title,
+ text:'Your bobblab username is '+u.username+'.\n\n'+title+' within '+(kind==='activate'?'24 hours':'one hour')+':\n'+link+'\n\nIf you did not request this, ignore this email.'}
  try{
   const r=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+RESEND_API_KEY,'Content-Type':'application/json'},body:JSON.stringify(data),signal:AbortSignal.timeout(10000)})
   if(!r.ok)throw Error()
@@ -186,6 +186,7 @@ const applicationPage=publicAssets.versionPage(app),publicLandingPage=publicAsse
 const gradingBank=createGradingBank(app,sets,secondSets)
 const certificateArtwork=readFileSync('backend/certificate-navy-gold-v1.png')
 const brandingAssets=new Map([
+ ['/assets/bobblab-brand-v1.png',{type:'image/png',bytes:readFileSync('backend/bobblab-brand-v1.png')}],
  ...['midnight','treehouse','observatory','underwater','skyship','conservatory','quill','tea'].map(key=>['/assets/desk-'+key+'-v1.webp',{type:'image/webp',bytes:readFileSync('backend/desk-'+key+'-v1.webp')}]),
  ...['mystery','fantasy','adventure','science','mixed'].map(key=>['/assets/writing-covers-'+key+'-v1.webp',{type:'image/webp',bytes:readFileSync('backend/writing-covers-'+key+'-v1.webp')}]),
  ...['midnight-express','last-guardian','map-of-nowhere','school-without-bells','robot-who-hated-tidying','small-things','seventh-door','postcard-from-mars'].map(key=>['/assets/exemplar-'+key+'-v1.webp',{type:'image/webp',bytes:readFileSync('backend/exemplar-'+key+'-v1.webp')}]),
@@ -421,7 +422,7 @@ const liveWeeklyReport=(p,at)=>enrichedWeeklyReport(p,at,-1)
 async function mailPayload(r,recipient,test=false){
  const attachments=await certificateAttachments(r)
  const email=weeklyEmail(r,{test,attached:attachments.length>0})
- return {from:'scribblab <'+MAIL_FROM+'>',to:[recipient],...email,...(attachments.length?{attachments}:{})}
+ return {from:'bobblab <'+MAIL_FROM+'>',to:[recipient],...email,...(attachments.length?{attachments}:{})}
 }
 const emailEligible=(uid,recipient)=>{
  const u=getUser(uid)
@@ -446,7 +447,7 @@ const mailouts=createMailoutEngine(db,{
 function runMailout(){mailouts.tick().catch(e=>console.error('Weekly mailout failed:',e.message))}
 runMailout();setInterval(runMailout,60000).unref();
 const customMailouts=createCustomMailouts(db,{
- ready:()=>mailReady, eligible:emailEligible,from:'scribblab <'+MAIL_FROM+'>',
+ ready:()=>mailReady, eligible:emailEligible,from:'bobblab <'+MAIL_FROM+'>',
  send:(payload,key)=>fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':key},body:JSON.stringify(payload),signal:AbortSignal.timeout(30000)})
 })
 function runCustomMailout(){customMailouts.tick().catch(e=>console.error('Custom mailout failed:',e.message))}
@@ -576,7 +577,7 @@ const server=http.createServer(async(req,res)=>{
    return reply({waiting:adminWaitingCounts(owner)})
   }
   if(path==='/api/studio'){
-   check(admin||active,'Sign in to scribblab.',403)
+   check(admin||active,'Sign in to bobblab.',403)
    if(admin)return reply({...studio.adminAction(b),waiting:adminWaitingCounts(owner)})
    const result=studio.studentAction(b,user)
    return reply(b.action==='author-profile'?{...result,...following.profile(user.id,b.id)}:result)
@@ -584,11 +585,11 @@ const server=http.createServer(async(req,res)=>{
   if(path==='/api/following'){
    check(active,'Student access required',403)
    // Do not let an older open tab mislabel new kinds as publication notices.
-   check(b.schema===2,'Scribblab has been updated. Refresh the page to see your notifications.',409,'notifications_updated')
+   check(b.schema===2,'bobblab has been updated. Refresh the page to see your notifications.',409,'notifications_updated')
    return reply(following.action(user.id,b))
   }
   if(path==='/api/community'){
-   check(admin||active,'Sign in to scribblab.',403)
+   check(admin||active,'Sign in to bobblab.',403)
    if(admin&&(b.action==='purge-archived'||b.action==='delete-tasks'&&b.mode==='purge'))check(owner,'Only the owner can permanently delete student writing and rewards.',403)
    const result=admin?community.adminAction(b):community.studentAction(b,user)
    if(admin&&b.action==='submissions')return reply({...result,waiting:adminWaitingCounts(owner),groups:visibleGroups(),rows:result.rows.map(w=>({...w,classId:groups.classForStudent(w.student)}))})
@@ -619,8 +620,8 @@ const server=http.createServer(async(req,res)=>{
    limit('teacher-invite:'+account.id,5)
    const link=origin+'/?account=1#reset='+b.token
    const expires=new Intl.DateTimeFormat('en-AU',{dateStyle:'medium',timeStyle:'short',timeZone:'Australia/Brisbane'}).format(new Date(token.expires))
-   const payload={from:'scribblab <'+MAIL_FROM+'>',to:[account.email],subject:account.password?'scribblab — Reset your teacher password':'scribblab — Set up your teacher account',
-    text:'Hi '+account.name+',\n\nYour scribblab teacher username is: '+account.username+'\n\nChoose your password using this private, one-time link:\n'+link+'\n\nThis link expires '+expires+' (Brisbane time). Once you have set your password, log in at '+origin+'.\n\nIf you did not expect this email, please contact the owner. Do not share this link.'}
+   const payload={from:'bobblab <'+MAIL_FROM+'>',to:[account.email],subject:account.password?'bobblab — Reset your teacher password':'bobblab — Set up your teacher account',
+    text:'Hi '+account.name+',\n\nYour bobblab teacher username is: '+account.username+'\n\nChoose your password using this private, one-time link:\n'+link+'\n\nThis link expires '+expires+' (Brisbane time). Once you have set your password, log in at '+origin+'.\n\nIf you did not expect this email, please contact the owner. Do not share this link.'}
    try{
     const response=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':'teacher-invite-'+key},body:JSON.stringify(payload),signal:AbortSignal.timeout(15000)})
     if(!response.ok)throw Error()
@@ -754,7 +755,7 @@ const server=http.createServer(async(req,res)=>{
     // existing 12-hour session expires. New sessions and any upgraded save
     // require an independently verified action journal; it cannot be opted out.
     const strict=!!sql('SELECT 1 FROM grading_sessions WHERE token=?').get(sid)
-    check(!strict||hasGrade,'Reload scribblab before saving practice.',409,'grading_updated')
+    check(!strict||hasGrade,'Reload bobblab before saving practice.',409,'grading_updated')
     const state=validateState(proposed,previous,registeredBand)
     if(hasGrade){
      verifyPractice(proposed,previous,b.grade,{bank:gradingBank,registeredBand,paragraphCounts,packs:JSON.parse(setting('packs')||'[]'),at:now()})

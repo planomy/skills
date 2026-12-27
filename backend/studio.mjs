@@ -193,7 +193,7 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
   const name=value.trim().replace(/ +/g,' ')
   check(/^[A-Za-z][A-Za-z0-9 -]{1,30}[A-Za-z0-9]$/.test(name),'Use 3–32 characters: letters, numbers, spaces or hyphens.')
   check(!/\d{4,}/.test(name),'Avoid personal details such as birth years or phone numbers.')
-  check(!/^(admin|administrator|moderator|teacher|scribblab|scribblers|mr c)$/i.test(name),'Choose a different author name.')
+  check(!/^(admin|administrator|moderator|teacher|bobblab|scribblab|scribblers|mr c)$/i.test(name),'Choose a different author name.')
   return name
  }
  function own(uid,id){

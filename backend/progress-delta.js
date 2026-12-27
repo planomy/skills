@@ -25,7 +25,7 @@ const progressDelta = (() => {
   return {v:1,ops}
  }
  function apply(base,delta){
-  function required(ok){if(!ok)throw Object.assign(Error('Invalid progress changes. Reload scribblab.'),{status:400,code:'invalid_progress_delta'})}
+  function required(ok){if(!ok)throw Object.assign(Error('Invalid progress changes. Reload bobblab.'),{status:400,code:'invalid_progress_delta'})}
   required(validRoot(base)&&plain(delta)&&delta.v===1&&Array.isArray(delta.ops)&&delta.ops.length<=MAX_OPS)
   const state=JSON.parse(JSON.stringify(base))
   for(const op of delta.ops){

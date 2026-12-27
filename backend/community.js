@@ -209,7 +209,7 @@ function renderNoticeRow(n){
  if(n.kind==='feedback')return renderFeedbackNotice(n);
  if(n.kind==='bookshelf')return renderBookshelfNotice(n);
  if(n.kind==='follower')return '<button type=button class="publication-notice-row follower-notice'+(n.read?'':' unread')+'" onclick="openFollowerNotice('+n.id+')"><span class="publication-notice-icon follower-notice-icon">'+rewardIcon('reader')+'</span><span class=publication-notice-copy><strong>You’ve gained a new follower!</strong><span>Someone is looking forward to your next publication.</span><small>'+cwDate(n.created)+'</small></span>'+(n.read?'':'<span class=publication-unread-dot aria-label="Unread"></span>')+'</button>';
- if(n.kind!=='publication'||!n.author)return '<p role=status>New notification available. Refresh Scribblab to view it.</p>';
+ if(n.kind!=='publication'||!n.author)return '<p role=status>New notification available. Refresh bobblab to view it.</p>';
  return '<button type=button class="publication-notice-row'+(n.read?'':' unread')+'" onclick="openPublicationNotice('+n.id+')"><span class=publication-notice-icon>'+rewardIcon('book')+'</span><span class=publication-notice-copy><strong>'+cwE(n.author)+(n.chapter?' published Chapter '+n.chapter:' published a new work')+'</strong><span>'+cwE(n.title)+(n.chapterTitle?' · '+cwE(n.chapterTitle):'')+'</span><small>'+cwDate(n.created)+'</small></span>'+(n.read?'':'<span class=publication-unread-dot aria-label="Unread"></span>')+'<span aria-hidden=true>›</span></button>';
 }
 function renderNotifications(asDialog=false){
@@ -251,14 +251,14 @@ function studentShell(v){
  if(side.dataset.signature!==signature){
   const navScroll=side.querySelector('nav')?.scrollLeft||0;
   side.dataset.signature=signature;
-  side.innerHTML='<div class=ss-nav-inner><div class=ss-brand><img class="brand-wordmark" src="/assets/scribblab-brand-v3.png" alt="scribblab — Imaginations running wild." width="768" height="256"></div><nav aria-label="Student menu">'+ssItems.map(([group,items],i)=>'<div class="ss-nav-group'+(i===ssItems.length-1?' ss-nav-account':'')+'"'+(group?' role=group aria-label="'+group+'"':'')+'>'+(group?'<span class=ss-nav-heading aria-hidden=true>'+group+'</span>':'')+'<div class=ss-nav-group-items>'+items.map(([k,label,action])=>'<button type=button class="ss-nav-button'+(k===key?' active':'')+'" '+(k===key?'aria-current="page"':'')+(k==='notifications'?' data-publication-nav aria-description="'+publicationUnread+' unread notifications"':'')+(k==='challenge'&&notices?' aria-description="'+(unread?unread+' unread feedback. ':'')+(pending?'Current challenge available.':'')+'"':'')+' onclick="ssNavigate(\''+k+'\')">'+ssMenuIcon(k)+'<span class=ss-menu-label>'+label+'</span>'+(k==='challenge'&&notices?'<span class=ss-notice-count aria-hidden=true>'+notices+'</span>':'')+(k==='notifications'&&publicationUnread?'<span class=ss-notice-count aria-hidden=true>'+publicationUnread+'</span>':'')+'</button>').join('')+'</div></div>').join('')+'</nav>'+news+'</div>';
+  side.innerHTML='<div class=ss-nav-inner><div class=ss-brand><img class="brand-wordmark" src="/assets/bobblab-brand-v1.png" alt="bobblab — Imaginations running wild." width="768" height="256"></div><nav aria-label="Student menu">'+ssItems.map(([group,items],i)=>'<div class="ss-nav-group'+(i===ssItems.length-1?' ss-nav-account':'')+'"'+(group?' role=group aria-label="'+group+'"':'')+'>'+(group?'<span class=ss-nav-heading aria-hidden=true>'+group+'</span>':'')+'<div class=ss-nav-group-items>'+items.map(([k,label,action])=>'<button type=button class="ss-nav-button'+(k===key?' active':'')+'" '+(k===key?'aria-current="page"':'')+(k==='notifications'?' data-publication-nav aria-description="'+publicationUnread+' unread notifications"':'')+(k==='challenge'&&notices?' aria-description="'+(unread?unread+' unread feedback. ':'')+(pending?'Current challenge available.':'')+'"':'')+' onclick="ssNavigate(\''+k+'\')">'+ssMenuIcon(k)+'<span class=ss-menu-label>'+label+'</span>'+(k==='challenge'&&notices?'<span class=ss-notice-count aria-hidden=true>'+notices+'</span>':'')+(k==='notifications'&&publicationUnread?'<span class=ss-notice-count aria-hidden=true>'+publicationUnread+'</span>':'')+'</button>').join('')+'</div></div>').join('')+'</nav>'+news+'</div>';
   // Keep the selected item in view when the mobile menu scrolls horizontally.
   const nav=side.querySelector('nav'),active=nav.querySelector('[aria-current="page"]');
   nav.scrollLeft=navScroll;
   if(active&&nav.scrollWidth>nav.clientWidth){const n=nav.getBoundingClientRect(),a=active.getBoundingClientRect();if(a.left<n.left)nav.scrollLeft+=a.left-n.left;else if(a.right>n.right)nav.scrollLeft+=a.right-n.right}
  }
  const portrait=live.avatar?avatarCanvas(live.avatar,'',192):cwE(ssInitials(live.name));
- document.querySelector('header').innerHTML='<div class=ss-header-title><span class=ss-mobile-brand><img class="brand-wordmark" src="/assets/scribblab-brand-v3.png" alt="scribblab — Imaginations running wild." width="768" height="256"></span><div class=ss-header-profile><button type=button class=ss-profile-avatar aria-label="Edit my avatar" onclick="ssNavigate(\'avatar\')">'+portrait+'</button><div class=ss-profile-info><strong title="'+cwE(live.name)+'">'+cwE(first)+'</strong><span class=ss-profile-points><span class=ss-points-coin aria-hidden=true>★</span> '+points.toLocaleString('en-AU')+' points</span></div></div></div><div class=ss-user>'+'<span id=save-status class=save-status role=status aria-live=polite></span>'+btn('Try writing desk','deskSetEnabled(true)')+btn('Log out','logout()')+'</div>';
+ document.querySelector('header').innerHTML='<div class=ss-header-title><span class=ss-mobile-brand><img class="brand-wordmark" src="/assets/bobblab-brand-v1.png" alt="bobblab — Imaginations running wild." width="768" height="256"></span><div class=ss-header-profile><button type=button class=ss-profile-avatar aria-label="Edit my avatar" onclick="ssNavigate(\'avatar\')">'+portrait+'</button><div class=ss-profile-info><strong title="'+cwE(live.name)+'">'+cwE(first)+'</strong><span class=ss-profile-points><span class=ss-points-coin aria-hidden=true>★</span> '+points.toLocaleString('en-AU')+' points</span></div></div></div><div class=ss-user>'+'<span id=save-status class=save-status role=status aria-live=polite></span>'+btn('Try writing desk','deskSetEnabled(true)')+btn('Log out','logout()')+'</div>';
  if(v==='discover'){m.innerHTML=renderDiscover();discoverSyncShelfControls()}
  if(v==='studio')m.innerHTML=studioView();
  if(v==='notifications')m.innerHTML=renderNotifications();
@@ -415,7 +415,7 @@ function cwRecoveryStatus(draft){return cwPersist(draft)?'Local copy retained':'
 function cwDownloadDraft(){
  const d=cwCurrentDraft();if(!d)return
  const url=URL.createObjectURL(new Blob([d.body],{type:'text/plain;charset=utf-8'})),a=document.createElement('a')
- a.href=url;a.download='scribblab-challenge-draft.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
+ a.href=url;a.download='bobblab-challenge-draft.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
 }
 async function cwCanLeave(){
  for(const d of cw.drafts.values()){
@@ -631,7 +631,7 @@ function cwRemoveSelection(term,ids){
   if(confirm(removingTerm?'Delete this term and its unused challenges?':'Delete '+ids.length+' selected challenge(s)?'))cwRemoveConfirmed(term.id,term.revision,ids,'unused')
   return
  }
- cwModal('Remove '+ids.length+' challenge'+(ids.length===1?'':'s'),'<p>'+protectedCount+' selected challenge'+(protectedCount===1?' has':'s have')+' student work or rewards.</p><div class=cw-card><h3>Archive (recommended)</h3><p>Remove from the planner and public Hub. Student writing, feedback and points remain available. Unused challenges are deleted.</p><button type=button class=blue onclick="cwRemoveConfirmed('+args+',\'archive\')">Archive and remove</button></div>' +(cwCanPurge()?'<div class=cw-card><h3>Permanently delete</h3><p>Erase selected challenges, student writing, approvals, awards and associated points. This cannot be undone from scribblab.</p><button type=button class=cw-delete onclick="cwRemoveConfirmed('+args+',\'purge\')">Permanently delete</button></div>':''))
+ cwModal('Remove '+ids.length+' challenge'+(ids.length===1?'':'s'),'<p>'+protectedCount+' selected challenge'+(protectedCount===1?' has':'s have')+' student work or rewards.</p><div class=cw-card><h3>Archive (recommended)</h3><p>Remove from the planner and public Hub. Student writing, feedback and points remain available. Unused challenges are deleted.</p><button type=button class=blue onclick="cwRemoveConfirmed('+args+',\'archive\')">Archive and remove</button></div>' +(cwCanPurge()?'<div class=cw-card><h3>Permanently delete</h3><p>Erase selected challenges, student writing, approvals, awards and associated points. This cannot be undone from bobblab.</p><button type=button class=cw-delete onclick="cwRemoveConfirmed('+args+',\'purge\')">Permanently delete</button></div>':''))
 }
 async function cwRemoveConfirmed(term,revision,ids,mode){
  if(cw.adminBusy||mode==='purge'&&!cwCanPurge())return
@@ -1343,7 +1343,7 @@ function studioMaybePromptDownload(){
   const root=document.getElementById('studio-root'),w=studioState.work
   if(mode!=='studio'||!root||document.getElementById('st-download-reminder')||!studioReminderDue(w))return
   const toast=document.createElement('aside');toast.id='st-download-reminder';toast.className='st-download-reminder';toast.setAttribute('aria-label','Manuscript backup reminder')
-  toast.innerHTML='<div role="status"><b>Keep a copy of your writing</b><p>Your work is saved on Scribblab. Keep a copy on your own device, too.</p></div><div class="st-reminder-actions"><button type="button" onclick="studioDismissDownloadReminder()">Later</button><button type="button" class="blue" onclick="studioDownload()">Download manuscript</button></div>'
+  toast.innerHTML='<div role="status"><b>Keep a copy of your writing</b><p>Your work is saved on bobblab. Keep a copy on your own device, too.</p></div><div class="st-reminder-actions"><button type="button" onclick="studioDismissDownloadReminder()">Later</button><button type="button" class="blue" onclick="studioDownload()">Download manuscript</button></div>'
   root.append(toast)
   const key=studioReminderKey(),at=Date.now();studioReminderSeen.set(key,at);try{localStorage.setItem(key,String(at))}catch{}
  }catch{} // a reminder must never interfere with saving
@@ -1727,7 +1727,7 @@ async function studioReviewDecision(action){
  const reviewed=!!document.getElementById('st-reviewed')?.checked,note=document.getElementById('st-review-note')?.value||'';
  const cover=document.getElementById('st-review-cover'),reviewedCover=!w.hasCover||!!(cover?.complete&&cover.naturalWidth>0);
  if(action==='approve'&&(!reviewed||!reviewedCover)){alert('Review the writing and cover, then tick the confirmation.');return}
- if(!confirm(action==='approve'?'Publish this approved piece to signed-in Scribblab students?':'Return this publication to draft? If this is a chapter, later chapters will also be hidden.'))return;
+ if(!confirm(action==='approve'?'Publish this approved piece to signed-in bobblab students?':'Return this publication to draft? If this is a chapter, later chapters will also be hidden.'))return;
  studioReview.busy=true;studioReview.error='';
  try{await studioApi(action,{id:w.id,chapterId:w.chapterId,revision:w.revision,reviewed,reviewedCover,note});studioReview.selected=null;studioReview.works=(await studioApi('queue')).works}
  catch(e){studioReview.error=e.message}

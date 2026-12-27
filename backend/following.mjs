@@ -216,9 +216,9 @@ export function createFollowing(db,{clock=Date.now,ready=()=>false,send=async()=
     if(!valid||!recipient||modeFor(batch.follower)!==batch.mode){sql("UPDATE studio_notice_batches SET status='cancelled' WHERE id=?").run(batch.id);continue}
     if(batch.attempts>=4||now-batch.created>24*3600000){sql("UPDATE studio_notice_batches SET status='failed' WHERE id=?").run(batch.id);continue}
     sql('UPDATE studio_notice_batches SET attempts=attempts+1,next_try=? WHERE id=?').run(now+Math.min(3600000,60000*2**batch.attempts),batch.id)
-    const subject=batch.mode==='digest'?'scribblab — New writing this week':'scribblab — New writing from an author you follow'
+    const subject=batch.mode==='digest'?'bobblab — New writing this week':'bobblab — New writing from an author you follow'
     // Keep private activity, student information and titles out of email; details are behind login.
-    const body='There is new teacher-approved writing from authors you follow on Scribblab.\n\nSign in to read it: '+appUrl+'\n\nYou can change or turn off email alerts in Notifications.'
+    const body='There is new teacher-approved writing from authors you follow on bobblab.\n\nSign in to read it: '+appUrl+'\n\nYou can change or turn off email alerts in Notifications.'
     try{const result=await send({from,to:[recipient],subject,text:body},'scribblab-follow-'+batch.id)
      if(result?.ok)sql("UPDATE studio_notice_batches SET status='sent' WHERE id=?").run(batch.id)
      else if(result&&result.status>=400&&result.status<500&&![408,409,429].includes(result.status))sql("UPDATE studio_notice_batches SET status='failed' WHERE id=?").run(batch.id)

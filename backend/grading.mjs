@@ -63,7 +63,7 @@ function runView(run){
 function paragraphView(r,n){return {tries:r?.tries||Array(n).fill(0),locked:r?.locked||Array(n).fill(false),checkCount:r?.checkCount||0}}
 function levels(s,band){return s?.levels||(!s?{}:{[band]:s})}
 export function verifyPractice(next,previous,events,{bank,registeredBand,paragraphCounts,packs=[],at=Date.now()}){
- requireGrade(Array.isArray(events)&&events.length<=20000,'Reload Scribblab before saving practice.')
+ requireGrade(Array.isArray(events)&&events.length<=20000,'Reload bobblab before saving practice.')
  const original=levels(previous,registeredBand),requested=levels(next,registeredBand),replay=structuredClone(original)
  const levelFor=b=>replay[b]??=emptyLevel()
  function rowFor(l,e){

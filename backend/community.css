@@ -120,7 +120,7 @@ dialog.cw-task-dialog{width:min(96vw,1060px);max-width:none;max-height:94vh;padd
 .cw-image-preview[hidden],.cw-image-remove[hidden]{display:none}
 .cw-image-remove{font-size:12px;padding:4px 8px}
 
-/* Supplied Scribblab wordmark on dark blue; keep the existing student account bar. */
+/* Supplied bobblab wordmark on dark blue; keep the existing student account bar. */
 .brand-wordmark{display:block;width:100%;height:auto;object-fit:contain}
 body:not(.student-shell)>header:has(.app-brand){background:#082b64;color:#fff;padding:8px 2%;min-height:64px}
 .app-brand{display:block;width:clamp(150px,17vw,230px);max-width:65%;flex:none;margin-right:auto}
@@ -558,7 +558,7 @@ dialog:has(.author-dialog){width:min(760px,94vw);max-width:94vw;max-height:88vh;
 /* Non-modal manuscript download reminder; no badge or animation. */
 #studio-root .st-download-reminder{position:fixed;z-index:30;right:20px;bottom:20px;width:min(390px,calc(100vw - 24px));box-sizing:border-box;background:#fff;color:#102447;border:1px solid #c7d6e8;border-left:4px solid #2d63a6;border-radius:12px;padding:16px;box-shadow:0 5px 24px #10244720}#studio-root .st-download-reminder b{font-size:1rem}#studio-root .st-download-reminder p{margin:6px 0 12px;font-size:.9rem;line-height:1.4;color:#405a7d}#studio-root .st-reminder-actions{display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap}#studio-root .st-reminder-actions button{font-size:.9rem;padding:8px 12px} @media(max-width:600px){#studio-root .st-download-reminder{bottom:12px;right:12px}}
 
-/* Bookshelf and author appreciation use the existing restrained Scribblab palette. */
+/* Bookshelf and author appreciation use the existing restrained bobblab palette. */
 #dc-root .dc-book-wrap{display:flex;flex-direction:column;min-width:0;gap:7px}
 #dc-root .dc-book-wrap .dc-book{width:100%;flex:1}
 #dc-root .dc-card-actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center}

@@ -38,8 +38,8 @@ try{
  monitor(student,'student')
  await student.goto(app.origin)
  await student.locator('.landing-brand img').waitFor()
- assert.equal(await student.locator('.landing-brand img').getAttribute('src'),'/assets/scribblab-brand-v3.png')
- assert.equal(await student.locator('.landing-brand img').getAttribute('alt'),'scribblab — Imaginations running wild.')
+ assert.equal(await student.locator('.landing-brand img').getAttribute('src'),'/assets/bobblab-brand-v1.png')
+ assert.equal(await student.locator('.landing-brand img').getAttribute('alt'),'bobblab — Imaginations running wild.')
  assert.equal(await student.locator('.landing-brand span').count(),0)
  await poll(student,()=>document.querySelector('.landing-brand img')?.naturalWidth===768)
  const landingCanvas=student.locator('.lab-animation')
@@ -79,7 +79,7 @@ try{
  await student.getByRole('heading',{name:'Reset password',exact:true}).waitFor()
  const loginLogo=student.locator('header .brand-wordmark')
  await loginLogo.waitFor()
- assert.equal(await loginLogo.getAttribute('src'),'/assets/scribblab-brand-v3.png')
+ assert.equal(await loginLogo.getAttribute('src'),'/assets/bobblab-brand-v1.png')
  await poll(student,()=>document.querySelector('header .brand-wordmark')?.naturalWidth===768)
  assert.equal(await student.locator('link[rel="icon"][type="image/png"]').getAttribute('href'),'/assets/scribblab-icon-v2.png')
  const iconResponse=await student.request.get(app.origin+'/favicon.ico');assert.equal(iconResponse.status(),200);assert.equal(iconResponse.headers()['content-type'],'image/x-icon')
@@ -222,7 +222,7 @@ try{
  const sidebarPosts=[
   ['event',{title:'Writing workshop',date:'2099-01-01',time:'10 am',body:'Bring a notebook.',link:'https://example.com/tickets'}],
   ['event',{title:'Poetry workshop',date:'2099-01-02',time:'11 am',body:'Bring a poem.'}],
-  ['announcement',{title:'A long announcement title that can wrap onto another line',body:'Welcome to Scribblab! Here is the full announcement.',pinned:true}],
+  ['announcement',{title:'A long announcement title that can wrap onto another line',body:'Welcome to bobblab! Here is the full announcement.',pinned:true}],
   ['announcement',{title:'Term reminder',body:'Remember to save your work.'}]
  ]
  const sidebarPostIds=sidebarPosts.map(([kind,data])=>insertPost.run(kind,JSON.stringify(data)).lastInsertRowid)
@@ -234,7 +234,7 @@ try{
  await poll(student,()=>!cw.loading&&cw.data?.posts?.length>=4)
  assert.equal(await sidebarNews.locator('.hub-event').count(),2)
  assert.equal(await sidebarNews.locator('.hub-announcement').count(),2)
- assert.equal(await sidebarNews.getByText('Welcome to Scribblab! Here is the full announcement.',{exact:true}).isVisible(),true)
+ assert.equal(await sidebarNews.getByText('Welcome to bobblab! Here is the full announcement.',{exact:true}).isVisible(),true)
  assert.equal(await sidebarNews.getByText('Bring a poem.',{exact:true}).count(),0)
  assert.deepEqual(await sidebarNews.locator('.hub-event-meta').allTextContents(),['1 Jan · 10 am','2 Jan · 11 am'])
  assert.equal(await evalPage(student,()=>getComputedStyle(document.querySelector('.ss-news')).backgroundColor),'rgba(0, 0, 0, 0)')
@@ -312,8 +312,8 @@ try{
  assert.equal(await evalPage(student,()=>lifetimeParagraphPoints()),340)
  await poll(student,()=>document.querySelector('.ss-brand .brand-wordmark')?.naturalWidth===768)
  await student.locator('.ss-brand .brand-wordmark').waitFor()
- assert.equal(await student.locator('.ss-brand .brand-wordmark').getAttribute('src'),'/assets/scribblab-brand-v3.png')
- assert.equal(await student.locator('.ss-brand .brand-wordmark').getAttribute('alt'),'scribblab — Imaginations running wild.')
+ assert.equal(await student.locator('.ss-brand .brand-wordmark').getAttribute('src'),'/assets/bobblab-brand-v1.png')
+ assert.equal(await student.locator('.ss-brand .brand-wordmark').getAttribute('alt'),'bobblab — Imaginations running wild.')
  assert.equal(await student.locator('.ss-brand .ss-brand-tagline').count(),0)
  assert.equal(await student.locator('.ss-profile-level').count(),0)
  // Keep the full-height sidebar; only the menu typography and outline icons change.
@@ -326,8 +326,8 @@ try{
  await student.setViewportSize({width:390,height:844})
  await student.locator('.ss-mobile-brand .brand-wordmark').waitFor()
  await poll(student,()=>document.querySelector('.ss-mobile-brand .brand-wordmark')?.naturalWidth===768)
- assert.equal(await student.locator('.ss-mobile-brand .brand-wordmark').getAttribute('src'),'/assets/scribblab-brand-v3.png')
- assert.equal(await student.locator('.ss-mobile-brand .brand-wordmark').getAttribute('alt'),'scribblab — Imaginations running wild.')
+ assert.equal(await student.locator('.ss-mobile-brand .brand-wordmark').getAttribute('src'),'/assets/bobblab-brand-v1.png')
+ assert.equal(await student.locator('.ss-mobile-brand .brand-wordmark').getAttribute('alt'),'bobblab — Imaginations running wild.')
  assert.equal(await student.locator('.ss-mobile-brand .ss-brand-tagline').count(),0)
  await student.getByRole('button',{name:'Paragraphs',exact:true}).click()
  await student.locator('#practice-level').selectOption('4')
@@ -577,7 +577,7 @@ try{
  monitor(admin,'admin')
  await login(admin,'admin','local-test-admin')
  await admin.locator('header .app-brand .brand-wordmark').waitFor()
- assert.equal(await admin.locator('header .app-brand .brand-wordmark').getAttribute('src'),'/assets/scribblab-brand-v3.png')
+ assert.equal(await admin.locator('header .app-brand .brand-wordmark').getAttribute('src'),'/assets/bobblab-brand-v1.png')
  await poll(admin,()=>document.querySelector('header .app-brand .brand-wordmark')?.naturalWidth===768)
  assert.equal(await evalPage(admin,()=>getComputedStyle(document.querySelector('header')).backgroundColor),'rgb(8, 43, 100)')
  const weeklyCard=admin.locator('.overview-cards button').filter({hasText:'Weekly challenges submitted'})
