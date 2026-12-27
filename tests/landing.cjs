@@ -39,7 +39,12 @@ calls.radial=0;calls.fill=0;lampStops=[];paint(ctx,clean,true);assert.equal(call
 assert.deepEqual(lampStops,steadyLamp,'Lamp intensity is constant, even with reduced motion')
 const root=path.join(__dirname,'..'),landing=fs.readFileSync(path.join(root,'backend/landing.html'),'utf8')
 assert.match(landing,/href="\/\?account=1&amp;mode=join"/)
-assert.match(landing,/href="\/\?account=1"/)
+assert.match(landing,/href="\/\?account=1&amp;mode=forgot"/)
+assert.match(landing,/<form class="landing-login" method="post" action="\/api\/login">/)
+assert.match(landing,/name="username"[^>]*autocomplete="username"/)
+assert.match(landing,/name="password"[^>]*autocomplete="current-password"/)
+assert.match(landing,/type="button" aria-label="Show password"/)
+assert.match(landing,/role="status" aria-live="polite"/)
 assert.match(landing,/prefers-reduced-motion/)
 assert.match(landing,/touch-action:none/)
 assert.match(landing,/\.lab-scene\{[^}]*filter:brightness\(\.77\)/)
@@ -50,6 +55,31 @@ for(const kind of ['activate','reset']){
  vm.runInNewContext(legacy,{location:{hash,replace:u=>{target=u}}})
  assert.equal(target,'/?account=1'+hash)
 }
+// Exercise the inline form handler without a browser, including real endpoint wiring,
+// duplicate submit protection, password visibility, and safe plain-text status output.
+async function checkLogin(){
+ const scripts=[...landing.matchAll(/<script>(.*?)<\/script>/gs)],script=scripts[1][1]
+ const handlers={},attrs={},pw={value:'Test-password-123',type:'password'},name={value:'Sample Writer'}
+ const toggle={addEventListener:(event,fn)=>handlers.toggle=fn,setAttribute:(k,v)=>attrs[k]=v},submit={},status={dataset:{}},resend={hidden:true}
+ const form={elements:{username:name,password:pw},querySelector:s=>s==='.password-toggle'?toggle:submit,addEventListener:(event,fn)=>handlers.submit=fn}
+ let response={ok:false,json:async()=>({error:'Check your username and password.',code:'invalid'})},calls=[],redirect=''
+ const context={document:{querySelector:s=>s==='.landing-login'?form:s==='.resend-activation'?resend:status},location:{replace:u=>{redirect=u}},fetch:async(url,options)=>{calls.push({url,options});return response}}
+ vm.runInNewContext(script,context)
+ handlers.toggle();assert.equal(pw.type,'text');assert.equal(attrs['aria-pressed'],'true')
+ const event={preventDefault(){}}
+ const pending=handlers.submit(event);assert.equal(submit.disabled,true);await handlers.submit(event);await pending
+ assert.equal(calls.length,1);assert.equal(calls[0].url,'/api/login');assert.equal(calls[0].options.method,'POST')
+ assert.deepEqual(JSON.parse(calls[0].options.body),{username:name.value,password:pw.value})
+ assert.equal(pw.type,'password');assert.equal(attrs['aria-pressed'],'false');assert.equal(status.textContent,'Check your username and password.');assert.equal(submit.disabled,false);assert.equal(redirect,'')
+ response={ok:false,json:async()=>({error:'Your account has been paused. Please contact Admin.',code:'account_paused'})}
+ await handlers.submit(event);assert.equal(status.dataset.kind,'account_paused');assert.equal(redirect,'')
+ response={ok:false,json:async()=>({error:'Please wait for Admin to approve your account.',code:'account_pending'})}
+ await handlers.submit(event);assert.equal(status.dataset.kind,'account_pending');assert.equal(resend.hidden,false)
+ context.fetch=async()=>{throw Error('offline')};await handlers.submit(event);assert.equal(status.textContent,'Connection failed. Please try again.');assert.equal(submit.disabled,false);assert.equal(resend.hidden,true)
+ context.fetch=async()=>({ok:true,json:async()=>({})});await handlers.submit(event);assert.equal(redirect,'/')
+ console.log('Front-page login: existing JSON endpoint, duplicate submission, password masking, paused/pending/invalid errors, connection failure and successful redirect passed.')
+}
+checkLogin().catch(error=>{console.error(error);process.exitCode=1})
 // All public/account/dashboard brand surfaces share the same transparent logo.
 for(const name of ['backend/landing.html','backend/login.html','backend/community.js','index.html']){
  const source=fs.readFileSync(path.join(root,name),'utf8')
