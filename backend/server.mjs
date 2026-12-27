@@ -1,6 +1,7 @@
 import http from 'node:http'
 import {isIP} from 'node:net'
 import {createPublicAssets} from './public-assets.mjs'
+import {createRosterSync} from './roster-sync.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { randomBytes, createHash, scrypt, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
@@ -287,6 +288,7 @@ function reportParagraphs(state,registered,at=now(),mail=false){
   return [{band:b,genre:k%4,set:Math.floor(k/4),total,done,checked,first,points,events}]
  }))
 }
+const rosterSync=createRosterSync()
 // An actionable queue count, not a count of accounts awaiting email activation.
 function adminWaitingCounts(){
  const challenges=sql("SELECT count(*) n FROM challenge_work w JOIN challenges c ON c.id=w.challenge WHERE w.submitted IS NOT NULL AND w.returned_at IS NULL AND w.archived=0").get().n
@@ -375,16 +377,6 @@ function report(summary=false,uid=null,at=now(),mail=false){
  })
 }
 
-// The timestamp of a presence ping alone doesn't change anything displayed.
-// Keep all other fields (including dated practice events) in the fingerprint.
-function rosterVersion(roster,groups){
- return hash(JSON.stringify([groups,roster.map(p=>{
-  const {activity,...rest}=p
-  if(!activity)return {...rest,activity:null}
-  const {at,...status}=activity
-  return {...rest,activity:status}
- })]))
-}
 const community=createCommunity(db,{clock:now,report:(uid,at)=>report(true,uid,at,true)[0],cutover:weeklyCutover,avatar:avatars.get,publicAlias:studio.publicAlias})
 const badges=createBadges(db)
 const enrichedWeeklyReport=(p,at,offset,prepared=community.prepareEnrichment(p,at),weeks)=>community.enrich(p,weeklyReport(p,bankNames,at,offset,weeklyCutover,weeks),at,prepared)
@@ -552,7 +544,7 @@ const server=http.createServer(async(req,res)=>{
    if(!admin&&!active)return reply(publicLandingPage,200,true)
    if(active)user=getUser(user.id)
    const info=admin?{admin:true,owner,adminName:teacher?.name||'Admin',adminTeacherId:teacher?.id||0,groups:visibleGroups(),roster:report(true),waiting:adminWaitingCounts(),ready:mailReady,...(owner?{backup:backupStatus()}:{})}:{name:user.name,band:Math.floor((user.year-3)/2),uid:user.id,avatar:avatars.get(user.id),state:JSON.parse(user.state),progressDelta:1,grading:1,rev:user.revision,lastSaveId:sql('SELECT save_id FROM save_receipts WHERE student=? AND revision=?').get(user.id,user.revision)?.save_id||null}
-   if(admin)info.rosterVersion=rosterVersion(info.roster,info.groups)
+   if(admin)info.rosterVersion=rosterSync.version(info.roster,info.groups,owner?'owner':'teacher')
    info.packs=JSON.parse(setting('packs')||'[]')
    return reply(applicationPage.replace('<script>',()=>'<script>window.LAB='+safe(info)+';'),200,true)
   }
@@ -644,11 +636,7 @@ const server=http.createServer(async(req,res)=>{
   if(path==='/api/roster'){
    check(admin,'Teacher access required',403)
    const roster=report(b.summary===true),groups=visibleGroups(),waiting=adminWaitingCounts()
-   if(b.summary===true){
-    const version=rosterVersion(roster,groups)
-    if(b.known===version)return reply({unchanged:true,rosterVersion:version,groups,waiting})
-    return reply({roster,groups,waiting,rosterVersion:version})
-   }
+   if(b.summary===true)return reply(rosterSync.update(roster,groups,waiting,{known:b.known,delta:b.delta===true,scope:owner?'owner':'teacher'}))
    return reply({roster,groups,waiting})
   }
   if(path==='/api/avatar'){

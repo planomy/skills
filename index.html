@@ -1491,7 +1491,7 @@ function updateProfile(id,key,value){
   teacherView()
 }
 let page=0,filterBy='All students',period=7,selected=null,reportBand='All levels',reportSet='All sets',resultsTab='skills',activityTab='skills',paragraphScope='period',paragraphReportBand='All levels'
-let classFilter='all',groupTeachers=[],groupBusy=false,groupError='',teacherInvite=null
+let classFilter='all',groupTeachers=[],groupBusy=false,groupError='',teacherInvite=null,rosterEpoch=0
 const classMatches=p=>classFilter==='all'||Number(p.classId||0)===Number(classFilter)
 const classMatchesUid=uid=>classMatches(roster.find(p=>p.uid===uid)||{})
 function classFilterMenu(){
@@ -1510,7 +1510,7 @@ function classAssignment(p){
 }
 async function groupAdmin(action,attrs={}){
  if(groupBusy)return
- groupBusy=true;groupError=''
+ groupBusy=true;groupError='';rosterEpoch++
  try{
   const result=await request('admin-groups',{action,...attrs})
   live.groups=result.classes;groupTeachers=result.teachers||[]
@@ -2059,20 +2059,46 @@ async function sendPresence(){
  presenceBusy=true
  try{const data=await request('presence',{screen,band:bandNumber,skill:skill>=-2&&skill<35?skill:-1,set:playing?practiceSet(run):undefined,genre:paragraph?paragraphGenre:undefined,done:paragraph?paragraph.locked.filter(Boolean).length:playing?run.rows.filter(r=>r.done).length:0,total:paragraph?paragraph.locked.length:playing?run.rows.length:0});applyPublicationUnread(data.publicationUnread)}catch{}finally{presenceBusy=false}
 }
+// Apply the server's version-bound roster change atomically. Never modify the
+// current roster until the whole patch is validated; a missed version prompts
+// a complete reload on the next poll.
+function mergeRosterDelta(current,patch,base){
+ if(!patch||patch.base!==base||!Array.isArray(patch.order)||!Array.isArray(patch.rows)||!Array.isArray(patch.metadata))return null
+ const validUid=uid=>Number.isSafeInteger(uid)&&uid>0
+ const map=new Map(current.map(p=>[p.uid,p])),seen=new Set()
+ const order=new Set(patch.order)
+ if(order.size!==patch.order.length||patch.order.some(uid=>!validUid(uid)))return null
+ for(const p of patch.rows){
+  if(!p||!validUid(p.uid)||!order.has(p.uid)||seen.has(p.uid)||!Array.isArray(p.rounds)||!Array.isArray(p.paragraphs))return null
+  seen.add(p.uid);map.set(p.uid,p)
+ }
+ for(const p of patch.metadata){
+  if(!p||!validUid(p.uid)||!order.has(p.uid)||seen.has(p.uid)||!map.has(p.uid))return null
+  if(['id','rounds','paragraphs','lastDay'].some(key=>Object.hasOwn(p,key)))return null
+  seen.add(p.uid)
+  const {rounds,paragraphs,lastDay}=map.get(p.uid)
+  map.set(p.uid,{...p,rounds,paragraphs,lastDay})
+ }
+ if(patch.order.some(uid=>!map.has(uid)))return null
+ return patch.order.map((uid,id)=>{const p=map.get(uid);return p.id===id?p:{...p,id}})
+}
 async function refreshRoster(){
- if(!live?.admin||mode!=='admin'||page>=3||selected!==null||document.hidden||rosterBusy)return
+ if(!live?.admin||mode!=='admin'||page>=3||selected!==null||document.hidden||rosterBusy||groupBusy)return
  rosterBusy=true
- const viewPage=page,viewTab=resultsTab
+ const viewPage=page,viewTab=resultsTab,base=live.rosterVersion,epoch=rosterEpoch
  try{
-  const data=await request('roster',{summary:true,known:live.rosterVersion})
-  if(mode!=='admin'||page>=3||selected!==null||page!==viewPage||(page===2&&resultsTab!==viewTab))return
+  const data=await request('roster',{summary:true,known:base,delta:true})
+  if(mode!=='admin'||page>=3||selected!==null||page!==viewPage||(page===2&&resultsTab!==viewTab)||groupBusy||epoch!==rosterEpoch||live.rosterVersion!==base)return
   if(data.unchanged===true)return
-  if(!Array.isArray(data.roster))return
+  const nextRoster=Array.isArray(data.roster)?data.roster:mergeRosterDelta(roster,data.rosterDelta,base)
+  if(!nextRoster){live.rosterVersion=null;return}
+  // Metadata-only changes leave the same derived rounds and positional IDs.
+  const roundsChanged=nextRoster.length!==roster.length||nextRoster.some((p,i)=>p.uid!==roster[i]?.uid||p.rounds!==roster[i]?.rounds)
   live.rosterVersion=data.rosterVersion||null
   const input=m.querySelector('input[aria-label="Find a student"],input[aria-label="Find a skill"]')
   const value=input?.value||'',focused=document.activeElement===input
-  roster.splice(0,roster.length,...data.roster);if(data.groups)live.groups=data.groups
-  allRounds=roster.flatMap(p=>p.rounds.map(r=>({...r,student:p.id})))
+  roster.splice(0,roster.length,...nextRoster);if(data.groups)live.groups=data.groups
+  if(roundsChanged)allRounds=roster.flatMap(p=>p.rounds.map(r=>({...r,student:p.id})))
   teacherView()
   const next=m.querySelector('input[aria-label="Find a student"],input[aria-label="Find a skill"]')
   if(next){next.value=value;searchRows(value);if(focused)next.focus({preventScroll:true})}

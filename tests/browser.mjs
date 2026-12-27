@@ -544,8 +544,22 @@ try{
  const tv1=groupState.classes.find(x=>x.name==='TV1')
  assert(tv1)
  const uid=groupState.roster.find(x=>x.name==='Sample Browser').uid
+ const assignedClass=groupState.classes.find(x=>!x.archived&&x.id!==groupState.roster.find(p=>p.uid===uid).classId)
+ assert(assignedClass)
+ const classRefresh=admin.waitForResponse(async response=>{
+  if(!response.url().endsWith('/api/roster')||response.status()!==200)return false
+  const data=await response.json(),patch=data.rosterDelta
+  return !!patch&&[...patch.metadata,...patch.rows].some(p=>p.uid===uid&&p.classId===assignedClass.id)
+ },{timeout:25000})
+ groupState=await adminApi({action:'assign',uid,classId:assignedClass.id})
+ assert.equal(groupState.roster.find(x=>x.uid===uid).classId,assignedClass.id)
+ await teacherMenu.getByRole('button',{name:'Students',exact:true}).click()
+ await classRefresh
+ await poll(admin,({uid,classId})=>roster.find(p=>p.uid===uid)?.classId===classId,{uid,classId:assignedClass.id})
+ assert.equal(await admin.getByLabel('Class for Sample Browser',{exact:true}).inputValue(),String(assignedClass.id))
  groupState=await adminApi({action:'assign',uid,classId:tv1.id})
  assert.equal(groupState.roster.find(x=>x.uid===uid).classId,tv1.id)
+ console.log('Chromium incremental roster refresh: class assignment updates the existing student list without reloading the page.')
  await adminApi({action:'teacher-create',name:'Second Teacher',username:'Mr P',email:'second@example.invalid'})
  await teacherMenu.getByRole('button',{name:'Teachers',exact:true}).click()
  await admin.getByRole('row').filter({hasText:'Second Teacher'}).getByRole('button',{name:'Password setup link',exact:true}).click()
