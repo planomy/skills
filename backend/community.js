@@ -91,9 +91,9 @@ async function hubLoadPublications(){
   hubLibrary.works=data.works.filter(w=>Number.isSafeInteger(w.id)&&w.id>0&&studioGenres.includes(w.genre)&&studioThemes.some(t=>t[0]===w.theme)).slice(0,4).map(w=>({...w,symbol:studioThemes.find(t=>t[0]===w.theme)?.[2]||'✦'}));
   hubSelectExemplars(4-hubLibrary.works.length)
  }catch{if(seq===hubLibrary.seq)hubLibrary.error=true}
- finally{if(seq===hubLibrary.seq){hubLibrary.loading=false;if(mode==='hub'){const shelf=document.getElementById('hub-publications');if(shelf){shelf.outerHTML=hubPublications();hubStartPromptRotation()}}}}
+ finally{if(seq===hubLibrary.seq){hubLibrary.loading=false;if(mode==='hub'){const shelf=document.getElementById('hub-publications');if(shelf){shelf.outerHTML=hubPublications();if(!(typeof deskEnabled==='function'&&deskEnabled()))hubStartPromptRotation()}}if((typeof deskEnabled==='function'&&deskEnabled()))deskRefreshShelf()}}
 }
-function openHub(){hubStopPromptRotation();hubPromptIndex=0;hubLoadPublications();cwLoad('hub')}
+function openHub(){if((typeof deskEnabled==='function'&&deskEnabled()))return deskOpenHome();hubStopPromptRotation();hubPromptIndex=0;hubLoadPublications();cwLoad('hub')}
 function openWeeklyChallenge(){cw.original=null;cwLoad('challenge').then(cwAcknowledgeFeedback)}
 async function cwOpenReturned(id){cw.selected=id;cw.original=null;await cwLoad('challenge');await cwAcknowledgeFeedback()}
 async function cwAcknowledgeFeedback(){const t=cwTask(),r=t?.work?.returned;if(mode!=='challenge'||!r?.unread)return;try{const result=await cwApi('feedback-seen',{id:t.id,returnedAt:r.at});t.work=result.work;if(mode==='challenge'&&cw.selected===t.id)draw('challenge')}catch{}}
@@ -219,6 +219,14 @@ function studentShell(v){
  const pending=Number((cw.data?.tasks||[]).some(t=>t.current&&!t.work?.submitted));
  const notices=unread+pending;
  const first=String(live.name||'').trim().split(/\s+/)[0]||'Student';
+ if((typeof deskEnabled==='function'&&deskEnabled())){
+  deskShell(v,points,first,notices);
+  if(v==='discover')m.innerHTML=renderDiscover();
+  if(v==='studio')m.innerHTML=studioView();
+  if(v==='notifications')m.innerHTML=renderNotifications();
+  return
+ }
+ document.body.classList.remove('desk-enabled');
  const news=ssSidebarNews(cw.data?.posts||[]),signature=JSON.stringify([key,live.name,live.avatar,points,unread,pending,publicationUnread,news]);
  if(side.dataset.signature!==signature){
   const navScroll=side.querySelector('nav')?.scrollLeft||0;
@@ -230,7 +238,7 @@ function studentShell(v){
   if(active&&nav.scrollWidth>nav.clientWidth){const n=nav.getBoundingClientRect(),a=active.getBoundingClientRect();if(a.left<n.left)nav.scrollLeft+=a.left-n.left;else if(a.right>n.right)nav.scrollLeft+=a.right-n.right}
  }
  const portrait=live.avatar?avatarCanvas(live.avatar,'',192):cwE(ssInitials(live.name));
- document.querySelector('header').innerHTML='<div class=ss-header-title><span class=ss-mobile-brand><img class="brand-wordmark" src="/assets/scribblab-brand-v3.png" alt="scribblab — Imaginations running wild." width="768" height="256"></span><div class=ss-header-profile><button type=button class=ss-profile-avatar aria-label="Edit my avatar" onclick="ssNavigate(\'avatar\')">'+portrait+'</button><div class=ss-profile-info><strong title="'+cwE(live.name)+'">'+cwE(first)+'</strong><span class=ss-profile-points><span class=ss-points-coin aria-hidden=true>★</span> '+points.toLocaleString('en-AU')+' points</span></div></div></div><div class=ss-user>'+'<span id=save-status class=save-status role=status aria-live=polite></span>'+btn('Log out','logout()')+'</div>';
+ document.querySelector('header').innerHTML='<div class=ss-header-title><span class=ss-mobile-brand><img class="brand-wordmark" src="/assets/scribblab-brand-v3.png" alt="scribblab — Imaginations running wild." width="768" height="256"></span><div class=ss-header-profile><button type=button class=ss-profile-avatar aria-label="Edit my avatar" onclick="ssNavigate(\'avatar\')">'+portrait+'</button><div class=ss-profile-info><strong title="'+cwE(live.name)+'">'+cwE(first)+'</strong><span class=ss-profile-points><span class=ss-points-coin aria-hidden=true>★</span> '+points.toLocaleString('en-AU')+' points</span></div></div></div><div class=ss-user>'+'<span id=save-status class=save-status role=status aria-live=polite></span>'+btn('Try writing desk','deskSetEnabled(true)')+btn('Log out','logout()')+'</div>';
  if(v==='discover')m.innerHTML=renderDiscover();
  if(v==='studio')m.innerHTML=studioView();
  if(v==='notifications')m.innerHTML=renderNotifications();

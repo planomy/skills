@@ -178,12 +178,15 @@ const publicAssets=createPublicAssets({
  '/backend/custom-mail.js':{type:'application/javascript',body:customMailScript},
  '/backend/landing.js':{type:'application/javascript',body:landingScript},
  '/backend/progress-delta.js':{type:'application/javascript',body:progressDeltaScript},
+ '/backend/desk.js':{type:'application/javascript',body:readFileSync('backend/desk.js','utf8')},
+ '/backend/desk.css':{type:'text/css',body:readFileSync('backend/desk.css','utf8')},
  ...Object.fromEntries(avatarAssets)
 })
 const applicationPage=publicAssets.versionPage(app),publicLandingPage=publicAssets.versionPage(landingPage)
 const gradingBank=createGradingBank(app,sets,secondSets)
 const certificateArtwork=readFileSync('backend/certificate-navy-gold-v1.png')
 const brandingAssets=new Map([
+ ...['midnight','treehouse','observatory','quill','tea'].map(key=>['/assets/desk-'+key+'-v1.webp',{type:'image/webp',bytes:readFileSync('backend/desk-'+key+'-v1.webp')}]),
  ...['mystery','fantasy','adventure','science','mixed'].map(key=>['/assets/writing-covers-'+key+'-v1.webp',{type:'image/webp',bytes:readFileSync('backend/writing-covers-'+key+'-v1.webp')}]),
  ...['midnight-express','last-guardian','map-of-nowhere','school-without-bells','robot-who-hated-tidying','small-things','seventh-door','postcard-from-mars'].map(key=>['/assets/exemplar-'+key+'-v1.webp',{type:'image/webp',bytes:readFileSync('backend/exemplar-'+key+'-v1.webp')}]),
  ['/assets/challenge-fallback-v1.webp',{type:'image/webp',bytes:readFileSync('backend/challenge-fallback-v1.webp')}],
