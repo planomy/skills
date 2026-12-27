@@ -186,7 +186,7 @@ const applicationPage=publicAssets.versionPage(app),publicLandingPage=publicAsse
 const gradingBank=createGradingBank(app,sets,secondSets)
 const certificateArtwork=readFileSync('backend/certificate-navy-gold-v1.png')
 const brandingAssets=new Map([
- ...['midnight','treehouse','observatory','quill','tea'].map(key=>['/assets/desk-'+key+'-v1.webp',{type:'image/webp',bytes:readFileSync('backend/desk-'+key+'-v1.webp')}]),
+ ...['midnight','treehouse','observatory','underwater','skyship','conservatory','quill','tea'].map(key=>['/assets/desk-'+key+'-v1.webp',{type:'image/webp',bytes:readFileSync('backend/desk-'+key+'-v1.webp')}]),
  ...['mystery','fantasy','adventure','science','mixed'].map(key=>['/assets/writing-covers-'+key+'-v1.webp',{type:'image/webp',bytes:readFileSync('backend/writing-covers-'+key+'-v1.webp')}]),
  ...['midnight-express','last-guardian','map-of-nowhere','school-without-bells','robot-who-hated-tidying','small-things','seventh-door','postcard-from-mars'].map(key=>['/assets/exemplar-'+key+'-v1.webp',{type:'image/webp',bytes:readFileSync('backend/exemplar-'+key+'-v1.webp')}]),
  ['/assets/challenge-fallback-v1.webp',{type:'image/webp',bytes:readFileSync('backend/challenge-fallback-v1.webp')}],

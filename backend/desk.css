@@ -6,6 +6,9 @@ body.student-shell.desk-enabled{
 }
 body.student-shell.desk-enabled[data-desk-room="treehouse"]{--desk-art:url('/assets/desk-treehouse-v1.webp');--desk-glass:#082f27ed;--desk-accent:#b7ebbd}
 body.student-shell.desk-enabled[data-desk-room="observatory"]{--desk-art:url('/assets/desk-observatory-v1.webp');--desk-glass:#201939ed;--desk-accent:#e3cbff}
+body.student-shell.desk-enabled[data-desk-room="underwater"]{--desk-art:url('/assets/desk-underwater-v1.webp');--desk-glass:#062a38ed;--desk-accent:#9debe5}
+body.student-shell.desk-enabled[data-desk-room="skyship"]{--desk-art:url('/assets/desk-skyship-v1.webp');--desk-glass:#23263ced;--desk-accent:#ffe0ad}
+body.student-shell.desk-enabled[data-desk-room="conservatory"]{--desk-art:url('/assets/desk-conservatory-v1.webp');--desk-glass:#16332bed;--desk-accent:#d0ecc0}
 body.student-shell.desk-enabled::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(#02071845,transparent 25%,transparent 75%,#02081770),var(--desk-art) center/cover no-repeat;transition:opacity .45s;pointer-events:none}
 body.student-shell.desk-enabled.desk-writing-view{grid-template-areas:"head head" "side side" "main rail" "shelf shelf"}
 body.student-shell.desk-enabled>header,body.student-shell.desk-enabled #student-shell-nav{position:relative;top:auto;z-index:5;grid-area:head;min-width:0;padding:0;background:none;border:0;box-shadow:none;align-self:center;color:#fff7e7}
@@ -400,3 +403,27 @@ body.desk-enabled .desk-reader-close{margin-left:3px}
  body.desk-enabled .desk-reader-toolbar{gap:5px}
  body.desk-enabled .desk-reader-toolbar>button:first-child{font-size:11px;padding:6px}
 }
+
+/* Six collectible retreats: full artwork previews with earned milestone details. */
+body.desk-enabled dialog:has(.desk-room-grid){width:min(930px,94vw);max-width:none;max-height:calc(100dvh - 48px);overflow:auto;text-align:left}
+body.desk-enabled .desk-room-panel{display:grid;gap:12px}
+body.desk-enabled .desk-room-summary{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;color:#294763;font-size:13px}
+body.desk-enabled .desk-room-summary span{color:#5c6870}
+body.desk-enabled .desk-room-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+body.desk-enabled .desk-room-card{grid-template-rows:auto auto auto 1fr auto auto;gap:5px;padding:8px;align-items:start}
+body.desk-enabled .desk-room-card.unlocked{border-color:#c6a55f;background:#fff9ed}
+body.desk-enabled .desk-room-card.locked{background:#f1f2f1;border-color:#c6cdd0}
+body.desk-enabled .desk-room-art{position:relative;overflow:hidden;border-radius:6px}
+body.desk-enabled .desk-room-art img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;max-height:none}
+body.desk-enabled .desk-room-card.locked img{filter:brightness(.75) saturate(.8)}
+body.desk-enabled .desk-room-state{position:absolute;bottom:7px;left:7px;padding:4px 8px;border-radius:12px;background:#071c2cdb;color:#fff;font-size:11px;font-weight:650}
+body.desk-enabled .desk-room-card.unlocked .desk-room-state{background:#f4d995;color:#293c3f}
+body.desk-enabled .desk-room-card h3{font-size:19px;line-height:1.1;color:#18374c}
+body.desk-enabled .desk-room-card .desk-room-achievement{font-weight:700;color:#866022}
+body.desk-enabled .desk-room-progress{height:5px;border-radius:5px;background:#d8dfe1;overflow:hidden;align-self:end}
+body.desk-enabled .desk-room-progress span{display:block;height:100%;background:#b58b3f;border-radius:5px}
+body.desk-enabled .desk-room-card button{grid-row:6;width:100%;align-self:end}
+body.desk-enabled .desk-room-card.locked button{background:#e1e6e7;color:#677780;border:1px solid #c9d1d5;opacity:1}
+@media(max-width:700px){body.desk-enabled .desk-room-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){body.desk-enabled .desk-room-grid{grid-template-columns:1fr}}
+@media(min-width:1440px){body.desk-enabled .desk-books{--desk-gap:8px}}

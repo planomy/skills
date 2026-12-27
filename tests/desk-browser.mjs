@@ -66,7 +66,7 @@ try{
  await page.waitForFunction(first=>document.querySelector('#desk-shelf .desk-book')?.getAttribute('aria-label')!==first,firstBook)
  assert.equal(await page.locator('#desk-shelf .desk-book').count(),8)
  await page.locator('#desk-room-button').click()
- assert.equal(await page.locator('.desk-room-card').count(),3)
+ assert.equal(await page.locator('.desk-room-card').count(),6)
  assert.equal(await page.locator('.desk-room-card').nth(1).getByRole('button').isDisabled(),true)
  await page.getByRole('button',{name:'Close',exact:true}).click()
  const newBody='The door creaked in the gale. I twisted the cold brass knob and stepped into a glowing world of silver trees.'

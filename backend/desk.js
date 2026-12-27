@@ -3,7 +3,10 @@
 const deskRooms=[
  {key:'midnight',name:'Midnight Study',goal:0,label:'Your first room'},
  {key:'treehouse',name:'Treehouse',goal:10,label:'skill rounds completed'},
- {key:'observatory',name:'Observatory',goal:5,label:'paragraphs completed'}
+ {key:'observatory',name:'Observatory',goal:5,label:'paragraphs completed'},
+ {key:'underwater',name:'Underwater Library',goal:10,label:'paragraphs completed',track:'paragraph',badge:'paragraphs-10',achievement:'Paragraph Builder'},
+ {key:'skyship',name:'Skyship Cabin',goal:500,label:'skill answers completed',track:'practice',badge:'answers-500',achievement:'Seasoned Writer'},
+ {key:'conservatory',name:'Enchanted Conservatory',goal:4,label:'weeks in your best writing streak',track:'flame',badge:'streak-4',achievement:'Steady Writer'}
 ];
 let deskOn=false;
 try{
@@ -14,6 +17,7 @@ try{
 const deskEnabled=()=>deskOn&&!!live&&!live.admin;
 let deskRoom='midnight',deskOwner=null,deskShelfTimer=null,deskShelfSignature='',deskOpening=0;
 let deskProjectFilter='all',deskPressOffset=0,deskShelfAnimating=false,deskToolsOpen=false,deskReaderQueue=null;
+let deskRoomBadges=null,deskRoomBadgesLoading=false,deskRoomBadgesError=false;
 let deskProjects=[],deskProjectsLoading=false,deskProjectsError='',deskProjectsSeq=0;
 let deskChallengeOpen=false,deskChallengeClosing=false,deskProjectBusy=false,deskManuscriptScroll=0;
 function deskProgress(){
@@ -22,19 +26,49 @@ function deskProgress(){
   for(const r of Object.values(level.rounds||{}))rounds+=Number(r?.count)||0;
   for(const r of Object.values(level.paragraphs||{}))if(r.locked?.length&&r.locked.every(Boolean))paragraphs++;
  }
- return [0,rounds,paragraphs]
+ return [0,rounds,paragraphs,...deskRooms.slice(3).map(r=>Number(deskRoomBadges?.find(t=>t.key===r.track)?.progress)||0)]
 }
-function deskRoomAvailable(i){return (deskProgress()[i]||0)>=deskRooms[i].goal}
-function deskApplyRoom(){
+function deskRoomAvailable(i,progress=deskProgress()){
+ const room=deskRooms[i];if(!room)return false;
+ return room.badge?!!deskRoomBadges?.find(t=>t.key===room.track)?.milestones?.some(m=>m.key===room.badge&&m.earned):(progress[i]||0)>=room.goal
+}
+async function deskLoadRoomBadges(){
+ if(!deskEnabled()||deskRoomBadgesLoading)return;
+ const owner=live.uid;
+ deskRoomBadgesLoading=true;deskRoomBadgesError=false;
+ try{
+  while(typeof saving!=='undefined'&&saving)await saving;
+  if(!deskEnabled()||live.uid!==owner||deskOwner!==owner)return;
+  const data=await request('achievements');
+  if(!deskEnabled()||live.uid!==owner||deskOwner!==owner)return;
+  if(!Array.isArray(data.badgeTracks))throw Error('Room achievements unavailable');
+  deskRoomBadges=data.badgeTracks
+ }catch{if(deskOwner===owner)deskRoomBadgesError=true}
+ finally{
+  if(deskOwner===owner){
+   deskRoomBadgesLoading=false;
+   if(deskEnabled()&&live.uid===owner){
+    deskApplyRoom(false);
+    const grid=document.querySelector('dialog[open] .desk-room-grid');
+    if(grid)grid.parentElement.innerHTML=deskRoomsHTML()
+   }
+  }
+ }
+}
+function deskApplyRoom(loadBadges=true){
  if(deskOwner!==live.uid){
-  deskOwner=live.uid;deskRoom='midnight';deskProjects=[];deskProjectFilter='all';deskPressOffset=0;deskToolsOpen=false;deskReaderQueue=null;deskProjectsSeq++;deskProjectsLoading=false;deskProjectsError='';
+  deskOwner=live.uid;deskRoom='midnight';deskRoomBadges=null;deskRoomBadgesLoading=false;deskRoomBadgesError=false;deskProjects=[];deskProjectFilter='all';deskPressOffset=0;deskToolsOpen=false;deskReaderQueue=null;deskProjectsSeq++;deskProjectsLoading=false;deskProjectsError='';
   try{deskRoom=localStorage.getItem('scribblab-room:'+deskOwner)||'midnight'}catch{}
  }
- const i=deskRooms.findIndex(r=>r.key===deskRoom);
- if(i<0||!deskRoomAvailable(i))deskRoom='midnight';
- document.body.dataset.deskRoom=deskRoom;
- const room=deskRooms.find(r=>r.key===deskRoom),b=document.getElementById('desk-room-button');
- if(b)b.innerHTML=ssIcon('hub')+'<span>My rooms</span><small>'+cwE(room.name)+'</small>'
+ const i=deskRooms.findIndex(r=>r.key===deskRoom),preferred=deskRooms[i];
+ // A saved milestone room can be restored only after the server confirms its
+ // permanent badge. Keep the preference intact while loading or on errors.
+ if(!preferred||(!preferred.badge&&!deskRoomAvailable(i)))deskRoom='midnight';
+ const room=deskRoomAvailable(i)?preferred:deskRooms[0];
+ document.body.dataset.deskRoom=room.key;
+ const b=document.getElementById('desk-room-button');
+ if(b)b.innerHTML=ssIcon('hub')+'<span>My rooms</span><small>'+cwE(room.name)+'</small>';
+ if(loadBadges&&preferred?.badge&&!deskRoomBadges&&!deskRoomBadgesLoading&&!deskRoomBadgesError)deskLoadRoomBadges()
 }
 function deskChooseRoom(i){
  if(!deskEnabled()||!deskRooms[i]||!deskRoomAvailable(i))return;
@@ -42,13 +76,20 @@ function deskChooseRoom(i){
  try{localStorage.setItem('scribblab-room:'+live.uid,deskRoom)}catch{}
  deskApplyRoom();document.querySelector('dialog')?.close()
 }
+function deskRoomsHTML(){
+ const progress=deskProgress(),unlockedCount=deskRooms.filter((r,i)=>deskRoomAvailable(i,progress)).length;
+ return '<div class=desk-room-summary><strong>'+unlockedCount+' of '+deskRooms.length+' rooms unlocked</strong><span>Keep practising to discover new writing retreats.</span></div><div class=desk-room-grid>'+deskRooms.map((r,i)=>{
+  const unlocked=deskRoomAvailable(i,progress),current=document.body.dataset.deskRoom===r.key,
+   pending=r.badge&&!deskRoomBadges,
+   completed=unlocked?r.goal:Math.min(progress[i],r.goal);
+  const status=i===0?'Ready to explore':pending?(deskRoomBadgesError?'Progress unavailable':'Checking achievement…'):completed+' of '+r.goal+' '+r.label;
+  return '<article class="desk-room-card'+(unlocked?' unlocked':' locked')+'"><div class=desk-room-art><img src="/assets/desk-'+r.key+'-v1.webp" alt="'+cwE(r.name)+'"><span class=desk-room-state>'+(current?'Current room':unlocked?'✓ Unlocked':'🔒 Locked')+'</span></div><h3>'+cwE(r.name)+'</h3>'+(r.achievement?'<small class=desk-room-achievement>'+cwE(r.achievement)+' badge</small>':'')+'<small>'+cwE(status)+'</small>'+(r.goal?'<div class=desk-room-progress role=progressbar aria-label="'+cwE(r.name)+' unlock progress" aria-valuemin=0 aria-valuemax='+r.goal+' '+(pending?'':'aria-valuenow='+completed)+'><span style="width:'+100*completed/r.goal+'%"></span></div>':'')+'<button type=button onclick="deskChooseRoom('+i+')" '+(!unlocked||current?'disabled':'')+'>'+(current?'Current room':unlocked?'Enter room':'Locked')+'</button></article>'
+ }).join('')+'</div>'+(deskRoomBadgesError?'<p class=desk-room-hint role=status>Could not refresh achievement progress. <button type=button onclick="deskLoadRoomBadges()">Retry</button></p>':'')
+}
 function deskShowRooms(){
  if(deskDismissMatching('.desk-room-grid'))return;
- const progress=deskProgress();
- cwModal('My rooms','<div class="desk-room-grid">'+deskRooms.map((r,i)=>{
-  const unlocked=deskRoomAvailable(i),current=deskRoom===r.key;
-  return '<article class="desk-room-card"><img src="/assets/desk-'+r.key+'-v1.webp" alt="'+cwE(r.name)+'"><h3>'+cwE(r.name)+'</h3><small>'+(i===0?'Ready to explore':Math.min(progress[i],r.goal)+' of '+r.goal+' '+r.label)+'</small><button type=button onclick="deskChooseRoom('+i+')" '+(!unlocked||current?'disabled':'')+'>'+(current?'Current room':unlocked?'Enter room':'Locked')+'</button></article>'
- }).join('')+'</div><p class=desk-room-hint>Complete Skills and Paragraphs to unlock more rooms.</p>');
+ cwModal('My rooms','<div class=desk-room-panel>'+deskRoomsHTML()+'</div>');
+ deskLoadRoomBadges()
 }
 async function deskSetEnabled(on){
  if(!live||live.admin)return;
@@ -305,7 +346,7 @@ function deskRailHTML(){
  return challenge+writer+badge
 }
 function deskShelfCapacity(){
- return matchMedia('(min-width:1200px)').matches?8:matchMedia('(min-width:1000px)').matches?6:matchMedia('(min-width:650px)').matches?4:2
+ return matchMedia('(min-width:1600px)').matches?10:matchMedia('(min-width:1440px)').matches?9:matchMedia('(min-width:1200px)').matches?8:matchMedia('(min-width:1000px)').matches?6:matchMedia('(min-width:650px)').matches?4:2
 }
 function deskShelfPool(){
  return [...hubLibrary.works.map(w=>({kind:'public',work:w})),...hubExemplars.map(w=>({kind:'sample',work:w}))]

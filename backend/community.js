@@ -92,7 +92,7 @@ async function hubLoadPublications(){
  const seq=++hubLibrary.seq;hubLibrary.works=[];hubLibrary.loading=true;hubLibrary.error=false;
  try{const expanded=typeof deskEnabled==='function'&&deskEnabled(),count=expanded?24:4;const data=await studioApi('latest',expanded?{limit:count}:{});if(seq!==hubLibrary.seq)return;
   hubLibrary.works=data.works.filter(w=>Number.isSafeInteger(w.id)&&w.id>0&&studioGenres.includes(w.genre)&&studioThemes.some(t=>t[0]===w.theme)).slice(0,count).map(w=>({...w,symbol:studioThemes.find(t=>t[0]===w.theme)?.[2]||'✦'}));
-  hubSelectExemplars(Math.max(0,(expanded?8:4)-hubLibrary.works.length))
+  hubSelectExemplars(Math.max(0,(expanded?10:4)-hubLibrary.works.length))
  }catch{if(seq===hubLibrary.seq)hubLibrary.error=true}
  finally{if(seq===hubLibrary.seq){hubLibrary.loading=false;if(mode==='hub'){const shelf=document.getElementById('hub-publications');if(shelf){shelf.outerHTML=hubPublications();if(!(typeof deskEnabled==='function'&&deskEnabled()))hubStartPromptRotation()}}if((typeof deskEnabled==='function'&&deskEnabled()))deskRefreshShelf()}}
 }

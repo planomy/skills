@@ -8,7 +8,7 @@ const context=vm.createContext({live:{uid:1,admin:false},location:{search:'?desk
 vm.runInContext(fs.readFileSync('backend/desk.js','utf8'),context)
 const run=s=>vm.runInContext(s,context)
 assert.equal(run('deskEnabled()'),true)
-assert.deepEqual(Array.from(run('deskProgress()')),[0,10,4])
+assert.deepEqual(Array.from(run('deskProgress()')),[0,10,4,0,0,0])
 assert.equal(run('deskRoomAvailable(0)'),true)
 assert.equal(run('deskRoomAvailable(1)'),true)
 assert.equal(run('deskRoomAvailable(2)'),false)
@@ -58,3 +58,42 @@ assert.equal(menus[1].open,false)
 menus[2].events.pointerenter({pointerType:'touch'})
 assert.equal(menus[2].open,false)
 console.log('Desk navigation opens and closes on mouse hover without changing touch disclosure.')
+
+context.live.uid=3;context.deskMediaWidth=1600
+context.matchMedia=q=>({matches:context.deskMediaWidth>=Number(q.match(/min-width:(\d+)px/)[1])})
+assert.equal(run('deskShelfCapacity()'),10)
+context.deskMediaWidth=1440
+assert.equal(run('deskShelfCapacity()'),9)
+context.deskMediaWidth=1366
+assert.equal(run('deskShelfCapacity()'),8)
+context.deskMediaWidth=390
+assert.equal(run('deskShelfCapacity()'),2)
+run('deskOn=true;deskApplyRoom(false)')
+assert.equal(run('deskRooms.length'),6)
+assert.equal(run('deskRoomAvailable(3)'),false)
+context.tracks=[
+ {key:'paragraph',progress:10,milestones:[{key:'paragraphs-10',earned:true}]},
+ {key:'practice',progress:499,milestones:[{key:'answers-500',earned:false}]},
+ {key:'flame',progress:4,milestones:[{key:'streak-4',earned:true}]}
+]
+run('deskRoomBadges=tracks')
+assert.equal(run('deskRoomAvailable(3)'),true)
+assert.equal(run('deskRoomAvailable(4)'),false)
+assert.equal(run('deskRoomAvailable(5)'),true)
+run('deskChooseRoom(3)')
+assert.equal(body.dataset.deskRoom,'underwater')
+run('deskChooseRoom(4)')
+assert.equal(body.dataset.deskRoom,'underwater')
+run('deskChooseRoom(5)')
+assert.equal(saved.get('scribblab-room:3'),'conservatory')
+run('live.uid=4;deskApplyRoom(false)')
+assert.equal(run('deskRoomAvailable(5)'),false)
+assert.equal(body.dataset.deskRoom,'midnight')
+run('live.uid=3;deskApplyRoom(false)')
+assert.equal(body.dataset.deskRoom,'midnight')
+assert.equal(run('deskRoom'),'conservatory')
+run('deskRoomBadges=tracks;deskApplyRoom(false)')
+assert.equal(body.dataset.deskRoom,'conservatory')
+assert.match(run('deskRoomsHTML()'),/Paragraph Builder badge/)
+assert.match(run('deskRoomsHTML()'),/5 of 6 rooms unlocked/)
+console.log('Expanded rooms use actual permanent achievements, isolate students, restore saved rooms, and adapt the shelf to viewport width.')
