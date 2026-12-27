@@ -102,7 +102,8 @@ try{
  assert.equal(await page.locator('#st-body').inputValue(),newBody)
  // Both real practice destinations remain reachable via the same top menu.
  const menu=page.locator('.desk-nav-slot .desk-menu').nth(2)
- await menu.locator('summary').click()
+ await menu.locator('summary').hover()
+ await menu.getByRole('button',{name:'Skills',exact:true}).waitFor({state:'visible'})
  await menu.getByRole('button',{name:'Skills',exact:true}).click()
  await page.locator('.skill-tile').first().waitFor()
  assert.equal(await page.locator('.skill-tile').count(),35)

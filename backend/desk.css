@@ -38,7 +38,6 @@ body.desk-enabled .desk-menu summary:hover{background:#ffffff20;color:white}
 body.desk-enabled .desk-menu.is-active summary:hover{background:var(--desk-accent);color:#102b42}
 body.desk-enabled .desk-dropdown{display:none;position:absolute;top:100%;left:0;min-width:185px;padding:6px;background:var(--desk-glass);border:1px solid var(--desk-edge);border-radius:12px;box-shadow:0 12px 30px #0009;text-align:left;z-index:20}
 body.desk-enabled .desk-menu[open] .desk-dropdown,body.desk-enabled .desk-profile[open] .desk-dropdown{display:grid;gap:4px}
-@media(hover:hover){body.desk-enabled .desk-menu:hover .desk-dropdown{display:grid;gap:4px}}
 body.desk-enabled .desk-profile .desk-dropdown{left:auto;right:0}
 body.desk-enabled .desk-dropdown button{width:100%;text-align:left;background:none;color:#fff7e7;border:0;border-radius:8px;padding:10px;font-weight:550;white-space:nowrap}
 body.desk-enabled .desk-dropdown button:hover{background:#ffffff19}

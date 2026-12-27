@@ -66,7 +66,34 @@ function deskShell(v,points,first,notices){
  side.dataset.signature='';
  side.innerHTML='';side.hidden=true;
  document.querySelector('.desk-nav-slot').innerHTML='<nav class=desk-nav aria-label="Student menu">'+groups.map(([name,icon,items])=>'<details class="desk-menu'+(name===key?' is-active':'')+'"><summary>'+ssIcon(icon)+' '+name+' <span aria-hidden=true>⌄</span></summary><div class=desk-dropdown>'+items.map(([label,destination])=>'<button type=button onclick="ssNavigate(\''+destination+'\')">'+cwE(label)+'</button>').join('')+'</div></details>').join('')+'</nav>';
+ deskBindHoverMenus(document.querySelector('.desk-nav-slot .desk-nav'));
  deskApplyRoom()
+}
+function deskBindHoverMenus(nav){
+ if(!nav)return;
+ const menus=[...nav.querySelectorAll('.desk-menu')];
+ const openMenu=menu=>{menus.forEach(other=>{if(other!==menu)other.open=false});menu.open=true};
+ for(const menu of menus){
+  const summary=menu.querySelector('summary');
+  let mouseInside=false;
+  menu.addEventListener('pointerenter',e=>{
+   if(e.pointerType!=='mouse')return;
+   mouseInside=true;openMenu(menu)
+  });
+  menu.addEventListener('pointerleave',e=>{
+   if(e.pointerType!=='mouse')return;
+   mouseInside=false;
+   // Keep a keyboard-focused menu usable if a mouse happens to pass over it.
+   if(!menu.contains(document.activeElement)||!document.activeElement?.matches(':focus-visible'))menu.open=false
+  });
+  summary.addEventListener('click',e=>{
+   // Hover already opened the disclosure. Do not let the subsequent mouse
+   // click close it; keyboard activation and touch retain native toggling.
+   if(mouseInside&&e.detail>0){e.preventDefault();openMenu(menu)}
+  });
+  menu.addEventListener('toggle',()=>{if(menu.open)menus.forEach(other=>{if(other!==menu)other.open=false})});
+  menu.addEventListener('click',e=>{if(e.target.closest('.desk-dropdown button'))menu.open=false},true)
+ }
 }
 function deskNews(){
  if(deskDismissMatching('.desk-news-panel'))return;
@@ -459,5 +486,5 @@ document.addEventListener('focusin',e=>{
 document.addEventListener('input',e=>{if(deskEnabled()&&deskTyping(e.target))document.body.classList.add('desk-writing-active')});
 document.addEventListener('pointerdown',e=>{if(deskEnabled())document.body.classList.toggle('desk-writing-active',!!deskTyping(e.target))});
 document.addEventListener('pointerout',e=>{if(deskEnabled()&&e.pointerType==='mouse'&&m.contains(e.target)&&(!(e.relatedTarget instanceof Node)||!m.contains(e.relatedTarget)))document.body.classList.remove('desk-writing-active')});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&deskEnabled()&&!document.querySelector('dialog[open]')){if(deskChallengeIsOpen())deskCloseChallenge();else if(mode==='discover'&&discoverState.book!==null)deskCloseReader();else if(deskToolsIsOpen())deskCloseTools();else deskFocus(false)}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&deskEnabled()&&!document.querySelector('dialog[open]')){const menu=document.querySelector('.desk-menu[open],.desk-profile[open]');if(menu){e.preventDefault();menu.open=false;menu.querySelector('summary')?.focus({preventScroll:true});return}if(deskChallengeIsOpen())deskCloseChallenge();else if(mode==='discover'&&discoverState.book!==null)deskCloseReader();else if(deskToolsIsOpen())deskCloseTools();else deskFocus(false)}});
 if(typeof window!=='undefined')window.addEventListener('resize',()=>{if(deskEnabled()){deskRefreshShelf();if(deskToolsIsOpen())deskPositionTools()}});

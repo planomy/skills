@@ -41,3 +41,20 @@ const allEarned=run('deskRailHTML()')
 assert.equal((allEarned.match(/class="desk-goal-tile earned"/g)||[]).length,3)
 assert.match(allEarned,/Badge earned/)
 console.log('Desk badge tiles reflect actual weekly completion.')
+function fakeMenu(){
+ const events={},summaryEvents={}
+ return {open:false,events,summaryEvents,contains:()=>false,querySelector:()=>({addEventListener:(k,f)=>summaryEvents[k]=f}),addEventListener:(k,f)=>events[k]=f}
+}
+const menus=[fakeMenu(),fakeMenu(),fakeMenu()]
+context.fakeNav={querySelectorAll:()=>menus}
+run('deskBindHoverMenus(fakeNav)')
+menus[0].events.pointerenter({pointerType:'mouse'})
+assert.equal(menus[0].open,true)
+menus[1].events.pointerenter({pointerType:'mouse'})
+assert.equal(menus[0].open,false)
+assert.equal(menus[1].open,true)
+menus[1].events.pointerleave({pointerType:'mouse'})
+assert.equal(menus[1].open,false)
+menus[2].events.pointerenter({pointerType:'touch'})
+assert.equal(menus[2].open,false)
+console.log('Desk navigation opens and closes on mouse hover without changing touch disclosure.')
