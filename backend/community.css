@@ -977,3 +977,11 @@ body.desk-enabled #dc-root.dc-browse{max-width:none}
 #dc-root.dc-browse .dc-featured .dc-books{grid-template-columns:repeat(4,minmax(0,1fr))}
 @media(max-width:1050px){#dc-root.dc-browse .dc-featured .dc-books{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:420px){#dc-root.dc-browse .dc-featured .dc-books{grid-template-columns:1fr}}
+
+/* Keep scrollable cover tracks contained on narrow classic and desk layouts.
+   Visually hidden cover labels must be positioned relative to their own card. */
+#dc-root.dc-browse{width:100%;grid-template-columns:minmax(0,1fr)}
+#dc-root.dc-browse #dc-results{grid-template-columns:minmax(0,1fr)}
+#dc-root.dc-browse .dc-book{position:relative;min-width:0}
+#dc-root.dc-browse .dc-scroll-shelf .dc-books{width:100%;max-width:100%;min-width:0;contain:inline-size}
+@media(min-width:851px){#dc-root.dc-browse .dc-featured .dc-books{grid-template-columns:repeat(4,minmax(0,1fr))}}

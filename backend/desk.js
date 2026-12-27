@@ -466,6 +466,10 @@ function deskConfigureStudio(){
  bar.insertAdjacentHTML('beforeend','<div class=desk-editor-controls><button id=desk-tools-trigger type=button aria-expanded="false" aria-controls="desk-writing-tools" popovertarget="desk-writing-tools" onclick="deskPositionTools();if(typeof document.getElementById(\'desk-writing-tools\').showPopover!==\'function\')deskToggleTools()">Writing tools &amp; cover</button><button type=button class=desk-focus-button aria-pressed="false" onclick="deskFocus(!document.body.classList.contains(\'desk-focus\'))">Focus</button></div>');
  if(deskToolsOpen&&!deskChallengeOpen&&!document.querySelector('dialog[open]'))deskToggleTools(true);else deskToolsOpen=false
 }
+function deskResetScroll(){
+ if(deskEnabled()){const main=document.querySelector('main');if(main)main.scrollTop=0}
+ window.scrollTo(0,0)
+}
 function deskAfterDraw(v){
  const rail=document.getElementById('desk-rail'),shelf=document.getElementById('desk-shelf'),props=document.getElementById('desk-props');
  const oldTools=document.getElementById('desk-writing-tools');
@@ -479,6 +483,7 @@ function deskAfterDraw(v){
   return
  }
  const previous=document.body.dataset.deskView;
+ if(previous!==String(v))deskResetScroll();
  if(previous!==v||(v==='studio'&&!studioState.work))deskFocus(false);
  document.body.dataset.deskView=v;
  document.body.classList.remove('desk-writing-active');

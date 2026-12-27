@@ -1139,6 +1139,22 @@ try{
  await promptCard.getByRole('button',{name:'Delete draft',exact:true}).click()
  await poll(student,()=>!studioState.loading&&!studioState.acting)
  assert.equal(await promptCard.count(),0)
+ // The desk's reading surface scrolls independently on desktop and mobile.
+ await student.setViewportSize({width:1366,height:768})
+ await evalPage(student,()=>{
+  deskOn=true;discoverState.book=0;draw('discover')
+  const story=document.querySelector('.dc-story');story.style.minHeight='1600px';
+ })
+ for(const width of [1366,390]){
+  await student.setViewportSize({width,height:768})
+  const layout=await evalPage(student,()=>{
+   const main=document.querySelector('main'),header=document.querySelector('header')
+   main.scrollTop=0;const before=header.getBoundingClientRect().top;
+   main.scrollTop=300;
+   return {scrolled:main.scrollTop>0,headerFixed:Math.abs(before-header.getBoundingClientRect().top)<1,pageStill:window.scrollY===0,horizontalFit:document.documentElement.scrollWidth<=innerWidth}
+  })
+  assert.deepEqual(layout,{scrolled:true,headerFixed:true,pageStill:true,horizontalFit:true})
+ }
  assert.deepEqual(errors,[])
  console.log('Chromium: registration/activation/login, 10 skill answers, three paragraphs including retry, reload persistence, level switching, preference controls, all admin tabs, sorting, desktop/tablet/mobile Mailouts, two test PDF attachments passed')
 }finally{await browser?.close();await app.close()}

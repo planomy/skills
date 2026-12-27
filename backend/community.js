@@ -137,7 +137,7 @@ async function openNotifications(asDialog=false){
  if(!live||live.admin)return;const seq=++followInbox.seq;
  followInbox.busy=true;followInbox.error='';
  if(asDialog){const dialog=cwModal('Notifications','<div class=desk-notification-panel>'+renderNotifications(true)+'</div>');const close=dialog.querySelector('.cw-close button');if(close){close.textContent='×';close.setAttribute('aria-label','Close notifications')}}
- else{draw('notifications');window.scrollTo(0,0)}
+ else{draw('notifications');(typeof deskResetScroll==='function'?deskResetScroll():window.scrollTo(0,0))}
 
  try{const data=await followApi('view');if(seq===followInbox.seq)followApply(data)}
  catch(e){if(seq===followInbox.seq)followInbox.error=e.message}
@@ -967,7 +967,7 @@ async function openDiscover(publicationId=null,chapterPosition=null,scope='all',
  const seq=discoverState.seq=(discoverState.seq||0)+1;
  if(publicationId!==null||scope!==discoverState.scope){discoverState.genre='All';discoverState.query=''}
  discoverState.scope=publicationId!==null?'all':['following','bookshelf'].includes(scope)?scope:'all';
- discoverState.book=null;discoverState.gems=[];discoverState.shelfOffsets=[];discoverBooks.splice(discoverSampleCount);discoverState.libraryStatus='Loading student publications…';draw('discover');window.scrollTo(0,0);
+ discoverState.book=null;discoverState.gems=[];discoverState.shelfOffsets=[];discoverBooks.splice(discoverSampleCount);discoverState.libraryStatus='Loading student publications…';draw('discover');(typeof deskResetScroll==='function'?deskResetScroll():window.scrollTo(0,0));
  try{
   const result=await studioApi(discoverState.scope==='bookshelf'?'bookshelf':discoverState.scope==='following'?'following':'library');if(seq!==discoverState.seq)return;
   discoverState.gems=Array.isArray(result.hiddenGems)?result.hiddenGems.filter(Number.isSafeInteger):[];
@@ -1038,7 +1038,7 @@ function discoverRefreshResults(preserveScroll=false){const el=document.getEleme
 async function discoverRead(i,position=null){
  const b=discoverBooks[i];if(!b)return;if(discoverState.book===null)discoverState.shelfOffsets=discoverShelfOffsets();discoverState.book=i;
  if(b.real){b.readerLoading=true;b.readerError='';b.readerChapters=null;b.readerIndex=0;b.readerFeedbackStatus=''}
- draw('discover');window.scrollTo(0,0);document.getElementById('dc-reader-title')?.focus({preventScroll:true});
+ draw('discover');(typeof deskResetScroll==='function'?deskResetScroll():window.scrollTo(0,0));document.getElementById('dc-reader-title')?.focus({preventScroll:true});
  if(!b.real)return;
  try{
   const r=await studioApi('read-chapters',{id:b.id});b.readerChapters=r.chapters;
@@ -1052,7 +1052,7 @@ async function discoverRead(i,position=null){
 }
 async function discoverChooseChapter(i,n){
  const b=discoverBooks[i];if(discoverState.book!==i||!b?.readerChapters?.[n]||b.readerBusy)return;b.readerIndex=n;
- draw('discover');document.getElementById('dc-reader-title')?.focus({preventScroll:true});window.scrollTo(0,0)
+ draw('discover');document.getElementById('dc-reader-title')?.focus({preventScroll:true});(typeof deskResetScroll==='function'?deskResetScroll():window.scrollTo(0,0))
  if(b.reading?.canInteract)await discoverChangeReading(i,'reader-open',{position:b.readerChapters[n].position},false)
 }
 async function discoverChangeReading(i,action,extra={},redraw=true){
@@ -1077,7 +1077,7 @@ function discoverChapterBody(b,i){
  const navigation=list.length>1?'<div class=dc-chapter-nav><button type=button onclick="discoverChooseChapter('+i+','+(n-1)+')" '+(n===0?'disabled':'')+'>← Previous</button><label><span class=dc-chapter-label>Chapter</span><select aria-label="Choose chapter" onchange="discoverChooseChapter('+i+',Number(this.value))">'+list.map((x,j)=>'<option value="'+j+'" '+(j===n?'selected':'')+'>'+cwE(chapterLabel(x.position,x.title))+'</option>').join('')+'</select></label><button type=button onclick="discoverChooseChapter('+i+','+(n+1)+')" '+(n===list.length-1?'disabled':'')+'>Next →</button></div>':'';
  return navigation+'<div class=dc-story>'+((list.length>1&&c.title)?'<h2>'+cwE(c.title)+'</h2>':'')+c.body.split('\n\n').map(p=>'<p>'+cwE(p)+'</p>').join('')+'</div>'+(list.length>1&&n<list.length-1?'<button type=button class=dc-next-chapter onclick="discoverChooseChapter('+i+','+(n+1)+')">Next chapter →</button>':'')
 }
-function discoverBack(){const prev=discoverState.book;discoverState.book=null;draw('discover');discoverRestoreShelfOffsets(discoverState.shelfOffsets);if(prev!==null)document.querySelector('#dc-root .dc-book[onclick="discoverRead('+prev+')"]')?.focus({preventScroll:true});window.scrollTo(0,0)}
+function discoverBack(){const prev=discoverState.book;discoverState.book=null;draw('discover');discoverRestoreShelfOffsets(discoverState.shelfOffsets);if(prev!==null)document.querySelector('#dc-root .dc-book[onclick="discoverRead('+prev+')"]')?.focus({preventScroll:true});(typeof deskResetScroll==='function'?deskResetScroll():window.scrollTo(0,0))}
 function discoverFeedback(i){if(!discoverState.feedback.has(i))discoverState.feedback.set(i,{reactions:new Set(),message:null});return discoverState.feedback.get(i)}
 function discoverReact(i,r){
  if(discoverState.book!==i||!discoverReactions[r])return;const b=discoverBooks[i];
@@ -1128,8 +1128,8 @@ function studioTemplateCover(id,title,author='',review=false,gallery=false){
  const type=t.genre==='Science fiction'?'science':t.genre.toLowerCase(),index=t.cell;
  return '<div class="st-template-cover st-template-'+type+' st-template-type-'+(id%3)+(review?' st-template-review':'')+'"'+(review?'':' aria-hidden=true')+'><img '+(review?'id=st-review-cover ':'')+'src="/assets/writing-covers-'+t.sheet+'-v1.webp" alt="" '+(review?'':'loading=lazy ')+'style="left:-'+(index%4*100)+'%;top:-'+(Math.floor(index/4)*100)+'%"><span class=st-template-shade></span><span class="st-template-title'+(title.length>30?' st-template-long':'')+'">'+cwE(title||'Untitled')+'</span><span class=st-template-author>'+cwE(author)+'</span></div>'
 }
-function studioGalleryOpen(){if(studioState.loading||studioState.acting||studioState.work)return;studioGallery.open=true;studioGallery.genre='All';studioDraw();window.scrollTo(0,0)}
-function studioGalleryClose(){studioGallery.open=false;studioDraw();window.scrollTo(0,0)}
+function studioGalleryOpen(){if(studioState.loading||studioState.acting||studioState.work)return;studioGallery.open=true;studioGallery.genre='All';studioDraw();(typeof deskResetScroll==='function'?deskResetScroll():window.scrollTo(0,0))}
+function studioGalleryClose(){studioGallery.open=false;studioDraw();(typeof deskResetScroll==='function'?deskResetScroll():window.scrollTo(0,0))}
 function studioGalleryFilter(genre){if(!['All',...new Set(studioCoverTemplates.map(t=>t.genre))].includes(genre))return;studioGallery.genre=genre;studioDraw()}
 function studioGalleryView(){
  const genres=['All','Mystery','Fantasy','Adventure','Science fiction','Humour','Spooky'],covers=studioCoverTemplates.filter(t=>studioGallery.genre==='All'||t.genre===studioGallery.genre);
@@ -1140,7 +1140,7 @@ async function studioChooseCover(id){
  studioGallery.open=false;await studioNew(t.genre==='Spooky'?'Mystery':t.genre);
  const w=studioState.work;if(!w)return;
  w.title=t.title;w.coverTemplate=t.id;w.hasCover=true;studioPanelState.cover=true;
- studioState.dirty=true;studioStatus('Unsaved story — click Save draft when ready.');studioDraw();window.scrollTo(0,0);document.getElementById('st-body')?.focus()
+ studioState.dirty=true;studioStatus('Unsaved story — click Save draft when ready.');studioDraw();(typeof deskResetScroll==='function'?deskResetScroll():window.scrollTo(0,0));document.getElementById('st-body')?.focus()
 }
 const studioApi=(action,data={})=>request('studio',{action,...data});
 const studioWords=s=>(s.trim().match(/\S+/gu)||[]).length;
@@ -1212,7 +1212,7 @@ async function openStudio(resume=false){
  studioInstallStyle();
  if(studioState.work&&(studioState.dirty||studioState.inflight||studioState.acting||studioState.conflict)){draw('studio');return}
  if(studioState.loading&&mode==='studio')return;
- studioGallery.open=false;studioResetEditor();studioState.work=null;studioState.chapter=0;studioState.error='';studioState.loading=true;draw('studio');window.scrollTo(0,0);
+ studioGallery.open=false;studioResetEditor();studioState.work=null;studioState.chapter=0;studioState.error='';studioState.loading=true;draw('studio');(typeof deskResetScroll==='function'?deskResetScroll():window.scrollTo(0,0));
  try{
   // Recovery copies take priority over opening an older server-saved draft.
   if(resume&&!studioRecoveryItems().length){
