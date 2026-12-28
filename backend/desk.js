@@ -116,7 +116,7 @@ function deskShell(v,points,first,notices){
  document.body.classList.add('desk-enabled');
  const portrait=live.avatar?avatarCanvas(live.avatar,'',192):cwE(ssInitials(live.name));
  document.querySelector('header').innerHTML='<button type=button class=desk-logo aria-label="Home" onclick="ssNavigate(\'hub\')"><img class=brand-wordmark src="/assets/bobblab-brand-v1.png" alt="bobblab — Imaginations running wild."></button><button id=desk-room-button type=button onclick="deskShowRooms()" title="My rooms"></button><div class=desk-nav-slot></div><div class=desk-account><span id=save-status class=save-status role=status aria-live=polite></span>'+deskNewsButton()+'<button class=desk-account-icon type=button aria-label="My Achievements" title="My Achievements" onclick="ssNavigate(\'achievements\')">'+ssIcon('achievements')+'</button><button class="desk-account-icon desk-streak-icon" type=button id=desk-streak-icon aria-label="Writing streak" title="Writing streak" onclick="deskShowStreak()">'+rewardIcon('flame')+'<small>'+Number(cw.data?.progress?.streak||0)+'</small></button><button class=desk-account-icon data-publication-nav aria-label="Notifications" title="Notifications" onclick="ssNavigate(\'notifications\')">'+ssMenuIcon('notifications')+(publicationUnread?'<span class=ss-notice-count>'+publicationUnread+'</span>':'')+'</button><div class=desk-name><strong>'+cwE(first)+'</strong><small>★ '+points.toLocaleString('en-AU')+' points</small></div><details class=desk-profile><summary aria-label="My account"><span class=ss-profile-avatar>'+portrait+'</span></summary><div class=desk-dropdown><button onclick="ssNavigate(\'avatar\')">My Avatar</button><button onclick="deskShowRooms()">My rooms</button><button onclick="deskNews()">Announcements and events</button><button onclick="deskSetEnabled(false)">Classic layout</button><button onclick="logout()">Log out</button></div></details></div>';
- const groups=[['Write','challenge',[['Writing desk','hub'],['My Studio','studio'],['Weekly Challenge'+(notices?' ('+notices+')':''),'challenge']]],['Read','book',[['Discover','discover'],['My Bookshelf','bookshelf']]],['Practise','skills',[['Skills','skills'],['Paragraphs','paragraphs']]]];
+ const groups=[['Write','challenge',[['Imaginarium','hub'],['My Studio','studio'],['Weekly Challenge'+(notices?' ('+notices+')':''),'challenge']]],['Read','book',[['Discover','discover'],['My Bookshelf','bookshelf']]],['Practise','skills',[['Skills','skills'],['Paragraphs','paragraphs']]]];
  side.dataset.signature='';
  side.innerHTML='';side.hidden=true;
  document.querySelector('.desk-nav-slot').innerHTML='<nav class=desk-nav aria-label="Student menu">'+groups.map(([name,icon,items])=>'<details class="desk-menu'+(name===key?' is-active':'')+'"><summary>'+ssIcon(icon)+' '+name+' <span aria-hidden=true>⌄</span></summary><div class=desk-dropdown>'+items.map(([label,destination])=>'<button type=button onclick="ssNavigate(\''+destination+'\')">'+cwE(label)+'</button>').join('')+'</div></details>').join('')+'</nav>';
@@ -250,7 +250,7 @@ function deskReaderOrder(i){
 }
 function deskReaderToolbar(i,back){
  const queue=deskReaderOrder(i),position=queue.indexOf(deskReadKey(discoverBooks[i])),fromShelf=!!deskReaderQueue,loading=!!discoverBooks[i].readerLoading;
- return '<div class=desk-reader-toolbar>'+(fromShelf?'<button type=button onclick="deskCloseReader()">← Writing desk</button>':back)+'<div class=desk-reader-arrows><button type=button aria-label="Previous story" title="Previous story" onclick="deskReaderStep(-1)" '+(loading||position<=0?'disabled':'')+'>‹</button><span>'+Number(position+1)+' / '+queue.length+'</span><button type=button aria-label="Next story" title="Next story" onclick="deskReaderStep(1)" '+(loading||position>=queue.length-1?'disabled':'')+'>›</button></div><button class=desk-reader-close type=button aria-label="Close story" title="Close story" onclick="deskCloseReader()">×</button></div>'
+ return '<div class=desk-reader-toolbar>'+(fromShelf?'<button type=button onclick="deskCloseReader()">← Imaginarium</button>':back)+'<div class=desk-reader-arrows><button type=button aria-label="Previous story" title="Previous story" onclick="deskReaderStep(-1)" '+(loading||position<=0?'disabled':'')+'>‹</button><span>'+Number(position+1)+' / '+queue.length+'</span><button type=button aria-label="Next story" title="Next story" onclick="deskReaderStep(1)" '+(loading||position>=queue.length-1?'disabled':'')+'>›</button></div><button class=desk-reader-close type=button aria-label="Close story" title="Close story" onclick="deskCloseReader()">×</button></div>'
 }
 async function deskReaderStep(direction){
  const i=discoverState.book;if(i===null||!discoverBooks[i]||discoverBooks[i].readerLoading)return;
@@ -513,11 +513,11 @@ function deskAfterDraw(v){
  if(v==='studio'){
   deskConfigureStudio();
   if(!studioState.work&&!studioState.loading&&!studioState.error){
-   const hero=m.querySelector('.st-hero');if(hero&&!hero.querySelector('.desk-return-home'))hero.insertAdjacentHTML('afterbegin','<button type=button class=desk-return-home onclick="deskOpenHome()">← Writing desk</button>');
+   const hero=m.querySelector('.st-hero');if(hero&&!hero.querySelector('.desk-return-home'))hero.insertAdjacentHTML('afterbegin','<button type=button class=desk-return-home onclick="deskOpenHome()">← Imaginarium</button>');
   }
   if(deskChallengeOpen)deskRenderChallenge();
  }else if(deskChallengeOpen){deskChallengeOpen=false;document.body.classList.remove('desk-challenge-open')}
- if(v==='challenge')m.insertAdjacentHTML('afterbegin','<div class=desk-challenge-top><button type=button onclick="ssNavigate(\'hub\')">← Writing desk</button><button class=desk-focus-button aria-pressed="false" onclick="deskFocus(!document.body.classList.contains(\'desk-focus\'))">Focus</button></div>');
+ if(v==='challenge')m.insertAdjacentHTML('afterbegin','<div class=desk-challenge-top><button type=button onclick="ssNavigate(\'hub\')">← Imaginarium</button><button class=desk-focus-button aria-pressed="false" onclick="deskFocus(!document.body.classList.contains(\'desk-focus\'))">Focus</button></div>');
  if(document.body.classList.contains('desk-focus'))deskFocus(true)
 }
 function deskTyping(target){
