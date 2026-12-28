@@ -639,10 +639,22 @@ if(typeof window!=='undefined'){
 }
 
 // Clock-tower Discover is independent of the Classic catalogue and Plus bookshelf.
+function deskDiscoverIcon(genre){
+ const icons={
+  All:'<path d="M12 5C9 3 5 3 2 4v15c4-1 7-1 10 1 3-2 6-2 10-1V4c-3-1-7-1-10 1zm0 0v15"/>',
+  Mystery:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.4 15.4 5 5" stroke-width="3"/>',
+  Fantasy:'<path fill="currentColor" stroke="none" d="M2 21c3-5 6-6 6-10L3 8l7-1 3-5 2 4 6-2-2 5 3 3-6 2-2-2c-1 3-1 5 4 9H2z"/><circle cx="15.5" cy="8.5" r=".8" fill="#332015" stroke="none"/>',
+  Persuasive:'<path d="M20 11a8 8 0 0 1-8 8H8l-5 3 1-6a8 8 0 1 1 16-5Z"/><path d="M7 9h10M7 13h7"/>',
+  Adventure:'<path d="m2 20 8-15 5 9 3-5 4 11H2Z"/><path d="m7 11 3 2 3-2"/>',
+  Humour:'<path d="M3 5c6 3 12 3 18 0v6c0 6-4 10-9 12-5-2-9-6-9-12V5Z"/><path d="M7 16q5 5 10 0M7 11l2-1m6 0 2 1"/>',
+  Poetry:'<path fill="currentColor" stroke="none" d="M21 2C10 2 5 9 6 18l-4 4 2 1 5-6c8 0 12-7 12-15Z"/><path d="m7 18 11-12" stroke="#412815" stroke-width="1.3"/>',
+  'Science fiction':'<circle cx="12" cy="12" r="7" fill="currentColor" stroke="none"/><ellipse cx="12" cy="12" rx="12" ry="4" transform="rotate(-30 12 12)" stroke="#342013" stroke-width="4"/><ellipse cx="12" cy="12" rx="12" ry="4" transform="rotate(-30 12 12)" stroke-width="1.6"/>'
+ };
+ return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(icons[genre]||icons.All)+'</svg>'
+}
 function deskDiscoverView(genres){
- const icons={'All':'✦','Mystery':'⌕','Fantasy':'♞','Persuasive':'❝','Adventure':'▲','Humour':'☺','Poetry':'✒','Science fiction':'◉'};
  const tabs=[['all','All publications'],['following','Following']];
- return '<div id=dc-root class="dc-browse dc-clocktower"><div class=dc-tower-heading><h1>Discover</h1><div class=dc-tower-tabs>'+tabs.map(([key,label])=>'<button type=button aria-pressed="'+(discoverState.scope===key)+'" onclick="openDiscover(null,null,\''+key+'\')">'+label+'</button>').join('')+'<button type=button onclick="openBookshelf()">My Bookshelf</button></div></div><div class=dc-tower-search><input id=dc-search type=search aria-label="Search publications" placeholder="Search titles, authors or genres…" value="'+cwE(discoverState.query)+'" oninput="discoverSearch(this.value)"><button type=button onclick="discoverSearch(document.getElementById(\'dc-search\').value)">⌕ Search</button><button type=button class=dc-tower-surprise onclick="discoverSurprise()">✦ Surprise me</button></div><div class=dc-genres aria-label="Filter by genre">'+genres.map(g=>'<button type=button data-dc-genre="'+cwE(g)+'" aria-pressed="'+(discoverState.genre===g)+'" onclick="discoverFilter(this.dataset.dcGenre)"><span class=dc-tower-dial aria-hidden=true>'+cwE(icons[g]||'✦')+'</span><span class=dc-tower-label>'+cwE(g)+'</span></button>').join('')+'</div><div id=dc-results>'+deskDiscoverResults(discoverMatches())+'</div><p id=dc-library-status class=dc-tower-status role=status>'+cwE(discoverState.libraryStatus||'')+'</p></div>'
+ return '<div id=dc-root class="dc-browse dc-clocktower"><div class=dc-tower-heading><h1>Discover</h1><div class=dc-tower-tabs>'+tabs.map(([key,label])=>'<button type=button aria-pressed="'+(discoverState.scope===key)+'" onclick="openDiscover(null,null,\''+key+'\')">'+label+'</button>').join('')+'<button type=button onclick="openBookshelf()">My Bookshelf</button></div></div><div class=dc-tower-search><span class=dc-tower-search-icon aria-hidden=true>'+deskDiscoverIcon('Mystery')+'</span><input id=dc-search type=search aria-label="Search publications" placeholder="Search titles, authors or genres…" value="'+cwE(discoverState.query)+'" oninput="discoverSearch(this.value)"><button type=button onclick="discoverSearch(document.getElementById(\'dc-search\').value)">'+deskDiscoverIcon('Mystery')+' Search</button><button type=button class=dc-tower-surprise onclick="discoverSurprise()">✦ Surprise me</button></div><div class=dc-genres aria-label="Filter by genre">'+genres.map(g=>'<button type=button data-dc-genre="'+cwE(g)+'" aria-pressed="'+(discoverState.genre===g)+'" onclick="discoverFilter(this.dataset.dcGenre)"><span class=dc-tower-dial aria-hidden=true>'+deskDiscoverIcon(g)+'</span><span class=dc-tower-label>'+cwE(g)+'</span></button>').join('')+'</div><div id=dc-results>'+deskDiscoverResults(discoverMatches())+'</div><p id=dc-library-status class=dc-tower-status role=status>'+cwE(discoverState.libraryStatus||'')+'</p></div>'
 }
 function deskDiscoverCollection(value){
  discoverState.towerCollection=value;discoverRefreshResults();document.getElementById('dc-tower-collection')?.focus({preventScroll:true})
