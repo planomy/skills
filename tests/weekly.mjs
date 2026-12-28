@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {BOBBLAB_URL,productionOrigins,publicAppUrlFor} from '../backend/branding.mjs'
 import {weeklyWindow,weeklyReport,weeklyEmail,completedAwardWeeks,reportingDay,nextSundayCutoff} from '../backend/weekly.mjs'
 const now=Date.parse('2026-12-21T02:00:00Z')
 const w=weeklyWindow(now)
@@ -61,4 +62,12 @@ assert(!previewMail.html.includes('Find them again in My Achievements'))
 
 const migrated=weeklyEmail(r,{appUrl:"https://bobblab.com"})
 assert(migrated.html.includes('href="https://bobblab.com"'));assert(migrated.text.includes("https://bobblab.com"))
-assert(!weeklyEmail(r).html.includes("skills.scribblers.au"));assert(!weeklyEmail(r).text.includes("skills.scribblers.au"))
+for(const origin of productionOrigins)assert.equal(publicAppUrlFor(origin),BOBBLAB_URL)
+for(const origin of ['http://127.0.0.1:8080','https://preview.example.invalid'])assert.equal(publicAppUrlFor(origin),origin)
+for(const report of [r,idle,current]){
+ const message=weeklyEmail(report)
+ assert.match(message.subject,/^bobblab – /)
+ assert(message.html.includes('href="https://bobblab.com"'))
+ assert(message.text.includes(BOBBLAB_URL))
+ assert.doesNotMatch(message.html+message.text,/scribblab|skills\.scribblers\.au/i)
+}

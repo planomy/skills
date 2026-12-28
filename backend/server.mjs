@@ -23,16 +23,18 @@ import { certificatePDF, certificateFilename, certificateAttachments } from './c
 import progressDelta from './progress-delta.js'
 import {createGradingBank,verifyPractice} from './grading.mjs'
 import { checkProgressContinuity } from './progress-guard.mjs'
+import {productionOrigins,publicAppUrlFor} from './branding.mjs'
 const {APP_URL,DB_PATH,ADMIN_PASSWORD,MAIL_FROM,RESEND_API_KEY,PORT=8080}=process.env
 if(!APP_URL || !DB_PATH || !ADMIN_PASSWORD) throw Error('Missing service configuration')
 const local=APP_URL==='http://127.0.0.1:'+PORT
 if(!local && !APP_URL.startsWith('https://'))throw Error('HTTPS required')
 const permittedOrigins=new Set([APP_URL])
-const productionOrigins=['https://skills-lab-production.up.railway.app','https://skills.scribblers.au','https://scribblab.scribblers.au','https://bobblab.com']
 if(productionOrigins.includes(APP_URL))for(const origin of productionOrigins)permittedOrigins.add(origin)
-// Keep links on the working address until the new domain is verified and APP_URL is switched.
-const publicAppUrl=productionOrigins.includes(APP_URL)&&APP_URL!=='https://bobblab.com'?'https://scribblab.scribblers.au':APP_URL
+// bobblab.com is verified; new messages use it even when a visitor comes from an old domain.
+const publicAppUrl=publicAppUrlFor(APP_URL)
 const mailReady=!!(RESEND_API_KEY && MAIL_FROM)
+// Only the display name is branded: keep the configured, verified sending address.
+const mailFrom='bobblab <'+MAIL_FROM+'>'
 const db=new DatabaseSync(DB_PATH)
 db.exec(`
 PRAGMA journal_mode=WAL;
@@ -120,7 +122,7 @@ const avatars=createAvatars(db)
 const studio=createStudio(db,{clock:now,avatar:avatars.get})
 // Enforce the recycle-bin retention even if no student opens My Studio.
 setInterval(()=>{try{studio.purgeTrash()}catch{console.error('Studio recycle-bin cleanup failed.')}},3600000).unref()
-const following=createFollowing(db,{clock:now,ready:()=>mailReady,from:'bobblab <'+MAIL_FROM+'>',appUrl:publicAppUrl,
+const following=createFollowing(db,{clock:now,ready:()=>mailReady,from:mailFrom,appUrl:publicAppUrl,
  send:(payload,key)=>fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':key},body:JSON.stringify(payload),signal:AbortSignal.timeout(30000)})
 })
 function runFollowMail(){following.tick().catch(e=>console.error('Publication notifications failed:',e.message))}
@@ -148,11 +150,11 @@ if(!setting('simple_logins_v1')){
   db.exec('COMMIT')
  }catch(error){db.exec('ROLLBACK');throw error}
 }
-async function send(u,kind,origin){
+async function send(u,kind){
  const token=issue(u.id,kind,kind==='activate'?day:hour)
  const title=kind==='activate'?'Activate your account':'Reset your password'
- const link=origin+'/?account=1#'+kind+'='+token
- const data={from:'bobblab <'+MAIL_FROM+'>',to:[u.email],subject:'bobblab — '+title,
+ const link=publicAppUrl+'/?account=1#'+kind+'='+token
+ const data={from:mailFrom,to:[u.email],subject:'bobblab — '+title,
  text:'Your bobblab username is '+u.username+'.\n\n'+title+' within '+(kind==='activate'?'24 hours':'one hour')+':\n'+link+'\n\nIf you did not request this, ignore this email.'}
  try{
   const r=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+RESEND_API_KEY,'Content-Type':'application/json'},body:JSON.stringify(data),signal:AbortSignal.timeout(10000)})
@@ -424,7 +426,7 @@ const liveWeeklyReport=(p,at)=>enrichedWeeklyReport(p,at,-1)
 async function mailPayload(r,recipient,test=false){
  const attachments=await certificateAttachments(r)
  const email=weeklyEmail(r,{test,attached:attachments.length>0,appUrl:publicAppUrl})
- return {from:'bobblab <'+MAIL_FROM+'>',to:[recipient],...email,...(attachments.length?{attachments}:{})}
+ return {from:mailFrom,to:[recipient],...email,...(attachments.length?{attachments}:{})}
 }
 const emailEligible=(uid,recipient)=>{
  const u=getUser(uid)
@@ -449,7 +451,7 @@ const mailouts=createMailoutEngine(db,{
 function runMailout(){mailouts.tick().catch(e=>console.error('Weekly mailout failed:',e.message))}
 runMailout();setInterval(runMailout,60000).unref();
 const customMailouts=createCustomMailouts(db,{
- ready:()=>mailReady, eligible:emailEligible,from:'bobblab <'+MAIL_FROM+'>',
+ ready:()=>mailReady, eligible:emailEligible,from:mailFrom,
  send:(payload,key)=>fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':key},body:JSON.stringify(payload),signal:AbortSignal.timeout(30000)})
 })
 function runCustomMailout(){customMailouts.tick().catch(e=>console.error('Custom mailout failed:',e.message))}
@@ -620,10 +622,10 @@ const server=http.createServer(async(req,res)=>{
    const key=hash(b.token),token=sql("SELECT expires FROM tokens WHERE hash=? AND user=? AND kind='reset' AND expires>?").get(key,-account.id,now())
    check(token,'Setup link expired or already used. Generate a new link.',409)
    limit('teacher-invite:'+account.id,5)
-   const link=origin+'/?account=1#reset='+b.token
+   const link=publicAppUrl+'/?account=1#reset='+b.token
    const expires=new Intl.DateTimeFormat('en-AU',{dateStyle:'medium',timeStyle:'short',timeZone:'Australia/Brisbane'}).format(new Date(token.expires))
-   const payload={from:'bobblab <'+MAIL_FROM+'>',to:[account.email],subject:account.password?'bobblab — Reset your teacher password':'bobblab — Set up your teacher account',
-    text:'Hi '+account.name+',\n\nYour bobblab teacher username is: '+account.username+'\n\nChoose your password using this private, one-time link:\n'+link+'\n\nThis link expires '+expires+' (Brisbane time). Once you have set your password, log in at '+origin+'.\n\nIf you did not expect this email, please contact the owner. Do not share this link.'}
+   const payload={from:mailFrom,to:[account.email],subject:account.password?'bobblab — Reset your teacher password':'bobblab — Set up your teacher account',
+    text:'Hi '+account.name+',\n\nYour bobblab teacher username is: '+account.username+'\n\nChoose your password using this private, one-time link:\n'+link+'\n\nThis link expires '+expires+' (Brisbane time). Once you have set your password, log in at '+publicAppUrl+'.\n\nIf you did not expect this email, please contact the owner. Do not share this link.'}
    try{
     const response=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':'teacher-invite-'+key},body:JSON.stringify(payload),signal:AbortSignal.timeout(15000)})
     if(!response.ok)throw Error()
@@ -638,7 +640,7 @@ const server=http.createServer(async(req,res)=>{
     // One-time password setup link; only the authenticated admin receives it.
     const uid=-result.inviteId;sql("DELETE FROM tokens WHERE user=? AND kind='reset'").run(uid)
     const token=issue(uid,'reset',day)
-    result.inviteLink=origin+'/?account=1#reset='+token
+    result.inviteLink=publicAppUrl+'/?account=1#reset='+token
    }
    return reply(owner?{...result,roster:report(true)}:{groups:visibleGroups(),classes:visibleGroups(),roster:report(true)})
   }
@@ -884,14 +886,14 @@ const server=http.createServer(async(req,res)=>{
    const uname=availableLogin(b.first)
    const id=sql('INSERT INTO students(username,name,email,year,password,created) VALUES(?,?,?,?,?,?)').run(uname,name,email,+b.year,pass,now()).lastInsertRowid
    groups.assign(Number(id),group.id)
-   try{await send(getUser(id),'activate',origin)}catch(e){sql('DELETE FROM students WHERE id=? AND email_confirmed=0 AND verified=0').run(id);throw e}
+   try{await send(getUser(id),'activate')}catch(e){sql('DELETE FROM students WHERE id=? AND email_confirmed=0 AND verified=0').run(id);throw e}
    return reply({message:'Your username is '+uname+'. Check your email to confirm your account. You can log in as soon as it is confirmed.'})
   }
   check(['/api/resend','/api/forgot'].includes(path))
   const teacherRecovery=groups.byLogin(username)
-  if(teacherRecovery&&path==='/api/forgot'&&teacherRecovery.email===email&&!teacherRecovery.paused)await send({...teacherRecovery,id:-teacherRecovery.id},'reset',origin)
+  if(teacherRecovery&&path==='/api/forgot'&&teacherRecovery.email===email&&!teacherRecovery.paused)await send({...teacherRecovery,id:-teacherRecovery.id},'reset')
   const u=teacherRecovery?null:studentByLogin(username)
-  if(u&&u.email===email&&!u.paused&&!!(u.email_confirmed||u.verified)===(path==='/api/forgot'))await send(u,path==='/api/forgot'?'reset':'activate',origin)
+  if(u&&u.email===email&&!u.paused&&!!(u.email_confirmed||u.verified)===(path==='/api/forgot'))await send(u,path==='/api/forgot'?'reset':'activate')
   reply({message:'If the details match, check your inbox.'})
  }catch(e){if(res.headersSent){res.destroy();return}reply({error:e.status?e.message:'Could not complete that request.',...(e.status&&e.code?{code:e.code}:{})},e.status||500)}
 })

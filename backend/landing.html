@@ -22,10 +22,11 @@
   .lab-animation{pointer-events:auto;touch-action:none;animation:lab-reveal 2s ease-out both}
   @keyframes lab-reveal{from{opacity:0}to{opacity:1}}
   /* The story sits quietly in the darkness, with no visible panel. */
-  .landing-lore{position:relative;z-index:2;width:min(100%,400px);height:8rem;flex:none;align-self:center;margin:0 0 14px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:transparent transparent;padding:0 4px;color:#42231e;background:transparent;border:0;border-radius:0;box-shadow:none;font-family:Georgia,"Times New Roman",serif;font-size:15px;line-height:1.52;font-weight:400;text-align:left;overflow-wrap:break-word}
+  .landing-lore{position:relative;z-index:2;width:min(100%,400px);height:8rem;flex:none;align-self:center;margin:0 0 14px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;-ms-overflow-style:none;padding:0 4px;color:#42231e;background:transparent;border:0;border-radius:0;box-shadow:none;font-family:Georgia,"Times New Roman",serif;font-size:15px;line-height:1.52;font-weight:400;text-align:left;overflow-wrap:break-word}
+  .landing-lore::-webkit-scrollbar{display:none;width:0;height:0}
   .landing-lore p{margin:0 0 .8em}
   .landing-lore p:last-child{margin-bottom:0}
-  .landing-lore:hover,.landing-lore:focus-within{color:#aa8174;scrollbar-color:#633e35 transparent}
+  .landing-lore:hover,.landing-lore:focus-within{color:#aa8174}
   .landing-lore:focus-visible{outline:1px solid #98734c;outline-offset:4px}
   @media(min-width:901px){.lab-scene{left:47%}}
   @media(min-width:1020px) and (pointer:fine),(min-width:1320px){

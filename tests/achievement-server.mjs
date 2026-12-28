@@ -68,6 +68,7 @@ try{
  assert.equal(test.status,200,JSON.stringify(test.data));assert.equal(test.data.attachments,2)
  const mail=JSON.parse(readFileSync(capture,'utf8'))
  assert.deepEqual(mail.to,['admin@example.invalid']);assert.equal(mail.attachments.length,2)
+ assert.equal(mail.from,'bobblab <test@example.invalid>');assert.match(mail.subject,/^\[ADMIN TEST\] bobblab – /);assert.ok(mail.text.includes(origin))
  for(const attachment of mail.attachments)assert.equal(Buffer.from(attachment.content,'base64').subarray(0,5).toString(),'%PDF-')
  assert(mail.html.includes('PDF certificates are attached'));assert(mail.html.includes('provisional, not issued awards'));assert(mail.attachments.every(x=>x.filename.startsWith('PREVIEW-')))
  assert.equal((await post('/api/achievements',{},1)).data.awards.length,2)

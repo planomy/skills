@@ -23,7 +23,7 @@ try{
  ok(await post('/api/join',{...join,code:'old-global-code'}),400)
  assert.equal(app.mail(),null)
  ok(await post('/api/join',join))
- const activation=app.mail();assert.deepEqual(activation.to,[join.email])
+ const activation=app.mail();assert.deepEqual(activation.to,[join.email]);assert.equal(activation.from,'bobblab <test@example.invalid>');assert.match(activation.subject,/^bobblab — /);assert.ok(activation.text.includes(origin+'/?account=1#activate='))
  const token=activation.text.match(/#activate=([a-f0-9]{64})/)[1]
  const username=activation.text.match(/username is ([^.]+)\./)[1]
  assert.match(activation.text,/\?account=1#activate=/)

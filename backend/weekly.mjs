@@ -1,3 +1,4 @@
+import {BOBBLAB_URL} from './branding.mjs'
 // Fixed completed calendar weeks, Brisbane time (UTC+10 year round).
 const DAY=86400000;
 const day=t=>Math.floor((t+36000000)/DAY);
@@ -71,7 +72,7 @@ export function weeklyReport(p,names,now=Date.now(),offset=0,cutover=Infinity,pr
  return {student:p.name,firstName:p.name.trim().split(/\s+/)[0],dates:window.dates,preview:offset===-1,asOf:offset===-1?fmt.format(new Date(day(now)*DAY)):null,start:window.start,end:window.end,engaged:!!(c.n||c.paragraphs||c.checks),n:c.n,points:c.points,questions:c.questions,gaps:c.gaps,accuracy:c.accuracy,paragraphs:c.paragraphs,change,awards,awardProgress,strongest,encouragement:encouragement.join(' '),challenge,comparison,trend};
 }
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-export function weeklyEmail(r,{test=false,attached=false,appUrl="https://scribblab.scribblers.au"}={}){
+export function weeklyEmail(r,{test=false,attached=false,appUrl=BOBBLAB_URL}={}){
  const intro=r.engaged?'Here is what you achieved in your writing practice this week.':'A fresh week is a fresh start. Try one short activity to get your writing practice going again.';
  const greeting=(r.engaged?'Well done, ':'Ready for a fresh start, ')+r.firstName+'!';
  const metric=(label,value)=>'<td width="50%" style="padding:6px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f6fc;border:1px solid #e1e7f0;border-radius:10px"><tr><td style="padding:18px 10px;text-align:center"><strong style="font-size:29px;color:#1949a8">'+esc(value)+'</strong><br><span style="font-size:13px;color:#475569">'+esc(label)+'</span></td></tr></table></td>';

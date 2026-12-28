@@ -48,7 +48,7 @@ try{
  const lore=student.locator('.landing-lore')
  assert.equal(await lore.isVisible(),true)
  assert.ok(await evalPage(student,()=>{const e=document.querySelector('.landing-lore'),r=e.getBoundingClientRect(),a=document.querySelector('.landing-actions').getBoundingClientRect(),css=getComputedStyle(e);return r.left>a.right&&r.bottom>=a.bottom-8&&css.backgroundColor==='rgba(0, 0, 0, 0)'&&css.borderTopWidth==='0px'}))
- assert.ok(await evalPage(student,()=>{const e=document.querySelector('.landing-lore');return e.scrollHeight>e.clientHeight*2&&e.clientHeight<220&&getComputedStyle(e).overflowY==='auto'}))
+ assert.ok(await evalPage(student,()=>{const e=document.querySelector('.landing-lore');const css=getComputedStyle(e),webkit=getComputedStyle(e,'::-webkit-scrollbar');return e.scrollHeight>e.clientHeight*2&&e.clientHeight<220&&css.overflowY==='auto'&&css.scrollbarWidth==='none'&&webkit.display==='none'}))
  await poll(student,()=>document.querySelector('.landing-lore').scrollTop>0)
  await lore.focus()
  const pausedLore=await lore.evaluate(e=>e.scrollTop)
