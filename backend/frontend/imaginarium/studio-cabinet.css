@@ -38,31 +38,36 @@ body.desk-enabled .desk-project-panel .desk-project-grid>p{
 }
 body.desk-enabled .desk-project-panel .desk-project-grid>button:not(.desk-project-card){grid-column:2;align-self:center}
 body.desk-enabled .desk-project-panel .desk-project-card{
- display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;gap:0;
- min-width:0;min-height:0;width:min(100%,19cqw);height:100%;justify-self:center;padding:0;
- color:#fff1d1;text-align:center;border:1px solid #c5a064;background:#201a16;border-radius:5px;
- overflow:hidden;box-shadow:3px 4px 0 #a18b63,5px 6px 8px #0008;
+ position:relative;display:block;
+ min-width:0;min-height:0;width:min(100%,17.2cqw);height:100%;justify-self:center;padding:0;
+ color:#fff1d1;text-align:center;border:0;border-radius:0;
+ background:transparent url('/assets/discover-bookstand-v1.webp') center/100% 100% no-repeat;
+ overflow:visible;box-shadow:none;filter:drop-shadow(2px 3px 3px #17090599);
 }
 body.desk-enabled .desk-project-panel .desk-project-card:hover,
-body.desk-enabled .desk-project-panel .desk-project-card.current{border-color:#ffe7a2;background:#31251a}
+body.desk-enabled .desk-project-panel .desk-project-card.current{filter:drop-shadow(0 0 5px #edc57999)}
 body.desk-enabled .desk-project-panel .desk-project-card>:is(.dc-cover,.st-template-cover){
- flex:1 1 0;width:100%;height:0;min-width:0;min-height:0;max-height:none;max-width:none;
- margin:0;border-radius:0;box-shadow:none;box-sizing:border-box;
+ position:absolute;left:50%;bottom:21%;transform:translateX(-50%);
+ width:71%;height:auto;aspect-ratio:4/5;min-width:0;min-height:0;max-height:71.4%;max-width:none;
+ margin:0;border-radius:2px;box-shadow:2px 3px 5px #0009;box-sizing:border-box;
 }
-body.desk-enabled .desk-project-panel .desk-project-card .dc-upload img{width:100%;height:100%;object-fit:contain}
+body.desk-enabled .desk-project-panel .desk-project-card>.dc-upload{height:71.4%;aspect-ratio:auto;background:transparent;padding:0;box-shadow:none}
+body.desk-enabled .desk-project-panel .desk-project-card .dc-upload img{display:block;width:100%;height:100%;object-fit:contain;object-position:center bottom;border-radius:2px;background:transparent}
 body.desk-enabled .desk-project-panel .desk-project-card .dc-cover:not(.dc-upload){padding:8%}
 body.desk-enabled .desk-project-panel .desk-project-card .dc-cover-title{font-size:clamp(11px,1.8cqw,21px)}
 body.desk-enabled .desk-project-panel .desk-project-card .dc-cover-author{font-size:clamp(8px,1cqw,13px)}
 body.desk-enabled .desk-project-panel .desk-project-card .dc-cover-symbol{font-size:clamp(20px,4cqw,48px)}
 body.desk-enabled .desk-project-panel .desk-project-info{
- display:grid;justify-items:center;gap:2px;min-width:0;padding:5px 5px 7px;
+ position:absolute;left:12%;right:12%;bottom:8.5%;height:12%;box-sizing:border-box;
+ display:grid;align-content:center;justify-items:center;gap:1px;min-width:0;padding:1px 4px;
+ background:linear-gradient(#52341b,#21140c);border:1px solid #ac8249;border-radius:3px;
 }
 body.desk-enabled .desk-project-panel .desk-project-info strong{
- max-width:100%;font:700 clamp(10px,1.5cqw,17px)/1.15 Georgia,serif;
+ max-width:100%;font:700 clamp(8px,1.22cqw,15px)/1.1 Georgia,serif;color:#ffe6ad;
  white-space:nowrap;text-overflow:ellipsis;overflow:hidden;
 }
 body.desk-enabled .desk-project-panel .desk-project-status{
- background:none;color:#e8cc93;padding:0;font-size:clamp(8px,1.03cqw,12px);white-space:nowrap;
+ background:none;color:#e8cc93;padding:0;font-size:clamp(7px,.9cqw,11px);line-height:1.1;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;
 }
 body.desk-enabled .desk-project-panel .desk-project-status.desk-book-published{color:#a9e2a2}
 body.desk-enabled .desk-project-panel .desk-project-status.desk-book-pending{color:#f4dca6}
@@ -98,7 +103,8 @@ body.desk-enabled .desk-project-panel .desk-cabinet-arrow:disabled{opacity:.3}
  body.desk-enabled .desk-project-panel .desk-project-grid,
  body.desk-enabled .desk-project-panel .desk-cabinet-footer{position:static;height:auto}
  body.desk-enabled .desk-project-panel .desk-project-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
- body.desk-enabled .desk-project-panel .desk-project-card{width:100%;height:clamp(115px,31vw,195px)}
+ body.desk-enabled .desk-project-panel .desk-project-card{width:min(100%,clamp(76.67px,20.67vw,130px));height:clamp(115px,31vw,195px)}
+ body.desk-enabled .desk-project-panel .desk-project-info{bottom:4%;height:17%;padding:0 2px}
  body.desk-enabled .desk-project-panel .desk-cabinet-footer{flex-wrap:wrap}
  body.desk-enabled .desk-project-panel .desk-project-controls{flex-wrap:wrap}
  body.desk-enabled .desk-project-panel #desk-project-search{flex:1 1 120px}
