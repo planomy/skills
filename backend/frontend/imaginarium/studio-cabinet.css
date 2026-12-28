@@ -1,20 +1,24 @@
 /* My Studio is a portable cabinet on the student's existing desk. */
-body.desk-enabled:has(dialog[open] .desk-project-panel)>main,
-body.desk-enabled:has(dialog[open] .desk-project-panel)>:is(#desk-rail,#desk-shelf,#desk-props){visibility:hidden}
-body.desk-enabled dialog:has(.desk-project-panel){
- position:fixed;inset:auto 0 76px;margin:0 auto;padding:0;
+/* Explicit state avoids WebKit's dynamic :has()/compositing glitches.
+   Keep the editor DOM intact but remove its entire surface from painting. */
+body.desk-enabled.desk-studio-open>main,
+body.desk-enabled.desk-studio-open>#desk-rail,
+body.desk-enabled.desk-studio-open>#desk-shelf,
+body.desk-enabled.desk-studio-open>#desk-props{display:none!important;visibility:hidden!important;pointer-events:none!important}
+body.desk-enabled dialog.desk-studio-cabinet{
+ position:fixed;z-index:55;inset:auto 0 76px;margin:0 auto;padding:0;
  /* Explicit height prevents content-sized dialogs collapsing in WebKit when every child is absolute. */
  width:min(76vw,125dvh,calc(172.2158dvh - 303.1px));height:min(44.1307vw,72.5833dvh,calc(100dvh - 176px));aspect-ratio:1500/871;max-width:none;max-height:none;
  background:url('/assets/studio-cabinet-v1.webp') center/100% 100% no-repeat;
  border:0;border-radius:0;box-shadow:none;overflow:visible;color:#fff0cf;container-type:inline-size;
 }
-body.desk-enabled dialog:has(.desk-project-panel)::backdrop{background:transparent}
-body.desk-enabled dialog:has(.desk-project-panel)>h2{
+body.desk-enabled dialog.desk-studio-cabinet::backdrop{background:transparent}
+body.desk-enabled dialog.desk-studio-cabinet>h2{
  position:absolute;top:13%;left:40%;width:20%;height:8%;margin:0;display:grid;place-items:center;
  color:#38200d;text-align:center;font:italic 700 clamp(15px,2.3cqw,32px)/1 Georgia,serif;text-shadow:0 1px #ffe5a7;
 }
-body.desk-enabled dialog:has(.desk-project-panel)>.cw-close{display:none}
-body.desk-enabled dialog:has(.desk-project-panel) .desk-project-panel{position:absolute;inset:0;display:block}
+body.desk-enabled dialog.desk-studio-cabinet>.cw-close{display:none}
+body.desk-enabled dialog.desk-studio-cabinet .desk-project-panel{position:absolute;inset:0;display:block}
 body.desk-enabled .desk-project-panel .desk-project-toolbar{
  display:flex;align-items:center;gap:8px;justify-content:flex-end;
 }
@@ -88,9 +92,9 @@ body.desk-enabled .desk-project-panel .desk-cabinet-prev{left:-43px}
 body.desk-enabled .desk-project-panel .desk-cabinet-next{right:-43px}
 body.desk-enabled .desk-project-panel .desk-cabinet-arrow:disabled{opacity:.3}
 @media(max-width:760px),(max-height:580px){
- body.desk-enabled dialog:has(.desk-project-panel){inset:112px 0 auto;width:94vw;height:auto;max-height:calc(100dvh - 124px);aspect-ratio:auto;overflow:auto;padding:14px;background:#342012;border:1px solid #bd9860;border-radius:12px}
- body.desk-enabled dialog:has(.desk-project-panel)>h2{position:static;width:auto;height:auto;display:block;color:#ffe0a1;font-size:24px;margin:0 0 10px}
- body.desk-enabled dialog:has(.desk-project-panel) .desk-project-panel{position:static;display:grid;gap:10px}
+ body.desk-enabled dialog.desk-studio-cabinet{inset:112px 0 auto;width:94vw;height:auto;max-height:calc(100dvh - 124px);aspect-ratio:auto;overflow:auto;padding:14px;background:#342012;border:1px solid #bd9860;border-radius:12px}
+ body.desk-enabled dialog.desk-studio-cabinet>h2{position:static;width:auto;height:auto;display:block;color:#ffe0a1;font-size:24px;margin:0 0 10px}
+ body.desk-enabled dialog.desk-studio-cabinet .desk-project-panel{position:static;display:grid;gap:10px}
  body.desk-enabled .desk-project-panel .desk-project-toolbar,
  body.desk-enabled .desk-project-panel .desk-project-grid,
  body.desk-enabled .desk-project-panel .desk-cabinet-footer{position:static;height:auto}
@@ -138,7 +142,7 @@ body.desk-enabled .desk-trash-row small{display:block;color:#dfc69f;font-size:11
 
 /* Touch layouts: keep the shelf and wrap larger controls below the cabinet. */
 @media(pointer:coarse) and (min-width:761px) and (min-height:581px){
- body.desk-enabled dialog:has(.desk-project-panel){
+ body.desk-enabled dialog.desk-studio-cabinet{
   bottom:110px;
   width:min(88vw,calc(172.2158dvh - 358.2px));
   height:min(51.0987vw,calc(100dvh - 208px));
@@ -155,7 +159,7 @@ body.desk-enabled .desk-trash-row small{display:block;color:#dfc69f;font-size:11
  body.desk-enabled .desk-project-panel .desk-manage-slot .desk-project-card{width:min(100%,calc(17.2cqw - 24px))}
 }
 @media(pointer:coarse) and (max-width:760px),(pointer:coarse) and (max-height:580px){
- body.desk-enabled dialog:has(.desk-project-panel){top:138px;max-height:calc(100dvh - 150px)}
+ body.desk-enabled dialog.desk-studio-cabinet{top:138px;max-height:calc(100dvh - 150px)}
  body.desk-enabled .desk-project-panel .desk-cabinet-footer button{min-height:44px}
  body.desk-enabled .desk-project-panel #desk-project-search{min-height:44px;font-size:16px}
 }

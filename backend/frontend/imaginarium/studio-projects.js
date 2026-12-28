@@ -53,10 +53,23 @@ async function deskLoadProjects(){
  catch(e){if(seq===deskProjectsSeq)deskProjectsError=e.message}
  finally{if(seq===deskProjectsSeq){deskProjectsLoading=false;deskRefreshProjects()}}
 }
-function deskToggleProjects(manage=false){
+// The shared dialog may be closed or repurposed by another header action.
+ // Synchronise explicit layer classes with its actual open/content state.
+ let deskCabinetObserver=null;
+ function deskSyncCabinetLayer(d){
+  const active=d.open&&!!d.querySelector('.desk-project-panel');
+  d.classList.toggle('desk-studio-cabinet',active);
+  document.body.classList.toggle('desk-studio-open',active)
+ }
+ function deskToggleProjects(manage=false){
  if(deskDismissMatching('.desk-project-panel'))return;
  deskManagingProjects=manage===true;deskCabinetTrash=null;deskProjectFilter='all';deskProjectQuery='';deskProjectPage=0;deskProjectsLoading=true;
- cwModal('My Studio','<div class=desk-project-panel>'+deskProjectsHTML()+'</div>',false);
+ const d=document.querySelector('dialog');
+ if(!deskCabinetObserver)deskCabinetObserver=new MutationObserver(()=>deskSyncCabinetLayer(d));
+ deskCabinetObserver.observe(d,{childList:true,attributes:true,attributeFilter:['open']});
+ d.classList.add('desk-studio-cabinet');document.body.classList.add('desk-studio-open');
+ try{cwModal('My Studio','<div class=desk-project-panel>'+deskProjectsHTML()+'</div>',false)}
+ finally{deskSyncCabinetLayer(d)}
  return deskLoadProjects()
 }
 function deskFilterProjects(filter){

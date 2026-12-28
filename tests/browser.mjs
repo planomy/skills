@@ -1283,13 +1283,19 @@ try{
   await entry.tap()
   await studioTablet.locator('dialog[open] .desk-project-card').first().waitFor()
   assert.ok(await evalPage(studioTablet,()=>{const d=document.querySelector('dialog[open]'),r=d.getBoundingClientRect(),f=d.querySelector('.desk-cabinet-footer').getBoundingClientRect();return r.width>200&&r.height>100&&r.left>=0&&r.right<=innerWidth+1&&r.top>=0&&f.bottom<=innerHeight+1}))
-  assert.equal(await studioTablet.locator('main').isVisible(),false)
+  assert.ok(await evalPage(studioTablet,()=>{
+   const d=document.querySelector('dialog[open]'),book=d.querySelector('.desk-project-card'),r=book.getBoundingClientRect();
+   return document.body.classList.contains('desk-studio-open')&&d.classList.contains('desk-studio-cabinet')&&
+    ['main','#desk-rail','#desk-shelf','#desk-props'].every(s=>getComputedStyle(document.querySelector(s)).display==='none')&&
+    book.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))
+  }))
   await studioTablet.getByRole('button',{name:'Manage',exact:true}).tap()
   await studioTablet.locator('dialog[open] .desk-manage-slot').first().waitFor()
   await studioTablet.getByRole('button',{name:'Done',exact:true}).tap()
   await write.tap()
   await entry.tap()
   await studioTablet.locator('dialog[open] .desk-project-panel').waitFor({state:'hidden'})
+  await poll(studioTablet,()=>!document.body.classList.contains('desk-studio-open')&&getComputedStyle(document.querySelector('main')).display!=='none')
  }
  await studioTablet.close()
  await evalPage(student,()=>{openDiscover()})
