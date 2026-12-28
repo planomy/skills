@@ -304,7 +304,8 @@ async function deskLoadProjects(){
 function deskToggleProjects(){
  if(deskDismissMatching('.desk-project-panel'))return;
  deskProjectFilter='all';deskProjectQuery='';deskProjectPage=0;deskProjectsLoading=true;
- cwModal('My Studio','<div class=desk-project-panel>'+deskProjectsHTML()+'</div>');
+ const dialog=cwModal('My Studio','<div class=desk-project-panel>'+deskProjectsHTML()+'</div>');
+ dialog.close();dialog.show();
  return deskLoadProjects()
 }
 function deskFilterProjects(filter){
