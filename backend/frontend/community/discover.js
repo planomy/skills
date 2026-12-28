@@ -32,10 +32,11 @@ async function openDiscover(publicationId=null,chapterPosition=null,scope='all',
  discoverState.scope=publicationId!==null?'all':['following','bookshelf'].includes(scope)?scope:'all';
  discoverState.towerCollection='all';
  if(typeof deskPlusReset==='function')deskPlusReset(true);
- discoverState.book=null;discoverState.gems=[];discoverState.shelfOffsets=[];discoverBooks.splice(discoverSampleCount);discoverState.libraryStatus='Loading publications…';draw('discover');(typeof deskResetScroll==='function'?deskResetScroll():window.scrollTo(0,0));
+ discoverState.book=null;discoverState.gems=[];discoverState.shelfOffsets=[];discoverState.weeklyReadingCount=null;discoverBooks.splice(discoverSampleCount);discoverState.libraryStatus='Loading publications…';draw('discover');(typeof deskResetScroll==='function'?deskResetScroll():window.scrollTo(0,0));
  try{
   const result=await studioApi(discoverState.scope==='bookshelf'?'bookshelf':discoverState.scope==='following'?'following':'library');if(seq!==discoverState.seq)return;
   if(discoverState.scope==='bookshelf'&&typeof result.plus==='boolean'){const changed=live.plus!==result.plus||live.plusShelf!==result.plusShelf;live.plus=result.plus;live.academy=result.academy;live.plusShelf=result.plusShelf;if(changed&&mode==='discover'&&discoverState.book===null&&typeof deskEnabled==='function'&&deskEnabled())draw('discover')}
+  discoverState.weeklyReadingCount=Number.isSafeInteger(result.weeklyReadingCount)?result.weeklyReadingCount:null;
   discoverState.gems=Array.isArray(result.hiddenGems)?result.hiddenGems.filter(Number.isSafeInteger):[];
   if(publicationId!==null&&!result.works.some(w=>w.id===publicationId)){const single=await studioApi('publication',{id:publicationId});if(seq!==discoverState.seq)return;result.works.push(...single.works);result.reading={...result.reading,...single.reading}}
   for(const w of result.works){if(!studioGenres.includes(w.genre)||!studioThemes.some(t=>t[0]===w.theme))continue;discoverBooks.push({...w,reading:result.reading?.[w.id]||null,real:true,symbol:studioThemes.find(t=>t[0]===w.theme)?.[2]||'✦'})}
@@ -102,7 +103,7 @@ function discoverFilter(genre){if(!['All',...discoverBooks.map(b=>b.genre)].incl
 function discoverSearch(value){discoverState.query=value;if(typeof deskPlusReset==='function')deskPlusReset();discoverRefreshResults()}
 function discoverShelfOffsets(){return [...document.querySelectorAll('#dc-root .dc-scroll-shelf .dc-books')].map(track=>[track.id,track.scrollLeft])}
 function discoverRestoreShelfOffsets(offsets){for(const [id,left] of offsets||[]){const track=document.getElementById(id);if(track)track.scrollLeft=left}discoverSyncShelfControls()}
-function discoverRefreshResults(preserveScroll=false){const el=document.getElementById('dc-results');if(el){const offsets=preserveScroll?discoverShelfOffsets():[];el.innerHTML=discoverResults();discoverRestoreShelfOffsets(offsets)}}
+function discoverRefreshResults(preserveScroll=false){const el=document.getElementById('dc-results');if(el){const offsets=preserveScroll?discoverShelfOffsets():[];el.innerHTML=discoverResults();discoverRestoreShelfOffsets(offsets);if(typeof deskDiscoverUpdateGauge==='function')deskDiscoverUpdateGauge()}}
 async function discoverRead(i,position=null){
  const b=discoverBooks[i];if(!b)return;if(discoverState.book===null)discoverState.shelfOffsets=discoverShelfOffsets();discoverState.book=i;
  if(b.real){b.readerLoading=true;b.readerError='';b.readerChapters=null;b.readerIndex=0;b.readerFeedbackStatus=''}
@@ -126,7 +127,7 @@ async function discoverChooseChapter(i,n){
 async function discoverChangeReading(i,action,extra={},redraw=true){
  const b=discoverBooks[i];if(!b?.real||!b.reading||(!b.reading.canInteract&&!['reader-bookmark','reader-remove'].includes(action))||b.readerBusy)return;b.readerBusy=true
  try{
-  const result=await studioApi(action,{id:b.id,...extra});b.reading=result.reading;
+  const result=await studioApi(action,{id:b.id,...extra});b.reading=result.reading;if(Number.isSafeInteger(result.weeklyReadingCount))discoverState.weeklyReadingCount=result.weeklyReadingCount;
   b.readerFeedbackStatus=action==='reader-feedback'?'Your encouragement is saved.':action==='reader-finish'?(extra.enabled?'Marked as finished.':'Marked as currently reading.'):action==='reader-bookmark'?(extra.enabled?'Saved to your bookshelf.':'Bookmark removed.'):action==='reader-remove'?'Removed from your bookshelf.':''
  }catch(e){b.readerFeedbackStatus=e.message}
  finally{

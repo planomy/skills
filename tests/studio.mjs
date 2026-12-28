@@ -432,7 +432,13 @@ let authorStats=user(a,'author-activity').activity
 assert.equal(authorStats.readers,1);assert.equal(authorStats.reactions,2);assert.equal(authorStats.messageCounts[7],1)
 assert.deepEqual(Object.keys(authorStats).sort(),['followers','messageCounts','reactionCounts','reactions','readers'])
 assert.equal(user(b,'author-activity',{id:readerId}).activity.readers,0)
-reading=user(b,'reader-finish',{id:readerId,position:1,enabled:true}).reading;assert(reading.finished)
+const weeklyBefore=user(b,'library').weeklyReadingCount
+const weeklyFinish=user(b,'reader-finish',{id:readerId,position:1,enabled:true});reading=weeklyFinish.reading;assert(reading.finished)
+assert.equal(weeklyFinish.weeklyReadingCount,weeklyBefore+1)
+assert.equal(user(b,'reader-finish',{id:readerId,position:1,enabled:true}).weeklyReadingCount,weeklyBefore+1)
+assert.equal(user(b,'bookshelf').weeklyReadingCount,weeklyBefore+1)
+assert.equal(user(a,'library').weeklyReadingCount,0)
+const gaugeNow=now;now+=7*86400000;assert.equal(user(b,'library').weeklyReadingCount,0);now=gaugeNow
 const nextReader=user(a,'chapter-add',{id:readerId,revision:readerBook.revision,chapterTitle:'A New World'})
 readerBook=nextReader.work
 readerBook=user(a,'chapter-submit',{id:readerId,revision:readerBook.revision,chapterId:nextReader.chapterId,chapterTitle:'A New World',body:readerBody,acknowledged:true}).work

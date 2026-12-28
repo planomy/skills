@@ -1,3 +1,4 @@
+import {nextSundayCutoff} from './weekly.mjs'
 import { randomInt } from 'node:crypto'
 import { PNG } from 'pngjs'
 import { gzipSync, gunzipSync } from 'node:zlib'
@@ -282,6 +283,10 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
   if(row.staff)return editorialParts(row)
   return [{id:0,position:1,published_at:row.published_at},...sql("SELECT id,position,published_at FROM studio_chapters WHERE work=? AND status='published' ORDER BY position").all(row.id)]
  }
+ function weeklyReadingCount(uid){
+  const at=clock(),start=nextSundayCutoff(at)-7*86400000;
+  return sql('SELECT count(*) n FROM studio_reader_activity WHERE reader=? AND finished_at>=? AND finished_at<=?').get(uid,start,at).n
+ }
  function readerState(uid,row,parts=publishedParts(row)){
   const a=sql('SELECT * FROM studio_reader_activity WHERE reader=? AND work=?').get(uid,row.id)
   const latest=parts.at(-1),current=parts.find(c=>c.id===a?.last_chapter)||parts[0]
@@ -295,7 +300,7 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
   // never create self-reads, self-feedback or self-finish records.
   check(uid!==row.student||['reader-bookmark','reader-remove'].includes(b.action),'You cannot give feedback to your own writing.',403)
   const a=sql('SELECT * FROM studio_reader_activity WHERE reader=? AND work=?').get(uid,row.id)
-  if(b.action==='reader-state')return {reading:readerState(uid,row,parts)}
+  if(b.action==='reader-state')return {reading:readerState(uid,row,parts),weeklyReadingCount:weeklyReadingCount(uid)}
   if(b.action==='reader-open'){
    const part=parts.find(c=>c.position===(b.position??readerState(uid,row,parts).position));check(part,'Chapter not found.',404)
    const at=clock()
@@ -319,7 +324,7 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
    const mask=b.reactions.reduce((bits,r)=>bits|(1<<r),0)
    if(mask!==a.reactions||b.message!==a.message)sql('UPDATE studio_reader_activity SET reactions=?,message=?,updated_at=? WHERE reader=? AND work=?').run(mask,b.message,clock(),uid,row.id)
   }
-  return {reading:readerState(uid,row,parts)}
+  return {reading:readerState(uid,row,parts),weeklyReadingCount:weeklyReadingCount(uid)}
  }
  function authorActivity(uid){
   // Only aggregate numbers and fixed-bank counts, never reader names, IDs or reading positions.
@@ -386,7 +391,7 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
    }
   }
   const works=rows.map(r=>{const entry=publicEntry(r);if(latest)delete entry.body;else{entry.avatar=r.staff?null:avatar(r.student);entry.chapterCount=r.staff?editorialParts(r).length:1+sql("SELECT count(*) n FROM studio_chapters WHERE work=? AND status='published'").get(r.id).n}return entry})
-  return {works,...(viewer===null?{}:{reading:Object.fromEntries(rows.map(r=>[r.id,readerState(viewer,r)]))}),...(hiddenGems===null?{}:{hiddenGems})}
+  return {works,...(viewer===null?{}:{reading:Object.fromEntries(rows.map(r=>[r.id,readerState(viewer,r)])),weeklyReadingCount:weeklyReadingCount(viewer)}),...(hiddenGems===null?{}:{hiddenGems})}
  }
  function coverImage(id,user,admin){
   check(safeId(id),'Cover not found.',404)

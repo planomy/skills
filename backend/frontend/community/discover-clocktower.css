@@ -226,7 +226,7 @@ body.desk-enabled #dc-root.dc-clocktower .dc-tower-search .dc-tower-surprise::be
 
 /* Owner's illustrated clocktower and real display stands. */
 body.desk-enabled #dc-root.dc-clocktower{background-image:url('/assets/discover-clocktower-v2.webp')}
-#dc-tower-clock{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#dc-tower-clock,#dc-tower-gauge{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 body.desk-enabled #dc-root.dc-clocktower .dc-tower-search::before,
 body.desk-enabled #dc-root.dc-clocktower .dc-tower-search::after{display:none}
 body.desk-enabled #dc-root.dc-clocktower .dc-tower-book{
@@ -259,6 +259,6 @@ body.desk-enabled #dc-root.dc-clocktower .dc-tower-book .dc-tower-save{
  body.desk-enabled #dc-root.dc-clocktower .dc-tower-status{top:47.8%}
 }
 @media(max-width:850px){
- #dc-tower-clock{display:none}
+ #dc-tower-clock,#dc-tower-gauge{display:none}
  body.desk-enabled #dc-root.dc-clocktower .dc-tower-book{width:min(100%,180px)}
 }

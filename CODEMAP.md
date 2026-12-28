@@ -34,6 +34,8 @@ Classic and Imaginarium use the same publications, reading state, student progre
 - `branding.mjs`, `public-assets.mjs`: branding and asset serving; check the explicit registration list in `server.mjs` for new images.
 - `sets.js`, `set2.js`: question banks/content; read `CONTENT_STANDARDS.md` before changes. Do not reformat or load the complete bank for a UI fix.
 
+Discover's weekly reading gauge uses the authenticated `weeklyReadingCount` supplied by `backend/studio.mjs` and the existing Brisbane Sunday 5 pm cutoff in `backend/weekly.mjs`; no extra tracking table.
+
 Discover artwork: `backend/discover-clocktower-v2.webp`, `discover-fittings-v1.webp`, `discover-bookstand-v1.webp`. Bookshelf artwork follows `backend/bookshelf-<theme>-v2.webp`. Desk room art follows `backend/desk-<room>-v1.webp`.
 
 ## Focused checks
