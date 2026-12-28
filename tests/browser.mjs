@@ -867,15 +867,15 @@ try{
  // The cabinet is the full-screen scene (not a card above the controls).
  const fullShelf=await evalPage(plusReader,()=>{
   const rect=s=>document.querySelector(s).getBoundingClientRect(),stage=rect('.desk-plus-stage'),
-   header=rect('header'),title=rect('.dc-browse-header h1'),genres=rect('.dc-genres'),toolbar=rect('.desk-plus-toolbar'),search=rect('#dc-search'),
+   header=rect('header'),genres=rect('.dc-genres'),toolbar=rect('.desk-plus-pagination'),search=rect('#dc-search'),
    genre=document.querySelector('#desk-plus-genre'),css=getComputedStyle(genre);
   return {top:stage.top,left:stage.left,right:stage.right,bottom:stage.bottom,width:innerWidth,height:innerHeight,
-   titleTop:title.top,searchTop:search.top,genresTop:genres.top,toolbarBottom:toolbar.bottom,headerBottom:header.bottom,footerMid:(title.left+rect(".desk-plus-style-button").right)/2,
+   searchTop:search.top,genresTop:genres.top,toolbarBottom:toolbar.bottom,headerBottom:header.bottom,footerMid:(search.left+toolbar.right)/2,
    colour:css.color,background:css.backgroundColor,
    roomHidden:getComputedStyle(document.body,'::before').display==='none'}
  })
  assert.ok(Math.abs(fullShelf.top)<2&&Math.abs(fullShelf.left)<2&&Math.abs(fullShelf.right-fullShelf.width)<2&&Math.abs(fullShelf.bottom-fullShelf.height)<2,'Artwork spans the viewport')
- assert.ok(fullShelf.titleTop>fullShelf.height*.85&&fullShelf.searchTop>fullShelf.height*.85&&fullShelf.genresTop>fullShelf.titleTop&&fullShelf.toolbarBottom<=fullShelf.height,'Controls dock within the timber footer')
+ assert.ok(fullShelf.searchTop>fullShelf.height*.85&&Math.abs(fullShelf.genresTop-fullShelf.searchTop)<10&&fullShelf.toolbarBottom<=fullShelf.height,'Controls dock within the timber footer')
  assert.ok(Math.abs(fullShelf.footerMid-fullShelf.width/2)<5,'Footer is centred')
  assert.ok(fullShelf.headerBottom<fullShelf.height*.15&&fullShelf.roomHidden,'One coherent backdrop behind the preserved top navigation')
  assert.equal(fullShelf.colour,'rgb(255, 242, 213)');assert.equal(fullShelf.background,'rgb(21, 19, 16)')
