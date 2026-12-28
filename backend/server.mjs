@@ -197,6 +197,8 @@ const brandingAssets=new Map([
  ['/assets/studio-cabinet-v1.webp',{type:'image/webp',bytes:readFileSync('backend/studio-cabinet-v1.webp')}],
  ['/assets/discover-clocktower-v1.webp',{type:'image/webp',bytes:readFileSync('backend/discover-clocktower-v1.webp')}],
  ['/assets/discover-fittings-v1.webp',{type:'image/webp',bytes:readFileSync('backend/discover-fittings-v1.webp')}],
+ ['/assets/discover-clocktower-v2.webp',{type:'image/webp',bytes:readFileSync('backend/discover-clocktower-v2.webp')}],
+ ['/assets/discover-bookstand-v1.webp',{type:'image/webp',bytes:readFileSync('backend/discover-bookstand-v1.webp')}],
  ...['midnight','treehouse','observatory','underwater','skyship','conservatory','quill','tea'].map(key=>['/assets/desk-'+key+'-v1.webp',{type:'image/webp',bytes:readFileSync('backend/desk-'+key+'-v1.webp')}]),
  ...['mystery','fantasy','adventure','science','mixed'].map(key=>['/assets/writing-covers-'+key+'-v1.webp',{type:'image/webp',bytes:readFileSync('backend/writing-covers-'+key+'-v1.webp')}]),
  ...['midnight-express','last-guardian','map-of-nowhere','school-without-bells','robot-who-hated-tidying','small-things','seventh-door','postcard-from-mars'].map(key=>['/assets/exemplar-'+key+'-v1.webp',{type:'image/webp',bytes:readFileSync('backend/exemplar-'+key+'-v1.webp')}]),
