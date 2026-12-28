@@ -868,14 +868,15 @@ try{
  const fullShelf=await evalPage(plusReader,()=>{
   const rect=s=>document.querySelector(s).getBoundingClientRect(),stage=rect('.desk-plus-stage'),
    header=rect('header'),title=rect('.dc-browse-header h1'),genres=rect('.dc-genres'),toolbar=rect('.desk-plus-toolbar'),search=rect('#dc-search'),
-   genre=document.querySelector('[data-dc-genre="Fantasy"]'),css=getComputedStyle(genre);
+   genre=document.querySelector('#desk-plus-genre'),css=getComputedStyle(genre);
   return {top:stage.top,left:stage.left,right:stage.right,bottom:stage.bottom,width:innerWidth,height:innerHeight,
-   titleTop:title.top,searchTop:search.top,genresTop:genres.top,toolbarBottom:toolbar.bottom,headerBottom:header.bottom,
+   titleTop:title.top,searchTop:search.top,genresTop:genres.top,toolbarBottom:toolbar.bottom,headerBottom:header.bottom,footerMid:(title.left+rect(".desk-plus-style-button").right)/2,
    colour:css.color,background:css.backgroundColor,
    roomHidden:getComputedStyle(document.body,'::before').display==='none'}
  })
  assert.ok(Math.abs(fullShelf.top)<2&&Math.abs(fullShelf.left)<2&&Math.abs(fullShelf.right-fullShelf.width)<2&&Math.abs(fullShelf.bottom-fullShelf.height)<2,'Artwork spans the viewport')
  assert.ok(fullShelf.titleTop>fullShelf.height*.85&&fullShelf.searchTop>fullShelf.height*.85&&fullShelf.genresTop>fullShelf.titleTop&&fullShelf.toolbarBottom<=fullShelf.height,'Controls dock within the timber footer')
+ assert.ok(Math.abs(fullShelf.footerMid-fullShelf.width/2)<5,'Footer is centred')
  assert.ok(fullShelf.headerBottom<fullShelf.height*.15&&fullShelf.roomHidden,'One coherent backdrop behind the preserved top navigation')
  assert.equal(fullShelf.colour,'rgb(255, 242, 213)');assert.equal(fullShelf.background,'rgb(21, 19, 16)')
  for(const [theme,name] of [['treehouse','Treehouse shelves'],['alchemist','The alchemist’s cabinet'],['celestial','Celestial library'],['midnight','Midnight library']]){
@@ -885,7 +886,10 @@ try{
   assert.ok(await evalPage(plusReader,theme=>getComputedStyle(document.querySelector('.desk-plus-stage')).backgroundImage.includes('bookshelf-'+theme+'-v2.webp'),theme))
   await checkCoverFit()
  }
- await plusReader.getByRole('button',{name:'Finished reading',exact:true}).click()
+ await plusReader.locator('#desk-plus-genre').selectOption('Fantasy')
+ assert.equal(await evalPage(plusReader,()=>discoverState.genre),'Fantasy')
+ await plusReader.locator('#desk-plus-genre').selectOption('All')
+ await plusReader.locator('#desk-plus-reading').selectOption('finished')
  await plusReader.getByRole('button',{name:/Read The Lantern by/}).waitFor()
  await plusReader.locator('#dc-search').fill('Nonexistent title')
  await plusReader.getByText('No matching books',{exact:true}).waitFor()
