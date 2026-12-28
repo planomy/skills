@@ -3,7 +3,8 @@ body.desk-enabled:has(dialog[open] .desk-project-panel)>main,
 body.desk-enabled:has(dialog[open] .desk-project-panel)>:is(#desk-rail,#desk-shelf,#desk-props){visibility:hidden}
 body.desk-enabled dialog:has(.desk-project-panel){
  position:fixed;inset:auto 0 10dvh;margin:0 auto;padding:0;
- width:min(76vw,125dvh);aspect-ratio:1500/871;max-width:none;max-height:none;
+ /* Explicit height prevents content-sized dialogs collapsing in WebKit when every child is absolute. */
+ width:min(76vw,125dvh);height:min(44.1307vw,72.5833dvh);aspect-ratio:1500/871;max-width:none;max-height:none;
  background:url('/assets/studio-cabinet-v1.webp') center/100% 100% no-repeat;
  border:0;border-radius:0;box-shadow:none;overflow:visible;color:#fff0cf;container-type:inline-size;
 }
@@ -89,7 +90,7 @@ body.desk-enabled .desk-project-panel .desk-cabinet-prev{left:5%}
 body.desk-enabled .desk-project-panel .desk-cabinet-next{right:5%}
 body.desk-enabled .desk-project-panel .desk-cabinet-arrow:disabled{opacity:.3}
 @media(max-width:760px),(max-height:480px){
- body.desk-enabled dialog:has(.desk-project-panel){inset:8dvh 0 auto;width:94vw;max-height:84dvh;aspect-ratio:auto;overflow:auto;padding:14px;background:#342012;border:1px solid #bd9860;border-radius:12px}
+ body.desk-enabled dialog:has(.desk-project-panel){inset:8dvh 0 auto;width:94vw;height:auto;max-height:84dvh;aspect-ratio:auto;overflow:auto;padding:14px;background:#342012;border:1px solid #bd9860;border-radius:12px}
  body.desk-enabled dialog:has(.desk-project-panel)>h2{position:static;width:auto;height:auto;display:block;color:#ffe0a1;font-size:24px;margin:0 0 10px}
  body.desk-enabled dialog:has(.desk-project-panel)>.cw-close{top:13px;right:13px}
  body.desk-enabled dialog:has(.desk-project-panel) .desk-project-panel{position:static;display:grid;gap:10px}
