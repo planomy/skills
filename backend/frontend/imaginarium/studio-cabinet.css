@@ -5,6 +5,8 @@ body.desk-enabled.desk-studio-open>main,
 body.desk-enabled.desk-studio-open>#desk-rail,
 body.desk-enabled.desk-studio-open>#desk-shelf,
 body.desk-enabled.desk-studio-open>#desk-props{display:none!important;visibility:hidden!important;pointer-events:none!important}
+/* The sticky tablet header must remain above the non-modal cabinet. */
+body.student-shell.desk-enabled.desk-studio-open>header{z-index:70!important}
 body.desk-enabled dialog.desk-studio-cabinet{
  position:fixed;z-index:55;inset:auto 0 76px;margin:0 auto;padding:0;
  /* Explicit height prevents content-sized dialogs collapsing in WebKit when every child is absolute. */
