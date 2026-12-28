@@ -2,9 +2,9 @@
 body.desk-enabled:has(dialog[open] .desk-project-panel)>main,
 body.desk-enabled:has(dialog[open] .desk-project-panel)>:is(#desk-rail,#desk-shelf,#desk-props){visibility:hidden}
 body.desk-enabled dialog:has(.desk-project-panel){
- position:fixed;inset:auto 0 10dvh;margin:0 auto;padding:0;
+ position:fixed;inset:auto 0 112px;margin:0 auto;padding:0;
  /* Explicit height prevents content-sized dialogs collapsing in WebKit when every child is absolute. */
- width:min(76vw,125dvh);height:min(44.1307vw,72.5833dvh);aspect-ratio:1500/871;max-width:none;max-height:none;
+ width:min(76vw,125dvh,calc(172.2158dvh - 365.1px));height:min(44.1307vw,72.5833dvh,calc(100dvh - 212px));aspect-ratio:1500/871;max-width:none;max-height:none;
  background:url('/assets/studio-cabinet-v1.webp') center/100% 100% no-repeat;
  border:0;border-radius:0;box-shadow:none;overflow:visible;color:#fff0cf;container-type:inline-size;
 }
@@ -14,7 +14,7 @@ body.desk-enabled dialog:has(.desk-project-panel)>h2{
  color:#38200d;text-align:center;font:italic 700 clamp(15px,2.3cqw,32px)/1 Georgia,serif;text-shadow:0 1px #ffe5a7;
 }
 body.desk-enabled dialog:has(.desk-project-panel)>.cw-close{
- position:absolute;top:13.4%;right:12.7%;margin:0;z-index:3;
+ position:absolute;top:9%;right:-42px;margin:0;z-index:3;
 }
 body.desk-enabled dialog:has(.desk-project-panel)>.cw-close button{
  width:clamp(24px,3.3cqw,38px);height:clamp(24px,3.3cqw,38px);padding:0;font-size:0;
@@ -23,7 +23,7 @@ body.desk-enabled dialog:has(.desk-project-panel)>.cw-close button{
 body.desk-enabled dialog:has(.desk-project-panel)>.cw-close button::after{content:"×";font-size:24px;line-height:1}
 body.desk-enabled dialog:has(.desk-project-panel) .desk-project-panel{position:absolute;inset:0;display:block}
 body.desk-enabled .desk-project-panel .desk-project-toolbar{
- position:absolute;top:13.7%;right:17%;z-index:2;justify-content:flex-end;
+ display:flex;align-items:center;gap:8px;justify-content:flex-end;
 }
 body.desk-enabled .desk-project-panel .desk-project-toolbar button{
  padding:6px 11px;border:1px solid #ffe1a0;border-radius:18px;background:linear-gradient(#f9d996,#d59a42);
@@ -58,32 +58,32 @@ body.desk-enabled .desk-project-panel .desk-project-card .dc-cover-title{font-si
 body.desk-enabled .desk-project-panel .desk-project-card .dc-cover-author{font-size:clamp(8px,1cqw,13px)}
 body.desk-enabled .desk-project-panel .desk-project-card .dc-cover-symbol{font-size:clamp(20px,4cqw,48px)}
 body.desk-enabled .desk-project-panel .desk-project-info{
- position:absolute;left:12%;right:12%;bottom:8.5%;height:12%;box-sizing:border-box;
+ position:absolute;left:12%;right:12%;bottom:9%;height:9%;box-sizing:border-box;
  display:grid;align-content:center;justify-items:center;gap:1px;min-width:0;padding:1px 4px;
  background:linear-gradient(#52341b,#21140c);border:1px solid #ac8249;border-radius:3px;
 }
-body.desk-enabled .desk-project-panel .desk-project-info strong{
- max-width:100%;font:700 clamp(8px,1.22cqw,15px)/1.1 Georgia,serif;color:#ffe6ad;
- white-space:nowrap;text-overflow:ellipsis;overflow:hidden;
-}
 body.desk-enabled .desk-project-panel .desk-project-status{
- background:none;color:#e8cc93;padding:0;font-size:clamp(7px,.9cqw,11px);line-height:1.1;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;
+ background:none;color:#e8cc93;padding:0;font-size:clamp(8px,1.02cqw,13px);line-height:1.1;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;
 }
 body.desk-enabled .desk-project-panel .desk-project-status.desk-book-published{color:#a9e2a2}
 body.desk-enabled .desk-project-panel .desk-project-status.desk-book-pending{color:#f4dca6}
 body.desk-enabled .desk-project-panel .desk-cabinet-footer{
- position:absolute;left:18.5%;right:18.5%;top:77.3%;height:12%;
- display:flex;align-items:center;justify-content:center;gap:clamp(4px,.7cqw,10px);
+ position:absolute;left:50%;top:calc(100% + 7px);transform:translateX(-50%);
+ width:min(92vw,max(100%,670px));display:grid;gap:6px;z-index:5;
 }
+body.desk-enabled .desk-project-panel .desk-cabinet-row{display:flex;align-items:center;justify-content:center;gap:8px;min-width:0}
+body.desk-enabled .desk-project-panel .desk-cabinet-row .desk-project-toolbar{margin:0}
+body.desk-enabled .desk-project-panel .desk-cabinet-row .desk-project-toolbar button.blue{background:linear-gradient(#f9d996,#d59a42);color:#26190b;border-color:#ffe1a0}
+
 body.desk-enabled .desk-project-panel .desk-project-controls{display:flex;flex-wrap:nowrap;gap:2px;overflow:visible}
 body.desk-enabled .desk-project-panel .desk-cabinet-footer button{
  color:#fff1d0;background:#21170fdf;border:1px solid #ad874f;border-radius:18px;
- padding:5px clamp(3px,.52cqw,8px);font:600 clamp(9px,1.05cqw,13px)/1.15 Georgia,serif;white-space:nowrap;
+ padding:6px clamp(7px,.65cqw,11px);font:600 clamp(11px,1.05cqw,14px)/1.15 Georgia,serif;white-space:nowrap;
 }
 body.desk-enabled .desk-project-panel .desk-cabinet-footer button[aria-pressed=true]{background:#e9bc68;color:#24160b;border-color:#ffe4a5}
 body.desk-enabled .desk-project-panel #desk-project-search{
- min-width:0;width:100%;flex:1;padding:6px 9px;border:1px solid #af905e;border-radius:18px;
- background:#21170fdf;color:#fff1cf;font-size:clamp(9px,1.12cqw,13px);
+ min-width:100px;width:clamp(130px,22cqw,255px);flex:0 1 auto;padding:6px 9px;border:1px solid #af905e;border-radius:18px;
+ background:#21170fdf;color:#fff1cf;font-size:clamp(11px,1.12cqw,14px);
 }
 body.desk-enabled .desk-project-panel #desk-project-search::placeholder{color:#e6d9be}
 body.desk-enabled .desk-project-panel .desk-cabinet-footer small{white-space:nowrap;color:#f4dbad;font-size:10px}
@@ -91,10 +91,10 @@ body.desk-enabled .desk-project-panel .desk-cabinet-arrow{
  position:absolute;top:49%;width:clamp(25px,3.2cqw,40px);height:clamp(25px,3.2cqw,40px);padding:0;
  border:1px solid #d8b577;border-radius:50%;background:#271a11e8;color:#ffe2a1;font:700 25px/1 Georgia,serif;
 }
-body.desk-enabled .desk-project-panel .desk-cabinet-prev{left:5%}
-body.desk-enabled .desk-project-panel .desk-cabinet-next{right:5%}
+body.desk-enabled .desk-project-panel .desk-cabinet-prev{left:-43px}
+body.desk-enabled .desk-project-panel .desk-cabinet-next{right:-43px}
 body.desk-enabled .desk-project-panel .desk-cabinet-arrow:disabled{opacity:.3}
-@media(max-width:760px),(max-height:480px){
+@media(max-width:760px),(max-height:580px){
  body.desk-enabled dialog:has(.desk-project-panel){inset:8dvh 0 auto;width:94vw;height:auto;max-height:84dvh;aspect-ratio:auto;overflow:auto;padding:14px;background:#342012;border:1px solid #bd9860;border-radius:12px}
  body.desk-enabled dialog:has(.desk-project-panel)>h2{position:static;width:auto;height:auto;display:block;color:#ffe0a1;font-size:24px;margin:0 0 10px}
  body.desk-enabled dialog:has(.desk-project-panel)>.cw-close{top:13px;right:13px}
@@ -104,26 +104,28 @@ body.desk-enabled .desk-project-panel .desk-cabinet-arrow:disabled{opacity:.3}
  body.desk-enabled .desk-project-panel .desk-cabinet-footer{position:static;height:auto}
  body.desk-enabled .desk-project-panel .desk-project-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
  body.desk-enabled .desk-project-panel .desk-project-card{width:min(100%,clamp(76.67px,20.67vw,130px));height:clamp(115px,31vw,195px)}
- body.desk-enabled .desk-project-panel .desk-project-info{bottom:4%;height:17%;padding:0 2px}
- body.desk-enabled .desk-project-panel .desk-cabinet-footer{flex-wrap:wrap}
+ body.desk-enabled .desk-project-panel .desk-project-info{bottom:8%;height:12%;padding:0 2px}
+ body.desk-enabled .desk-project-panel .desk-cabinet-footer{width:100%;transform:none;gap:8px}
+ body.desk-enabled .desk-project-panel .desk-cabinet-row{flex-wrap:wrap}
+ body.desk-enabled .desk-project-panel .desk-project-toolbar{justify-content:center}
  body.desk-enabled .desk-project-panel .desk-project-controls{flex-wrap:wrap}
  body.desk-enabled .desk-project-panel #desk-project-search{flex:1 1 120px}
  body.desk-enabled .desk-project-panel .desk-cabinet-arrow{position:static;display:inline-block}
 }
 
-/* Cabinet activity fits the existing plaque; the keyhole remains a secret. */
-body.desk-enabled .desk-project-panel .desk-project-activity{position:absolute;top:13.7%;left:16.8%;width:22%;z-index:4;color:#fff0cd;font:700 clamp(8px,1.05cqw,13px)/1.2 Georgia,serif}
+/* Author activity is on the desk; the keyhole remains a secret. */
+body.desk-enabled .desk-project-panel .desk-project-activity{position:relative;width:auto;z-index:4;color:#fff0cd;font:700 clamp(11px,1.05cqw,13px)/1.2 Georgia,serif}
 body.desk-enabled .desk-project-panel .desk-project-activity summary{display:flex;gap:5px;justify-content:center;list-style:none;cursor:pointer}
 body.desk-enabled .desk-project-panel .desk-project-activity summary::-webkit-details-marker{display:none}
 body.desk-enabled .desk-project-panel .desk-project-activity summary span{background:#21170fe8;border:1px solid #c69a57;border-radius:7px;text-align:center;padding:3px 5px;white-space:nowrap}
 body.desk-enabled .desk-project-panel .desk-project-activity summary b{display:block;color:#ffd48c}
-body.desk-enabled .desk-project-panel .desk-project-activity-detail{position:absolute;top:100%;left:0;width:min(40cqw,330px);background:#27180ff9;border:1px solid #b88946;border-radius:9px;padding:12px;box-shadow:0 5px 20px #0009;font:14px/1.4 Georgia,serif;color:#fff0cd;max-height:45cqw;overflow:auto}
+body.desk-enabled .desk-project-panel .desk-project-activity-detail{position:absolute;bottom:calc(100% + 6px);left:0;width:min(75vw,330px);background:#27180ff9;border:1px solid #b88946;border-radius:9px;padding:12px;box-shadow:0 5px 20px #0009;font:14px/1.4 Georgia,serif;color:#fff0cd;max-height:45cqw;overflow:auto}
 body.desk-enabled .desk-project-panel .desk-project-activity-detail h2{font-size:17px;color:#ffe1a2;margin:0 0 8px}
 body.desk-enabled .desk-project-panel .desk-project-activity-detail .st-author-stats{display:flex;gap:15px;margin-bottom:8px}
 body.desk-enabled .desk-project-panel .desk-project-activity-detail .st-author-stats strong{display:block;color:#ffd48c;font-size:20px}
 body.desk-enabled .desk-project-panel .desk-cabinet-lock{position:absolute;left:46.5%;top:87.5%;width:7%;height:6%;border:0;background:transparent;border-radius:50%;z-index:2;padding:0;cursor:pointer}
 body.desk-enabled .desk-project-panel .desk-cabinet-lock:hover,.desk-cabinet-lock:focus-visible{box-shadow:0 0 14px #ffd17b}
-@media(max-width:750px),(max-height:500px){
+@media(max-width:760px),(max-height:580px){
  body.desk-enabled .desk-project-panel .desk-project-activity{position:relative;top:auto;left:auto;width:auto;font-size:12px}
  body.desk-enabled .desk-project-panel .desk-project-activity-detail{position:static;width:auto;max-height:180px}
  body.desk-enabled .desk-project-panel .desk-cabinet-lock{position:static;width:auto;height:auto;border:1px solid #c69a57;border-radius:8px;color:#ffe2ab;background:#291a12;padding:6px}
