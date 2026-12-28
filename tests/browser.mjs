@@ -851,11 +851,25 @@ try{
  await plusReader.getByRole('button',{name:/Read The Lantern by/}).waitFor()
  const bounds=await evalPage(plusReader,()=>{const stage=document.querySelector('.desk-plus-stage').getBoundingClientRect(),book=document.querySelector('.desk-plus-read').getBoundingClientRect(),row=document.querySelector('.desk-plus-top').getBoundingClientRect();return {height:book.height,base:book.bottom,row:row.bottom,top:stage.top,bottom:stage.bottom}})
  assert.ok(bounds.height>75&&Math.abs(bounds.base-bounds.row)<3&&bounds.bottom>bounds.base,'Real cover rests on the first ledge')
+ // The cabinet is the full-screen scene (not a card above the controls).
+ const fullShelf=await evalPage(plusReader,()=>{
+  const rect=s=>document.querySelector(s).getBoundingClientRect(),stage=rect('.desk-plus-stage'),
+   header=rect('header'),title=rect('.dc-browse-header h1'),genres=rect('.dc-genres'),toolbar=rect('.desk-plus-toolbar'),search=rect('#dc-search'),
+   genre=document.querySelector('[data-dc-genre="Fantasy"]'),css=getComputedStyle(genre);
+  return {top:stage.top,left:stage.left,right:stage.right,bottom:stage.bottom,width:innerWidth,height:innerHeight,
+   titleTop:title.top,searchTop:search.top,genresTop:genres.top,toolbarBottom:toolbar.bottom,headerBottom:header.bottom,
+   colour:css.color,background:css.backgroundColor,
+   roomHidden:getComputedStyle(document.body,'::before').display==='none'}
+ })
+ assert.ok(Math.abs(fullShelf.top)<2&&Math.abs(fullShelf.left)<2&&Math.abs(fullShelf.right-fullShelf.width)<2&&Math.abs(fullShelf.bottom-fullShelf.height)<2,'Artwork spans the viewport')
+ assert.ok(fullShelf.titleTop>fullShelf.height*.85&&fullShelf.searchTop>fullShelf.height*.85&&fullShelf.genresTop>fullShelf.titleTop&&fullShelf.toolbarBottom<=fullShelf.height,'Controls dock within the timber footer')
+ assert.ok(fullShelf.headerBottom<fullShelf.height*.15&&fullShelf.roomHidden,'One coherent backdrop behind the preserved top navigation')
+ assert.equal(fullShelf.colour,'rgb(255, 242, 213)');assert.equal(fullShelf.background,'rgb(21, 19, 16)')
  for(const [theme,name] of [['treehouse','Treehouse shelves'],['alchemist','The alchemist’s cabinet'],['celestial','Celestial library'],['midnight','Midnight library']]){
   await plusReader.locator('.desk-plus-style-button').click()
   await plusReader.locator('.desk-plus-theme').filter({hasText:name}).click()
   await plusReader.locator('.desk-plus-stage[data-shelf-theme="'+theme+'"]').waitFor()
-  assert.ok(await evalPage(plusReader,theme=>getComputedStyle(document.querySelector('.desk-plus-stage')).backgroundImage.includes('bookshelf-'+theme+'-v1.webp'),theme))
+  assert.ok(await evalPage(plusReader,theme=>getComputedStyle(document.querySelector('.desk-plus-stage')).backgroundImage.includes('bookshelf-'+theme+'-v2.webp'),theme))
  }
  await plusReader.getByRole('button',{name:'Finished reading',exact:true}).click()
  await plusReader.getByRole('button',{name:/Read The Lantern by/}).waitFor()

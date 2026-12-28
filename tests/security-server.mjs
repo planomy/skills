@@ -53,7 +53,7 @@ try{
  ok(await post('/api/plus-shelf',{theme:'midnight'},student),403)
  ok(await post('/api/manage',{uid:u.id,plus:true},admin))
  for(const theme of ['midnight','treehouse','alchemist','celestial']){
-  const artwork=await fetch(origin+'/assets/bookshelf-'+theme+'-v1.webp')
+  const artwork=await fetch(origin+'/assets/bookshelf-'+theme+'-v2.webp')
   assert.equal(artwork.status,200);assert.equal(artwork.headers.get('content-type'),'image/webp')
   assert((await artwork.arrayBuffer()).byteLength<350000)
   assert.equal(ok(await post('/api/plus-shelf',{theme},student)).data.plusShelf,theme)
