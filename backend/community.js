@@ -345,8 +345,9 @@ function hubSelectExemplars(count){
  hubExemplarDeck.push(...hubExemplars);
 }
 function hubPublications(){
- const books=hubLibrary.works.slice(0,4);
- const exemplars=hubExemplars.slice(0,4-books.length);
+ const limit=typeof deskEnabled==='function'&&deskEnabled()?10:4;
+ const books=hubLibrary.works.slice(0,limit);
+ const exemplars=hubExemplars.slice(0,Math.max(0,limit-books.length));
  return '<section id=hub-publications class=hub-publications><div class=hub-section-head><h2>Fresh off the press</h2><button class=hub-text-button onclick="openDiscover()">View all <span>→</span></button></div>'+(hubLibrary.loading?'<p class=hub-shelf-empty role=status>Loading publications…</p>':hubLibrary.error?'<p class=hub-shelf-empty role=status>Publications unavailable.</p>':'<div class=hub-books>'+books.map(w=>'<button class=hub-book type=button onclick="openDiscover('+w.id+')">'+discoverCover(w)+'<span class=hub-book-caption><b>'+cwE(w.title)+'</b><small>'+cwE(w.author)+'</small></span></button>').join('')+exemplars.map(w=>'<button class=hub-book type=button data-exemplar onclick="hubReadExemplar('+discoverBooks.indexOf(w)+')">'+discoverCover(w)+'<span class=hub-book-caption><b>'+cwE(w.title)+'</b><small>Exemplar · '+cwE(w.author)+'</small></span></button>').join('')+hubPromptCard(hubPrompts[hubPromptIndex])+'</div>')+'</section>';
 }
 function hubChallenge(current,show=[]){
