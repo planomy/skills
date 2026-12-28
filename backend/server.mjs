@@ -196,6 +196,7 @@ const brandingAssets=new Map([
  ...shelfThemes.flatMap(key=>[1,2].map(v=>['/assets/bookshelf-'+key+'-v'+v+'.webp',{type:'image/webp',bytes:readFileSync('backend/bookshelf-'+key+'-v'+v+'.webp')}])),
  ['/assets/studio-cabinet-v1.webp',{type:'image/webp',bytes:readFileSync('backend/studio-cabinet-v1.webp')}],
  ['/assets/discover-clocktower-v1.webp',{type:'image/webp',bytes:readFileSync('backend/discover-clocktower-v1.webp')}],
+ ['/assets/discover-fittings-v1.webp',{type:'image/webp',bytes:readFileSync('backend/discover-fittings-v1.webp')}],
  ...['midnight','treehouse','observatory','underwater','skyship','conservatory','quill','tea'].map(key=>['/assets/desk-'+key+'-v1.webp',{type:'image/webp',bytes:readFileSync('backend/desk-'+key+'-v1.webp')}]),
  ...['mystery','fantasy','adventure','science','mixed'].map(key=>['/assets/writing-covers-'+key+'-v1.webp',{type:'image/webp',bytes:readFileSync('backend/writing-covers-'+key+'-v1.webp')}]),
  ...['midnight-express','last-guardian','map-of-nowhere','school-without-bells','robot-who-hated-tidying','small-things','seventh-door','postcard-from-mars'].map(key=>['/assets/exemplar-'+key+'-v1.webp',{type:'image/webp',bytes:readFileSync('backend/exemplar-'+key+'-v1.webp')}]),
