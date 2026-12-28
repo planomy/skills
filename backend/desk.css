@@ -768,3 +768,22 @@ body.desk-enabled .desk-project-panel .desk-cabinet-arrow:disabled{opacity:.3}
  body.desk-enabled .desk-project-panel #desk-project-search{flex:1 1 120px}
  body.desk-enabled .desk-project-panel .desk-cabinet-arrow{position:static;display:inline-block}
 }
+
+/* Cabinet activity fits the existing plaque; the keyhole remains a secret. */
+body.desk-enabled .desk-project-panel .desk-project-activity{position:absolute;top:13.7%;left:16.8%;width:22%;z-index:4;color:#fff0cd;font:700 clamp(8px,1.05cqw,13px)/1.2 Georgia,serif}
+body.desk-enabled .desk-project-panel .desk-project-activity summary{display:flex;gap:5px;justify-content:center;list-style:none;cursor:pointer}
+body.desk-enabled .desk-project-panel .desk-project-activity summary::-webkit-details-marker{display:none}
+body.desk-enabled .desk-project-panel .desk-project-activity summary span{background:#21170fe8;border:1px solid #c69a57;border-radius:7px;text-align:center;padding:3px 5px;white-space:nowrap}
+body.desk-enabled .desk-project-panel .desk-project-activity summary b{display:block;color:#ffd48c}
+body.desk-enabled .desk-project-panel .desk-project-activity-detail{position:absolute;top:100%;left:0;width:min(40cqw,330px);background:#27180ff9;border:1px solid #b88946;border-radius:9px;padding:12px;box-shadow:0 5px 20px #0009;font:14px/1.4 Georgia,serif;color:#fff0cd;max-height:45cqw;overflow:auto}
+body.desk-enabled .desk-project-panel .desk-project-activity-detail h2{font-size:17px;color:#ffe1a2;margin:0 0 8px}
+body.desk-enabled .desk-project-panel .desk-project-activity-detail .st-author-stats{display:flex;gap:15px;margin-bottom:8px}
+body.desk-enabled .desk-project-panel .desk-project-activity-detail .st-author-stats strong{display:block;color:#ffd48c;font-size:20px}
+body.desk-enabled .desk-project-panel .desk-cabinet-lock{position:absolute;left:46.5%;top:87.5%;width:7%;height:6%;border:0;background:transparent;border-radius:50%;z-index:2;padding:0;cursor:pointer}
+body.desk-enabled .desk-project-panel .desk-cabinet-lock:hover,.desk-cabinet-lock:focus-visible{box-shadow:0 0 14px #ffd17b}
+@media(max-width:750px),(max-height:500px){
+ body.desk-enabled .desk-project-panel .desk-project-activity{position:relative;top:auto;left:auto;width:auto;font-size:12px}
+ body.desk-enabled .desk-project-panel .desk-project-activity-detail{position:static;width:auto;max-height:180px}
+ body.desk-enabled .desk-project-panel .desk-cabinet-lock{position:static;width:auto;height:auto;border:1px solid #c69a57;border-radius:8px;color:#ffe2ab;background:#291a12;padding:6px}
+ body.desk-enabled .desk-project-panel .desk-cabinet-lock::after{content:"🔒 Locked drawer"}
+}

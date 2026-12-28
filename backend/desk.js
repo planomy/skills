@@ -99,7 +99,9 @@ async function deskSetEnabled(on){
  deskDismissMatching('.desk-project-panel');
  deskOn=!!on;try{sessionStorage.setItem('scribblab-desk-preview',on?'1':'0')}catch{}
  // Rendering the current state does not discard a draft or submit anything.
- if(!on){deskReaderQueue=null;openHub()}else if(mode==='hub')openHub();else draw(mode)
+ if(!on){deskReaderQueue=null;openHub()}
+ else if(mode==='hub'||(mode==='studio'&&!studioState.work))deskOpenHome();
+ else{hubLoadPublications();draw(mode)}
 }
 // Count the currently visible news items, not unread notifications.
 function deskNewsCount(){return (cw.data?.posts||[]).filter(p=>p.kind==='event'||p.kind==='announcement').length}
@@ -182,6 +184,7 @@ async function deskNavigate(key){
   return openMyAchievements(true)
  }
  if(!await deskLeave())return;
+ if(key!=='studio')deskDismissMatching('.desk-project-panel');
  deskReaderQueue=null;
  if(key==='hub')return deskOpenHome();
  if(key==='studio')return deskToggleProjects();
@@ -278,6 +281,12 @@ function deskShowStreak(){
  const goals=Number((wk?.rounds||0)>=3)+Number((wk?.paragraphs||0)>=1)+Number(!!wk?.submitted);
  cwModal('Writing streak','<div class=desk-streak-panel><div class=desk-streak-large>'+rewardIcon('flame')+'<strong>'+streak+' '+(streak===1?'week':'weeks')+'</strong></div><p>Complete three skill rounds, a paragraph and the Weekly Challenge to keep your streak going.</p><p>'+goals+' of 3 goals completed this week.</p><button type=button onclick="deskDismissMatching(\'.desk-streak-panel\');ssNavigate(\'achievements\')">My achievements</button></div>')
 }
+function deskCabinetLock(){alert('No Bobblewick has ever been able to unlock this drawer! What could be hidden inside?')}
+function deskProjectActivityHTML(){
+ const a=studioState.activity;if(!a||deskProjectsLoading)return '';
+ const count=n=>Number(n||0).toLocaleString('en-AU');
+ return '<details class=desk-project-activity><summary aria-label="Your author activity">'+[['Readers',a.readers],['Followers',a.followers],['Reactions',a.reactions]].map(([label,n])=>'<span><b>'+count(n)+'</b> '+label+'</span>').join('')+'</summary><div class=desk-project-activity-detail>'+studioAuthorActivity()+'</div></details>'
+}
 function deskProjectsHTML(){
  const q=deskProjectQuery.trim().toLowerCase(),list=deskProjects.filter(w=>(deskProjectFilter==='all'||w.status===deskProjectFilter)&&(!q||[w.title,w.genre].some(v=>String(v||'').toLowerCase().includes(q))));
  const pages=Math.max(1,Math.ceil(list.length/3));deskProjectPage=Math.min(deskProjectPage,pages-1);
@@ -285,7 +294,7 @@ function deskProjectsHTML(){
  const controls='<div class=desk-project-controls aria-label="Filter my projects">'+[['all','All projects'],['draft','Drafts'],['pending','Awaiting review'],['published','Published']].map(([key,label])=>'<button type=button onclick="deskFilterProjects(\''+key+'\')" aria-pressed="'+(deskProjectFilter===key)+'">'+label+'</button>').join('')+'</div>';
  const cards=deskProjectsLoading?'<p role=status>Loading your projects…</p>':deskProjectsError?'<p role=alert>'+cwE(deskProjectsError)+'</p><button type=button onclick="deskLoadProjects()">Retry</button>':shown.length?shown.map(w=>'<button type=button class="desk-project-card'+(studioState.work?.id===w.id?' current':'')+'" title="'+cwE((w.title||'Untitled')+' · '+(w.genre||''))+'" onclick="deskProjectOpen('+w.id+')">'+discoverCover(studioBook(w))+'<span class=desk-project-info><strong>'+cwE(w.title||'Untitled')+'</strong><span class="desk-project-status desk-book-'+cwE(w.status)+'">'+cwE(studioLabel(w.status))+(w.chapterCount>1?' · '+w.chapterCount+' chapters':'')+'</span></span></button>').join(''):'<p>'+(deskProjectFilter==='all'&&!q?'Your next story starts here.':'No matching projects.')+'</p>';
  const arrows=pages>1?'<button class="desk-cabinet-arrow desk-cabinet-prev" type=button aria-label="Previous projects" '+(!deskProjectPage?'disabled':'')+' onclick="deskProjectTurn(-1)">‹</button><button class="desk-cabinet-arrow desk-cabinet-next" type=button aria-label="Next projects" '+(deskProjectPage>=pages-1?'disabled':'')+' onclick="deskProjectTurn(1)">›</button>':'';
- return (typeof studioAuthorActivity==='function'?studioAuthorActivity():'')+'<div class=desk-project-toolbar><button type=button class=blue onclick="deskProjectNew()">＋ New project</button></div><div class=desk-project-grid>'+cards+'</div>'+arrows+'<div class=desk-cabinet-footer>'+controls+'<input id=desk-project-search type=search aria-label="Search projects" placeholder="Search projects…" value="'+cwE(deskProjectQuery)+'" oninput="deskSearchProjects(this.value)"><button type=button onclick="deskProjectManage()">Manage</button>'+(pages>1?'<small role=status>'+(deskProjectPage+1)+' / '+pages+'</small>':'')+'</div>'
+ return deskProjectActivityHTML()+'<button type=button class=desk-cabinet-lock aria-label="Try the locked drawer" title="Try the locked drawer" onclick="deskCabinetLock()"></button><div class=desk-project-toolbar><button type=button class=blue onclick="deskProjectNew()">＋ New project</button></div><div class=desk-project-grid>'+cards+'</div>'+arrows+'<div class=desk-cabinet-footer>'+controls+'<input id=desk-project-search type=search aria-label="Search projects" placeholder="Search projects…" value="'+cwE(deskProjectQuery)+'" oninput="deskSearchProjects(this.value)"><button type=button onclick="deskProjectManage()">Manage</button>'+(pages>1?'<small role=status>'+(deskProjectPage+1)+' / '+pages+'</small>':'')+'</div>'
 }
 function deskRefreshProjects(){
  const panel=document.querySelector('dialog[open] .desk-project-panel');if(!panel)return;
@@ -297,15 +306,14 @@ function deskSearchProjects(q){deskProjectQuery=q;deskProjectPage=0;deskRefreshP
 function deskProjectTurn(delta){deskProjectPage=Math.max(0,deskProjectPage+delta);deskRefreshProjects()}
 async function deskLoadProjects(){
  const seq=++deskProjectsSeq;deskProjectsLoading=true;deskProjectsError='';deskRefreshProjects();
- try{const [r,a]=await Promise.all([studioApi('list'),studioApi('author-activity').catch(()=>null)]);if(seq!==deskProjectsSeq)return;deskProjects=r.works||[];if(a)studioState.activity=a;studioState.alias=r.alias||studioState.alias}
+ try{const [r,a]=await Promise.all([studioApi('list'),studioApi('author-activity').catch(()=>null)]);if(seq!==deskProjectsSeq)return;deskProjects=r.works||[];studioState.activity=a?.activity||null;studioState.alias=r.alias||studioState.alias}
  catch(e){if(seq===deskProjectsSeq)deskProjectsError=e.message}
  finally{if(seq===deskProjectsSeq){deskProjectsLoading=false;deskRefreshProjects()}}
 }
 function deskToggleProjects(){
  if(deskDismissMatching('.desk-project-panel'))return;
  deskProjectFilter='all';deskProjectQuery='';deskProjectPage=0;deskProjectsLoading=true;
- const dialog=cwModal('My Studio','<div class=desk-project-panel>'+deskProjectsHTML()+'</div>');
- dialog.close();dialog.show();
+ cwModal('My Studio','<div class=desk-project-panel>'+deskProjectsHTML()+'</div>',false);
  return deskLoadProjects()
 }
 function deskFilterProjects(filter){
@@ -496,7 +504,7 @@ function deskAfterDraw(v){
   return
  }
  const previous=document.body.dataset.deskView;
- if(previous!==String(v))deskResetScroll();
+ if(previous!==String(v)){deskDismissMatching('.desk-project-panel');deskResetScroll()}
  if(previous!==v||(v==='studio'&&!studioState.work))deskFocus(false);
  document.body.dataset.deskView=v;
  document.body.classList.remove('desk-writing-active');
@@ -628,4 +636,28 @@ if(typeof window!=='undefined'){
  },true);
  let lastShelfCapacity=deskPlusCapacity();
  window.addEventListener('resize',()=>{const capacity=deskPlusCapacity();if(capacity===lastShelfCapacity)return;lastShelfCapacity=capacity;if(document.getElementById('desk-plus-shelf'))discoverRefreshResults()})
+}
+
+// Clock-tower Discover is independent of the Classic catalogue and Plus bookshelf.
+function deskDiscoverView(genres){
+ const icons={'All':'✦','Mystery':'⌕','Fantasy':'♞','Persuasive':'❝','Adventure':'▲','Humour':'☺','Poetry':'✒','Science fiction':'◉'};
+ const tabs=[['all','All publications'],['following','Following']];
+ return '<div id=dc-root class="dc-browse dc-clocktower"><div class=dc-tower-heading><h1>Discover</h1><div class=dc-tower-tabs>'+tabs.map(([key,label])=>'<button type=button aria-pressed="'+(discoverState.scope===key)+'" onclick="openDiscover(null,null,\''+key+'\')">'+label+'</button>').join('')+'<button type=button onclick="openBookshelf()">My Bookshelf</button></div></div><div class=dc-tower-search><input id=dc-search type=search aria-label="Search publications" placeholder="Search titles, authors or genres…" value="'+cwE(discoverState.query)+'" oninput="discoverSearch(this.value)"><button type=button onclick="discoverSearch(document.getElementById(\'dc-search\').value)">⌕ Search</button><button type=button class=dc-tower-surprise onclick="discoverSurprise()">✦ Surprise me</button></div><div class=dc-genres aria-label="Filter by genre">'+genres.map(g=>'<button type=button data-dc-genre="'+cwE(g)+'" aria-pressed="'+(discoverState.genre===g)+'" onclick="discoverFilter(this.dataset.dcGenre)"><span class=dc-tower-dial aria-hidden=true>'+cwE(icons[g]||'✦')+'</span><span class=dc-tower-label>'+cwE(g)+'</span></button>').join('')+'</div><div id=dc-results>'+deskDiscoverResults(discoverMatches())+'</div><p id=dc-library-status class=dc-tower-status role=status>'+cwE(discoverState.libraryStatus||'')+'</p></div>'
+}
+function deskDiscoverCollection(value){
+ discoverState.towerCollection=value;discoverRefreshResults();document.getElementById('dc-tower-collection')?.focus({preventScroll:true})
+}
+function deskDiscoverResults(list){
+ const following=discoverState.scope==='following',selected=list.filter(b=>b.real&&b.featured),featured=selected.length?selected:list.filter(b=>!b.real&&b.featured),gems=discoverState.gems.map(id=>list.find(b=>b.real&&b.id===id&&!b.featured)).filter(Boolean);
+ const groups={all:[...new Set([...featured,...gems,...list.filter(b=>b.real),...list])],featured,books:list.filter(discoverIsBook),stories:list.filter(b=>!discoverIsBook(b)),gems};
+ const key=discoverState.towerCollection||'all',books=following?list:(groups[key]||groups.all);
+ const choices=[['all','All stories & books'],['featured','Featured stories'],['books','Browse books'],['stories','Browse stories'],['gems','Hidden Gems']];
+ return '<section class="dc-shelf dc-scroll-shelf dc-tower-display"><div class=dc-tower-shelf-controls>'+(following?'<h2>Authors you follow</h2>':'<select id=dc-tower-collection aria-label="Publication collection" onchange="deskDiscoverCollection(this.value)">'+choices.map(([k,label])=>'<option value="'+k+'" '+(key===k?'selected':'')+'>'+label+'</option>').join('')+'</select>')+'<span role=status>'+books.length+' publication'+(books.length===1?'':'s')+'</span>'+(books.length>1?'<div class=dc-shelf-arrows hidden><button type=button aria-label="Previous publications" onclick="deskDiscoverScroll(-1)">‹</button><button type=button aria-label="More publications" onclick="deskDiscoverScroll(1)">›</button></div>':'')+'</div>'+(books.length?'<div id=dc-shelf-tower class=dc-books tabindex=0 role=region aria-label="Publications" onscroll="discoverSyncShelfControls()">'+books.map(deskDiscoverCard).join('')+'</div>':'<p class=dc-tower-empty>'+(following?'No matching publications from followed authors.':'No matching publications. Try another collection, title or genre.')+'</p>')+'</section>'
+}
+function deskDiscoverScroll(direction){
+ const el=document.getElementById('dc-shelf-tower');if(el)el.scrollBy({left:direction*(el.clientWidth+parseFloat(getComputedStyle(el).columnGap||0)),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})
+}
+function deskDiscoverCard(b){
+ const i=discoverBooks.indexOf(b),r=b.reading;
+ return '<article class=dc-tower-book><button type=button class=dc-book title="'+cwE(b.title)+'" aria-label="'+cwE('Read '+b.title+' by '+b.author)+'" onclick="discoverRead('+i+')">'+discoverCover(b)+'<span class=dc-tower-book-title>'+cwE(b.title)+'</span><span class=dc-tower-author>'+cwE(b.author)+'</span><span class=dc-tower-read>▶ Read</span></button>'+(b.real&&r?'<button type=button class=dc-tower-save aria-label="'+cwE((r.saved?'Remove bookmark for ':'Save to bookshelf: ')+b.title)+'" aria-pressed="'+!!r.saved+'" onclick="discoverChangeReading('+i+',\'reader-bookmark\',{enabled:'+(!r.saved)+'})">'+(r.saved?'✓ Saved':'♧ Save')+'</button>':'')+'</article>'
 }
