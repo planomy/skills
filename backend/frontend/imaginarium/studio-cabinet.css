@@ -114,7 +114,7 @@ body.desk-enabled .desk-project-panel .desk-cabinet-lock:hover,.desk-cabinet-loc
 }
 
 /* A separate project management panel keeps the active manuscript intact. */
-body.desk-enabled dialog:has(.desk-manage-panel){width:min(720px,92vw);max-width:none;max-height:min(74dvh,660px);overflow:auto;background:#0b2236;color:#fff6e6;border:1px solid var(--desk-edge);border-radius:16px;box-shadow:0 12px 40px #0009;padding:20px}
+body.desk-enabled dialog:has(.desk-manage-panel){position:fixed;inset:0;margin:auto;z-index:55;width:min(720px,92vw);max-width:none;max-height:min(74dvh,660px);overflow:auto;background:#0b2236;color:#fff6e6;border:1px solid var(--desk-edge);border-radius:16px;box-shadow:0 12px 40px #0009;padding:20px}
 body.desk-enabled dialog:has(.desk-manage-panel)>h2{color:#ffe0a1;font:700 25px Georgia,serif;margin:0 0 14px}
 body.desk-enabled .desk-manage-toolbar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
 body.desk-enabled .desk-manage-panel button{border:1px solid #cfaa66;background:#16314a;color:#fff6e6;border-radius:8px;padding:8px 12px;white-space:nowrap;font-weight:650}
