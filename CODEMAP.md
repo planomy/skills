@@ -60,24 +60,57 @@ The five original entry paths (`index.html`, `backend/community.js`, `backend/co
 | Feature | Focused source under `backend/frontend/` |
 |---|---|
 | Imaginarium Discover and clock | `imaginarium/discover.js`, `community/discover-clocktower.css` |
-| Shared Discover, reader, filtering | `community/discover.js`, `community/discover.css`, `imaginarium/reader.js` |
+| Shared Discover (state, open, sample books) | `community/discover.js` |
+| Shared Discover browsing, cover rendering, search and filters | `community/discover-browse.js`, `community/discover.css` |
+| Shared reading, feedback and reading state | `community/discover-reader.js`, `imaginarium/reader.js` |
+| Discover inline style and shared genre/theme constants | `community/discover-style.js` |
 | Plus bookshelves | `imaginarium/bookshelf.js`, `imaginarium/bookshelf.css` |
-| Studio | `community/studio.js`, `community/studio-reference.js`, `community/studio.css`, `imaginarium/studio-projects.js`, `imaginarium/studio-cabinet.css`, `imaginarium/studio-reader.css` |
-| Hub / Home / Showcase | `community/hub.js`, `community/hub.css`, `community/home.css`, `community/home-art.css` (embedded artwork), `community/responsive.css` |
-| Challenges / admin planner / marking | `community/challenge.js`, `community/admin-planner.js`, `community/review.js`, `community/legacy-base.css`, `imaginarium/challenge.js` |
+| Studio state, template covers, gallery, API | `community/studio.js` |
+| Studio recovery, journals and leave guard | `community/studio-recovery.js` |
+| Studio project library and author activity | `community/studio-library.js` |
+| Studio chapters, save/flush and chapter order | `community/studio-chapters.js` |
+| Studio download/print, history and recycle bin | `community/studio-manuscript-tools.js` |
+| Studio editor/reference and presentation | `community/studio-reference.js`, `community/studio.css`, `imaginarium/studio-projects.js`, `imaginarium/studio-cabinet.css`, `imaginarium/studio-reader.css` |
+| Hub entry, shared menu icon constants and feedback acknowledgement | `community/hub.js` |
+| Notifications and private review notices | `community/notifications.js` |
+| Classic student shell and navigation | `community/student-shell.js`, `community/shell.css`, `community/legacy-shell.css` |
+| Hub home, rewards/streaks, writing prompts, exemplars | `community/hub-home.js` |
+| Hub community, announcements, events, showcase and featured writers | `community/hub-community.js`, `community/hub.css`, `community/legacy-hub.css`, `community/home.css`, `community/home-art.css` (embedded artwork), `community/responsive.css` |
+| Challenges / admin planner / marking | `community/challenge.js`, `community/admin-planner.js`, `community/review.js`, `community/legacy-base.css`, `community/legacy-challenge.css`, `community/legacy-marking.css`, `community/legacy-planner.css`, `imaginarium/challenge.js` |
 | Author profiles, following and editorial | `community/authors.js`, `community/editorial.js`, `community/spotlight-authors.css`, `community/following.css` |
 | Navigation / shared frame | `community/shared.js`, `community/shell.css`, `imaginarium/shell.js`, `imaginarium/shell.css`, `imaginarium/rooms.css` |
 | Writing workspace / shelf / rail | `imaginarium/workspace.js`, `imaginarium/rail-shelf.js`, `imaginarium/writing-tools.css`, `imaginarium/focus-shelves.css` |
-| Practice | `app/practice-tools.js`, `app/practice-run.js` |
-| Paragraphs | `app/paragraphs.js`, `app/paragraph-data.js` (content, not runtime logic) |
-| Student dashboard / awards | `app/dashboard-profile.js`, `app/dashboard-charts.js`, `app/achievements.js`, `community/chapters-achievements.css` |
+| Practice | `app/practice-tools.js`, `app/practice-run.js`, `app/practice-interactions.css` |
+| Paragraphs | `app/paragraphs.js`, `app/paragraph-workspace.css`, `app/paragraph-data.js` (content, not runtime logic) |
+| Student dashboard / awards | `app/dashboard-profile.js`, `app/dashboard-charts.js`, `app/achievements.js`, `app/dashboard.css`, `app/save-report-achievements.css`, `community/chapters-achievements.css` |
 | Account / saves | `app/saving-account.js` |
-| Admin | `app/admin-roster.js`, `app/admin-results.js`, `app/weekly-reports.js` |
-| App document / inline styles | `app/shell-start.html`, `app/shell.css`, `app/shell-main.html`, `app/shell-end.html` |
+| Admin | `app/admin-roster.js`, `app/admin-results.js`, `app/weekly-reports.js`, `app/teacher-workspace.css`, `app/admin-roster.css` |
+| Mailouts | `app/weekly-reports.js`, `app/mailouts.css`, `app/custom-mailouts.css` |
+| App document, base styles and shared theme | `app/shell-start.html`, `app/shell.css`, `app/workspace-theme.css`, `app/responsive-controls.css`, `app/shell-main.html`, `app/shell-end.html` |
 
 These are ordered source fragments, not independently loaded ES modules. Some legacy styles and shared globals cross feature boundaries; prefer the most specific mapped file for a targeted change. Avoid moving CSS rules across manifest positions without checking cascade effects. New independent logic should use smaller explicit modules where practical.
 
 Run `node tests/frontend-sources.cjs` after changing an include manifest. Source-reading tests must use `readFrontendSource` instead of reading a manifest directly. The existing release gate includes this assembly test.
+
+## Browser regression suite (ordered source fragments)
+
+The unchanged release command is `node tests/browser.mjs`. It loads the ordered include manifest `tests/browser-suite.mjs`, preserving the single original test module, isolated server, shared fixtures, assertions and cleanup. The `.mjs.inc` files in `tests/browser/` are source fragments, not standalone test programs. Read only the appropriate fragment when fixing a regression; use the focused tests above for routine local validation.
+
+| Regression area | Fragment in `tests/browser/` |
+|---|---|
+| Setup, landing, registration, activation and account notices | `01-setup-landing-accounts.mjs.inc` |
+| Home, navigation, practice and paragraphs | `02-home-practice-paragraphs.mjs.inc` |
+| Discover, Studio and student preferences | `03-discover-studio.mjs.inc` |
+| Admin, classes, roster and mailouts | `04-admin-classes-mailouts.mjs.inc` |
+| Editorial and notifications | `05-editorial-and-notifications.mjs.inc` |
+| Following, reader and illustrated bookshelves | `06-following-bookshelves.mjs.inc` |
+| Chapters and chapter notifications | `07-chapters.mjs.inc` |
+| Challenge review, images and reporting | `08-challenge-review-reporting.mjs.inc` |
+| Set 2 | `09-set2.mjs.inc` |
+| Home showcase and ghost covers | `10-home-showcase-ghost-covers.mjs.inc` |
+| Imaginarium, cabinet, desktop and tablet touch/layering | `11-imaginarium-tablets.mjs.inc` |
+
+Test order is significant. Keep the release gate intact, even when running a smaller focused test during development.
 
 ## Next structural work
 

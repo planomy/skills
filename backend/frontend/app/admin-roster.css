@@ -1,0 +1,24 @@
+.teacher th:has(.sort-header){padding:0}
+.teacher .sort-header,.teacher .sort-header:hover{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;min-height:42px;padding:10px 12px;border:0;border-radius:0;background:transparent;color:inherit;font:inherit;font-weight:700;text-align:left;white-space:nowrap;box-shadow:none}
+.teacher .sort-header:hover{background:#e0ebfc;color:#104ed2}
+.teacher .sort-header.sort-active{color:#104ed2}
+.teacher .sort-arrow{font-size:11px;font-weight:600;color:#8b9db7;line-height:1;flex-shrink:0}
+.teacher .sort-active .sort-arrow{color:#104ed2}
+.teacher .sort-header:focus-visible{outline:2px solid #104ed2;outline-offset:-3px}
+/* Compact student roster only; other reports retain their existing widths. */
+.teacher table[data-sort-key="students-list"]{table-layout:fixed;width:100%;min-width:950px;white-space:normal;font-size:13px}
+.teacher table[data-sort-key="students-list"] td{padding:9px 6px;line-height:1.3;vertical-align:middle;overflow-wrap:anywhere}
+.teacher table[data-sort-key="students-list"] td:nth-child(n+5){text-align:center;white-space:nowrap}
+.teacher table[data-sort-key="students-list"] th{font-size:12px}
+.teacher table[data-sort-key="students-list"] .sort-header{position:relative;white-space:normal;min-height:56px;padding:6px 4px 13px;gap:0;line-height:1.15;align-items:center}
+.teacher table[data-sort-key="students-list"] .sort-header>span:first-child{min-width:0;width:100%;white-space:normal}
+.teacher table[data-sort-key="students-list"] th:nth-child(n+5) .sort-header{text-align:center;justify-content:center}
+.teacher table[data-sort-key="students-list"] .sort-arrow{position:absolute;right:5px;bottom:3px;font-size:10px}
+.teacher table[data-sort-key="students-list"] .link{font-size:13px;padding:4px 0;white-space:normal;overflow-wrap:anywhere}
+.teacher table[data-sort-key="students-list"] .pill{padding:3px 5px;font-size:11px;white-space:nowrap}
+.teacher table[data-sort-key="students-list"] .class-assignment{max-width:100%;width:100%;font-size:11px;padding:4px 2px;min-width:0}.teacher table[data-sort-key="students-list"] .writer-week-count{display:inline-block;min-width:24px;padding:2px 5px;border-radius:6px;font-weight:700}
+.teacher table[data-sort-key="students-list"] .writer-week-zero{background:#fff0d3;color:#79510c}
+
+
+.set2-feedback{display:block;line-height:1.45;color:#526274;flex-basis:100%;text-align:left;padding:.3rem .1rem}.choices:has(.set2-feedback){flex-wrap:wrap}
+

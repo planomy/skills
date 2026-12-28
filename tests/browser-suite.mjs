@@ -1,0 +1,11 @@
+// @include browser/01-setup-landing-accounts.mjs.inc
+// @include browser/02-home-practice-paragraphs.mjs.inc
+// @include browser/03-discover-studio.mjs.inc
+// @include browser/04-admin-classes-mailouts.mjs.inc
+// @include browser/05-editorial-and-notifications.mjs.inc
+// @include browser/06-following-bookshelves.mjs.inc
+// @include browser/07-chapters.mjs.inc
+// @include browser/08-challenge-review-reporting.mjs.inc
+// @include browser/09-set2.mjs.inc
+// @include browser/10-home-showcase-ghost-covers.mjs.inc
+// @include browser/11-imaginarium-tablets.mjs.inc

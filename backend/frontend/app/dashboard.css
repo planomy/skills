@@ -1,0 +1,60 @@
+body:has(.dashboard){max-width:1660px}
+.dashboard{display:grid;gap:16px}
+.dashboard-head{margin:0;align-items:center}
+.dashboard-head h1{font-size:clamp(23px,2.45vw,36px);letter-spacing:-.045em;margin:0 auto 0 0}
+.dashboard-head p{font-size:13px;color:#52658a;margin:0}
+.dashboard-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.dashboard-charts{display:grid;grid-template-columns:1.18fr 1fr;gap:12px}
+.stat-card{border:1px solid #dce6f7;border-radius:16px;padding:12px 16px;min-width:0}
+.stat-card h2{font-size:15px;letter-spacing:0;margin:0 0 4px}
+.stat-number{font-size:clamp(26px,3.25vw,48px);font-weight:780;line-height:1.07;letter-spacing:-.055em;font-variant-numeric:tabular-nums}
+.stat-card small{display:block;margin-top:3px}
+.points-card{background:#104bd0;color:#fff;border-color:#104bd0}
+.points-card small{color:#e0ebff}
+.accuracy-card{display:flex;align-items:center;justify-content:space-between;gap:5px}
+.accuracy-ring{width:58px;aspect-ratio:1;border-radius:50%;background:conic-gradient(#007e78 var(--accuracy),#e5eef4 0);display:grid;place-items:center;flex:none}
+.accuracy-ring::after{content:"";width:74%;aspect-ratio:1;border-radius:50%;background:white}
+.coverage-track{display:block;background:#e8eef9;border-radius:6px;overflow:hidden;height:7px}
+.coverage-track span{display:block;background:var(--bar,#1b5cdb);height:100%;width:var(--fill)}
+.skill-count-track{margin-top:7px}
+.chart-heading{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.chart-heading small{margin:0;text-align:right}
+.daily-chart{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px;list-style:none;margin:9px 0 0;padding:0}
+.daily-chart li{text-align:center;display:grid;grid-template-rows:53px auto;gap:4px;min-width:0}
+.daily-well{display:flex;justify-content:flex-end;flex-direction:column;align-items:center;border-bottom:1px solid #d9e4f6;gap:1px}
+.daily-well span{font-size:10px;font-variant-numeric:tabular-nums}
+.daily-bar{display:block;width:61%;height:var(--fill);border-radius:5px 5px 0 0;background:#407bf2}
+.daily-chart li:last-child .daily-bar{background:#104bd0}
+.daily-chart small{margin:0;font-size:10px}
+.coverage-list{display:grid;gap:5px;list-style:none;padding:0;margin:9px 0 0}
+.coverage-list li{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(24px,1fr) 34px;align-items:center;gap:6px;font-size:11px}
+.coverage-list .coverage-track{height:5px}
+.coverage-list b{text-align:right;font-size:10px;color:#10254d}
+@media(max-width:760px){.dashboard-charts{grid-template-columns:1fr}.dashboard-head p{order:2;width:100%}.accuracy-ring{width:35px}}
+@media(max-width:480px){.stat-card{padding:10px}.stat-card h2{font-size:12px}.stat-card small{font-size:10px}.accuracy-ring{display:none}.dashboard-kpis{gap:6px}}
+.dashboard-tools{margin:0;gap:8px}
+.dashboard-tools button{padding:7px 12px}
+ #practice-level{font-family:inherit;font-size:clamp(13px,1.05vw,17px);font-weight:600;color:#245a96;border:1px solid #b9d1f7;border-radius:9px;padding:6px 9px;background:#fff;vertical-align:middle;cursor:pointer;margin-left:5px;max-width:100%}
+.dashboard-groups{display:grid;gap:8px}
+.skill-group{display:grid;grid-template-columns:minmax(118px,1.06fr) repeat(7,minmax(0,1fr));gap:7px}
+.skill-group h3{background:var(--ink);color:#fff;border-inline-start:4px solid var(--ink);border-radius:12px;margin:0;padding:9px 11px;display:flex;align-items:center;font-size:14px;line-height:1.2}
+.skill-tile{border:1px solid #dae4f2;box-shadow:0 2px 3px #112b6a08;border-radius:12px;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:4px;min-height:62px;text-align:left;padding:7px 9px;font-size:clamp(12px,1vw,15px);line-height:1.2}
+.skill-tile:hover{background:var(--tint);border-color:var(--ink)}
+.skill-tile>span:first-child{color:#334E73;font-weight:600}
+.dashboard .stat-card h2{color:#334E73;font-weight:650}.dashboard .points-card h2{color:#fff}
+.skill-tile small{font-size:11px;line-height:1.2}
+.skill-tile .rounds{width:100%;margin-top:auto;display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#50668a}
+.rounds strong{color:var(--ink);font-size:14px;margin:0 0 0 auto;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.skill-tile .rounds{gap:6px}
+.round-track .red{background:#DC4444}.round-track .amber{background:#E9A326}.round-track .green{background:#219B68}.round-track .unknown{background:#b6c1d1}.round-track .in-progress{background:#8995a7}
+.round-picker{display:grid;gap:8px;margin:12px 0}.round-picker button{text-align:left;display:flex;justify-content:space-between;gap:12px;width:100%;align-items:center}.round-picker .round-score{font-weight:750;white-space:nowrap}.round-picker .red{color:#B32929}.round-picker .amber{color:#8A5A00}.round-picker .green{color:#087F52}.round-legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:#50668a}.round-legend span{display:flex;gap:4px;align-items:center}.round-legend i{width:12px;height:5px;border-radius:4px;display:inline-block}
+.round-track{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;width:100%}
+.round-track i{height:4px;border-radius:4px;background:#e5ecf8}
+.round-track .filled{background:var(--ink)}
+.skill-tile-wrap{position:relative;min-width:0}.skill-tile-wrap>.skill-tile{width:100%;height:100%}.resume-dash-track{position:absolute;left:10px;right:10px;bottom:0;display:grid;gap:3px;pointer-events:none}.resume-dash-track .resume-dash{pointer-events:auto;min-width:0;height:19px;padding:0;border:0;border-radius:4px;background:transparent;cursor:pointer}.resume-dash-track .resume-dash:hover{background:#8995a726}.resume-dash-track .resume-dash:focus-visible{outline:2px solid #1455c5;outline-offset:0}
+.skill-tile.mastered{border-color:#36a894}
+.skill-tile.mastered strong{color:#007665}
+.skill-tile.resuming{background:#eff5ff;border-color:#2563cf}.skill-tile .resume-marker{color:#1455c5;font-weight:750;font-size:11px;line-height:1.2;margin-top:2px}.dashboard-tools .resume-action{border-color:#2563cf;color:#1455c5;background:#eff5ff}
+.dashboard button:focus-visible{outline:3px solid #1455c5;outline-offset:2px}
+@media(max-width:1050px){.skill-group{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:640px){.skill-group{grid-template-columns:repeat(2,minmax(0,1fr))}.skill-group h3{grid-column:1/-1}.dashboard-tools h2{width:100%}}

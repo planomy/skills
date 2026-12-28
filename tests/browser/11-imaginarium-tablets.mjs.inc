@@ -1,0 +1,92 @@
+ // The desk's reading surface scrolls independently on desktop and mobile.
+ await student.setViewportSize({width:1366,height:768})
+ await evalPage(student,()=>{
+  deskOn=true;discoverState.book=0;draw('discover')
+  const story=document.querySelector('.dc-story');story.style.minHeight='1600px';
+ })
+ for(const width of [1366,390]){
+  await student.setViewportSize({width,height:768})
+  const layout=await evalPage(student,()=>{
+   const main=document.querySelector('main'),header=document.querySelector('header')
+   main.scrollTop=0;const before=header.getBoundingClientRect().top;
+   main.scrollTop=300;
+   return {scrolled:main.scrollTop>0,headerFixed:Math.abs(before-header.getBoundingClientRect().top)<1,pageStill:window.scrollY===0,horizontalFit:document.documentElement.scrollWidth<=innerWidth}
+  })
+  assert.deepEqual(layout,{scrolled:true,headerFixed:true,pageStill:true,horizontalFit:true})
+ }
+ await student.setViewportSize({width:1366,height:850})
+ await evalPage(student,()=>{deskToggleProjects()})
+ await student.locator('dialog[open] .desk-project-card').first().waitFor()
+ assert.ok(await evalPage(student,()=>getComputedStyle(document.querySelector('dialog')).backgroundImage.includes('studio-cabinet-v1.webp')&&getComputedStyle(document.querySelector('main')).visibility==='hidden'))
+ assert.ok(await evalPage(student,()=>!document.querySelector('dialog').matches(':modal')&&!!document.querySelector('.desk-author-activity summary')&&!!document.querySelector('.desk-cabinet-lock')))
+ assert.equal(await student.locator('dialog[open] .cw-close').isVisible(),false)
+ assert.equal(await student.locator('dialog[open] .desk-cabinet-row').count(),1)
+ const studioTabs=student.locator('.desk-nav-slot .desk-menu summary')
+ await studioTabs.nth(1).hover()
+ await studioTabs.nth(2).hover()
+ assert.equal(await student.locator('.desk-menu[open]').count(),1)
+ await student.locator('.desk-author-activity summary').click()
+ await student.locator('.desk-author-popover .st-author-stats').waitFor()
+ assert.equal(await student.locator('.desk-menu[open]').count(),0)
+ await student.locator('.desk-author-activity summary').click()
+ await student.locator('.desk-cabinet-lock').click()
+ assert.equal(await student.locator('dialog[open] .desk-project-panel').count(),1)
+ await student.locator('#desk-project-search').fill('no-matching-project-xyz')
+ await student.getByText('No matching projects.',{exact:true}).waitFor()
+ await student.locator('#desk-project-search').fill('')
+ await student.locator('dialog[open] .desk-project-card').first().waitFor()
+ await student.getByRole('button',{name:'Manage',exact:true}).click()
+ await student.locator('dialog[open] .desk-manage-slot').first().waitFor()
+ assert.ok(await evalPage(student,()=>getComputedStyle(document.querySelector('dialog')).backgroundImage.includes('studio-cabinet-v1.webp')&&getComputedStyle(document.querySelector('main')).visibility==='hidden'))
+ assert.ok(await student.locator('dialog[open] .desk-manage-actions button').count()>0)
+ await student.getByRole('button',{name:'Recycle bin',exact:true}).click()
+ await student.locator('dialog[open] .desk-cabinet-trash').waitFor()
+ assert.equal(await student.locator('main').isVisible(),false)
+ await student.getByRole('button',{name:'← Projects',exact:true}).click()
+ await student.locator('dialog[open] .desk-manage-slot').first().waitFor()
+ await student.getByRole('button',{name:'Done',exact:true}).click()
+ assert.equal(await student.locator('dialog[open] .desk-manage-actions').count(),0)
+ await student.locator('dialog[open] .desk-project-card').first().waitFor()
+ await student.locator('#desk-project-search').press('Escape')
+ assert.equal(await student.locator('dialog[open]').count(),0)
+ assert.equal(await student.locator('main').isVisible(),true)
+ // Open Studio through real touch taps, rather than the internal JS shortcut.
+ const studioTablet=await browser.newPage({storageState:await student.context().storageState(),viewport:{width:1024,height:768},hasTouch:true,isMobile:true,deviceScaleFactor:2})
+ monitor(studioTablet,'iPad Studio')
+ await studioTablet.goto(app.origin+'/?desk=1')
+ await studioTablet.locator('.desk-nav-slot .desk-menu summary').first().waitFor()
+ await poll(studioTablet,()=>document.body.dataset.deskView==='studio'&&!studioState.loading&&!studioState.acting&&!studioState.inflight)
+ for(const viewport of [{width:1024,height:768},{width:820,height:1180},{width:600,height:900}]){
+  await studioTablet.setViewportSize(viewport)
+  const write=studioTablet.locator('.desk-nav-slot .desk-menu summary').first()
+  const entry=studioTablet.locator('.desk-nav-slot .desk-dropdown').getByRole('button',{name:'My Studio',exact:true})
+  await write.tap()
+  await entry.tap()
+  await studioTablet.locator('dialog[open] .desk-project-card').first().waitFor()
+  assert.ok(await evalPage(studioTablet,()=>{const d=document.querySelector('dialog[open]'),r=d.getBoundingClientRect(),f=d.querySelector('.desk-cabinet-footer').getBoundingClientRect();return r.width>200&&r.height>100&&r.left>=0&&r.right<=innerWidth+1&&r.top>=0&&f.bottom<=innerHeight+1}))
+  assert.ok(await evalPage(studioTablet,()=>{
+   const d=document.querySelector('dialog[open]'),book=d.querySelector('.desk-project-card'),r=book.getBoundingClientRect();
+   return document.body.classList.contains('desk-studio-open')&&d.classList.contains('desk-studio-cabinet')&&
+    ['main','#desk-rail','#desk-shelf','#desk-props'].every(s=>getComputedStyle(document.querySelector(s)).display==='none')&&
+    book.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))
+  }))
+  await studioTablet.getByRole('button',{name:'Manage',exact:true}).tap()
+  await studioTablet.locator('dialog[open] .desk-manage-slot').first().waitFor()
+  await studioTablet.getByRole('button',{name:'Done',exact:true}).tap()
+  await write.tap()
+  await entry.tap()
+  await studioTablet.locator('dialog[open] .desk-project-panel').waitFor({state:'hidden'})
+  await poll(studioTablet,()=>!document.body.classList.contains('desk-studio-open')&&getComputedStyle(document.querySelector('main')).display!=='none')
+ }
+ await studioTablet.close()
+ await evalPage(student,()=>{openDiscover()})
+ await student.locator('#dc-root.dc-clocktower .dc-tower-book').first().waitFor()
+ await poll(student,()=>!discoverState.libraryStatus)
+ assert.ok(await student.locator('.dc-tower-dial').count()>=7)
+ await student.locator('#dc-search').fill('Robot Who Hated Tidying')
+ assert.equal(await student.locator('.dc-tower-book').count(),1)
+ await student.locator('.dc-tower-book .dc-book').click()
+ assert.equal(await student.locator('#dc-reader-title').innerText(),'The Robot Who Hated Tidying')
+ assert.deepEqual(errors,[])
+ console.log('Chromium: registration/activation/login, 10 skill answers, three paragraphs including retry, reload persistence, level switching, preference controls, all admin tabs, sorting, desktop/tablet/mobile Mailouts, two test PDF attachments passed')
+}finally{await browser?.close();await app.close()}

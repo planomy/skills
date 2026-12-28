@@ -1,0 +1,79 @@
+/* Compact practice rows, with completion status rather than explanation panels. */
+.line{margin:12px 0;gap:10px 16px;align-items:stretch;background:#F3F6FB;border:1px solid #C8D8EF;border-radius:22px;padding:12px;min-width:0}
+.line.completed{align-items:center;padding:8px 12px}
+.line:not(.completed) .q{align-self:stretch;align-content:center}
+.line:not(.completed) .choices.stack{justify-content:center}
+.line .q,.line .q:hover{padding:14px 17px;border-radius:15px}
+.line .q .hint:first-child{margin:0 0 5px;font-size:12px;font-weight:650}
+.line .choices{min-width:0;padding:2px 3px}
+.line .choices .vocab-options{display:flex;flex-direction:column;gap:4px;padding:0 4px;flex:none;font-size:clamp(14px,1.15vw,18px);line-height:1.4}
+.line .vocab-options span,.line .vocab-options div{display:block;padding-left:1em;position:relative}
+.line .vocab-options span::before,.line .vocab-options div::before{content:"•";position:absolute;left:0;color:#426dba}
+.line .choices .word{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;flex:none;width:100%}
+.line .word input,.line .word button{padding:9px 12px;min-height:40px;font-size:clamp(14px,1.12vw,18px)}
+.line .vocab-retry{grid-column:1/-1;color:#942a17;font-size:12px;padding:0 2px}
+.line .vocab-retry:empty{display:none}
+.line .choices .answer-result{flex:0 1 auto;align-self:center;display:flex;align-items:baseline;gap:8px;color:#076344;padding:6px 4px;font-weight:650;line-height:1.35;overflow-wrap:anywhere}
+.answer-result .earned{color:#076344;font-size:13px;white-space:nowrap}
+.line.completed .q,.line.completed .q:hover{padding:9px 17px}
+.line.completed .choices{justify-content:flex-start;align-items:flex-start}
+.line.completed .answer-result{align-self:flex-start}
+@media(max-width:900px){.line{margin:12px 0;padding:9px;border-radius:19px}.line .choices{margin-top:10px;margin-bottom:0;padding:0 3px 3px}.line.completed{padding:8px}.line.completed .choices{margin-top:5px;padding:0 3px}}
+
+/* Stop-word identification and reproduction. */
+.stop-text{line-height:1.75;overflow-wrap:anywhere}
+.stop-text .stop-token,.stop-text .stop-token:hover{display:inline;font:inherit;font-size:inherit;font-weight:inherit;line-height:inherit;letter-spacing:inherit;background:transparent;color:inherit;padding:1px 2px;border:1px solid transparent;border-radius:5px;cursor:pointer;box-shadow:none;opacity:1;vertical-align:baseline}
+.stop-text .stop-token:hover:not(:disabled){background:#ffffff22;border-color:#c1d4fd}
+.stop-text .stop-token:focus-visible{outline:2px solid #fff;outline-offset:1px}
+.stop-text .stop-token.picked,.stop-text .stop-token.picked:hover{background:#fbd5d8;color:#74262e;border-color:transparent}
+.stop-text .stop-token.missed,.stop-text .stop-token.missed:hover{background:transparent;border-color:#ffbd65;text-decoration:underline;text-decoration-style:wavy;text-underline-offset:4px}
+.stop-text .stop-token:disabled{cursor:default;opacity:1}
+.stop-stats{display:block;margin-top:8px;color:#e6eeff;font-size:12px;font-weight:600}
+.stop-panel{display:grid;gap:8px;padding:4px;min-width:0;width:100%;font-size:clamp(14px,1.15vw,18px);line-height:1.45}
+.line .choices .stop-panel{padding:4px;flex:1}
+.stop-progress{background:#d9e4f7;height:7px;border-radius:6px;overflow:hidden}
+.stop-progress span{background:#2863cf;display:block;height:100%;border-radius:6px}
+.stop-summary{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:12px;color:#52658a}
+.stop-seats{color:#076344;background:#dff5e9;padding:3px 7px;border-radius:6px;font-weight:700}
+.stop-model{color:#142a50;font-weight:600;line-height:1.5}
+.stop-copy{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;align-items:end}
+.stop-copy textarea{grid-column:1/-1;border:1px solid #bad2fb;background:#fff;resize:vertical;min-height:74px;border-radius:12px;padding:10px 12px;font:inherit;line-height:1.45;color:#081949;width:100%}
+.stop-copy button{justify-self:end;grid-column:2}
+.stop-message{font-size:12px;color:#942a17;margin:0;min-height:0}
+.stop-copy .stop-message{grid-column:1}
+.stop-message:empty{display:none}
+.stop-panel .answer-result{padding:0}
+@media(max-width:900px){.stop-panel{padding:2px}.stop-copy textarea{min-height:74px}}
+
+/* Persuasive hook glossary: inline definition and full Teach Me guide. */
+.hook-instruction{position:relative}
+.hook-term-wrap{display:inline}
+.q .hook-term,.q .hook-term:hover{display:inline;padding:0 2px;border:0;border-radius:4px;background:transparent;color:#fff;font:inherit;font-weight:800;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:4px;cursor:help}
+.q .hook-term:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.hook-tip{display:none;position:absolute;z-index:25;left:0;top:calc(100% + 5px);width:min(360px,100%);padding:12px 14px;background:#fff;color:#142a50;border:1px solid #C8D8EF;box-shadow:0 5px 16px #0b234c24;border-radius:12px;font-size:14px;font-weight:500;line-height:1.45;text-align:left}
+.hook-term-wrap:hover .hook-tip,.hook-term:focus-visible+.hook-tip,.hook-term-wrap.open .hook-tip{display:block}
+.hook-tip b{display:block;color:#245dcc;font-size:14px;margin-bottom:4px}
+dialog:has(.hook-guide){width:min(700px,92%);max-height:85vh;overflow:auto}
+.hook-guide{display:grid;gap:9px;margin:16px 0 0;padding:0}
+.hook-guide>div{background:#f3f6fb;border:1px solid #d7e3f4;border-radius:12px;padding:10px 13px}
+.hook-guide dt{font-weight:750;color:#154eb1;margin-bottom:3px}
+.hook-guide dd{margin:0;color:#142a50;font-size:14px;line-height:1.45}
+.hook-guide .hook-example{margin-top:5px;font-style:italic;color:#52658a}
+
+.device-context{display:block;margin-top:5px}.device-context:first-child{margin-top:0}.hint.hook-instruction .hook-tip{font-size:14px;line-height:1.45;white-space:normal}.hint.hook-instruction{opacity:1}
+
+dialog:has(.skill-menu){width:min(650px,94%);padding:20px;max-height:85vh;overflow:auto}
+.skill-menu-header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:18px}
+.skill-menu-header h2{margin:0;font-size:clamp(21px,2vw,30px)}
+.skill-menu-header form{margin:0}
+.skill-menu-header button{border:0;background:#f0f5fc;border-radius:50%;width:36px;height:36px;padding:0;font-size:24px;color:#355580;line-height:1}
+.skill-menu-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.skill-menu-actions .skill-option{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:88px;padding:11px 7px;border-radius:13px;line-height:1.2;text-align:center;font-size:clamp(12px,1.2vw,17px);font-weight:650;color:#1c4f98;background:#eff5ff}
+.skill-menu-actions .skill-option.blue{background:#0858df;color:#fff}
+.skill-menu-actions .skill-option small{font-size:clamp(10px,1vw,12px);font-weight:500;color:#52658a;line-height:1.3}
+.skill-menu-actions .skill-option.blue small{color:#e4efff}
+.skill-menu-actions .skill-option:disabled{background:#f1f3f6;border-color:#e1e6ed;color:#667589;opacity:.7}
+.skill-menu .skill-panel{margin-top:18px;border-top:1px solid #dce6f7;padding-top:12px}
+.skill-menu .skill-panel h3{font-size:16px;margin:0 0 10px;color:#334e73}
+.skill-menu [hidden]{display:none!important}
+@media(max-width:480px){dialog:has(.skill-menu){padding:14px}.skill-menu-actions{gap:5px}.skill-menu-actions .skill-option{min-height:80px;padding:7px 4px;border-radius:10px}}
