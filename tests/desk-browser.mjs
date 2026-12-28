@@ -42,7 +42,7 @@ try{
  await page.locator('.st-editor-bar [data-desk-projects]').click()
  await page.locator('dialog[open] .desk-project-card').first().waitFor()
  assert.equal(await page.locator('#st-title').inputValue(),'The Secret Door')
- assert.equal(await page.locator('#desk-shelf[data-shelf-mode=press]').isVisible(),true)
+ assert.equal(await page.locator('#desk-shelf[data-shelf-mode=press]').isVisible(),false)
  await page.locator('dialog .desk-project-card').first().click()
  await page.locator('dialog:not([open])').waitFor({state:'hidden'})
  await page.locator('#desk-tools-trigger').click()

@@ -1233,6 +1233,16 @@ try{
   })
   assert.deepEqual(layout,{scrolled:true,headerFixed:true,pageStill:true,horizontalFit:true})
  }
+ await student.setViewportSize({width:1366,height:850})
+ await evalPage(student,()=>{deskToggleProjects()})
+ await student.locator('dialog[open] .desk-project-card').first().waitFor()
+ assert.ok(await evalPage(student,()=>getComputedStyle(document.querySelector('dialog')).backgroundImage.includes('studio-cabinet-v1.webp')&&getComputedStyle(document.querySelector('main')).visibility==='hidden'))
+ await student.locator('#desk-project-search').fill('no-matching-project-xyz')
+ await student.getByText('No matching projects.',{exact:true}).waitFor()
+ await student.locator('#desk-project-search').fill('')
+ await student.locator('dialog[open] .desk-project-card').first().waitFor()
+ await student.locator('dialog[open] .cw-close button').click()
+ assert.equal(await student.locator('main').isVisible(),true)
  assert.deepEqual(errors,[])
  console.log('Chromium: registration/activation/login, 10 skill answers, three paragraphs including retry, reload persistence, level switching, preference controls, all admin tabs, sorting, desktop/tablet/mobile Mailouts, two test PDF attachments passed')
 }finally{await browser?.close();await app.close()}

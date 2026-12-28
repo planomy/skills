@@ -16,6 +16,7 @@ try{
 }catch{}
 const deskEnabled=()=>deskOn&&!!live&&!live.admin;
 let deskRoom='midnight',deskOwner=null,deskShelfTimer=null,deskShelfSignature='',deskOpening=0;
+let deskProjectQuery='',deskProjectPage=0;
 let deskProjectFilter='all',deskPressOffset=0,deskShelfAnimating=false,deskToolsOpen=false,deskReaderQueue=null;
 let deskRoomBadges=null,deskRoomBadgesLoading=false,deskRoomBadgesError=false;
 let deskProjects=[],deskProjectsLoading=false,deskProjectsError='',deskProjectsSeq=0;
@@ -277,13 +278,22 @@ function deskShowStreak(){
  cwModal('Writing streak','<div class=desk-streak-panel><div class=desk-streak-large>'+rewardIcon('flame')+'<strong>'+streak+' '+(streak===1?'week':'weeks')+'</strong></div><p>Complete three skill rounds, a paragraph and the Weekly Challenge to keep your streak going.</p><p>'+goals+' of 3 goals completed this week.</p><button type=button onclick="deskDismissMatching(\'.desk-streak-panel\');ssNavigate(\'achievements\')">My achievements</button></div>')
 }
 function deskProjectsHTML(){
- const list=deskProjects.filter(w=>deskProjectFilter==='all'||w.status===deskProjectFilter);
- const controls='<div class=desk-project-controls aria-label="Filter my projects">'+[['all','All'],['draft','Drafts'],['published','Published'],['pending','Awaiting review']].map(([key,label])=>'<button type=button onclick="deskFilterProjects(\''+key+'\')" aria-pressed="'+(deskProjectFilter===key)+'">'+label+'</button>').join('')+'</div>';
- return '<div class=desk-project-toolbar><button type=button class=blue onclick="deskProjectNew()">＋ New writing</button><button type=button onclick="deskProjectManage()">Manage projects ›</button></div>'+controls+(deskProjectsLoading?'<p role=status>Loading your projects…</p>':deskProjectsError?'<p role=alert>'+cwE(deskProjectsError)+'</p><button type=button onclick="deskLoadProjects()">Retry</button>':list.length?'<div class=desk-project-grid>'+list.map(w=>'<button type=button class="desk-project-card'+(studioState.work?.id===w.id?' current':'')+'" onclick="deskProjectOpen('+w.id+')">'+discoverCover(studioBook(w))+'<span class=desk-project-info><strong>'+cwE(w.title||'Untitled')+'</strong><small>'+cwE(w.genre||'')+'</small><span class="desk-project-status desk-book-'+cwE(w.status)+'">'+cwE(studioLabel(w.status))+'</span></span></button>').join('')+'</div>':'<p>'+(deskProjectFilter==='all'?'Your next story starts here.':'No projects in this group.')+'</p>')
+ const q=deskProjectQuery.trim().toLowerCase(),list=deskProjects.filter(w=>(deskProjectFilter==='all'||w.status===deskProjectFilter)&&(!q||[w.title,w.genre].some(v=>String(v||'').toLowerCase().includes(q))));
+ const pages=Math.max(1,Math.ceil(list.length/3));deskProjectPage=Math.min(deskProjectPage,pages-1);
+ const shown=list.slice(deskProjectPage*3,deskProjectPage*3+3);
+ const controls='<div class=desk-project-controls aria-label="Filter my projects">'+[['all','All projects'],['draft','Drafts'],['pending','Awaiting review'],['published','Published']].map(([key,label])=>'<button type=button onclick="deskFilterProjects(\''+key+'\')" aria-pressed="'+(deskProjectFilter===key)+'">'+label+'</button>').join('')+'</div>';
+ const cards=deskProjectsLoading?'<p role=status>Loading your projects…</p>':deskProjectsError?'<p role=alert>'+cwE(deskProjectsError)+'</p><button type=button onclick="deskLoadProjects()">Retry</button>':shown.length?shown.map(w=>'<button type=button class="desk-project-card'+(studioState.work?.id===w.id?' current':'')+'" title="'+cwE((w.title||'Untitled')+' · '+(w.genre||''))+'" onclick="deskProjectOpen('+w.id+')">'+discoverCover(studioBook(w))+'<span class=desk-project-info><strong>'+cwE(w.title||'Untitled')+'</strong><span class="desk-project-status desk-book-'+cwE(w.status)+'">'+cwE(studioLabel(w.status))+(w.chapterCount>1?' · '+w.chapterCount+' chapters':'')+'</span></span></button>').join(''):'<p>'+(deskProjectFilter==='all'&&!q?'Your next story starts here.':'No matching projects.')+'</p>';
+ const arrows=pages>1?'<button class="desk-cabinet-arrow desk-cabinet-prev" type=button aria-label="Previous projects" '+(!deskProjectPage?'disabled':'')+' onclick="deskProjectTurn(-1)">‹</button><button class="desk-cabinet-arrow desk-cabinet-next" type=button aria-label="Next projects" '+(deskProjectPage>=pages-1?'disabled':'')+' onclick="deskProjectTurn(1)">›</button>':'';
+ return '<div class=desk-project-toolbar><button type=button class=blue onclick="deskProjectNew()">＋ New project</button></div><div class=desk-project-grid>'+cards+'</div>'+arrows+'<div class=desk-cabinet-footer>'+controls+'<input id=desk-project-search type=search aria-label="Search projects" placeholder="Search projects…" value="'+cwE(deskProjectQuery)+'" oninput="deskSearchProjects(this.value)"><button type=button onclick="deskProjectManage()">Manage</button>'+(pages>1?'<small role=status>'+(deskProjectPage+1)+' / '+pages+'</small>':'')+'</div>'
 }
 function deskRefreshProjects(){
- const panel=document.querySelector('dialog[open] .desk-project-panel');if(panel)panel.innerHTML=deskProjectsHTML()
+ const panel=document.querySelector('dialog[open] .desk-project-panel');if(!panel)return;
+ const search=document.getElementById('desk-project-search'),focused=search&&document.activeElement===search,pos=focused?search.selectionStart:null;
+ panel.innerHTML=deskProjectsHTML();
+ if(focused){const next=document.getElementById('desk-project-search');next?.focus({preventScroll:true});if(pos!==null)try{next.setSelectionRange(pos,pos)}catch{}}
 }
+function deskSearchProjects(q){deskProjectQuery=q;deskProjectPage=0;deskRefreshProjects()}
+function deskProjectTurn(delta){deskProjectPage=Math.max(0,deskProjectPage+delta);deskRefreshProjects()}
 async function deskLoadProjects(){
  const seq=++deskProjectsSeq;deskProjectsLoading=true;deskProjectsError='';deskRefreshProjects();
  try{const r=await studioApi('list');if(seq!==deskProjectsSeq)return;deskProjects=r.works||[];studioState.alias=r.alias||studioState.alias}
@@ -292,13 +302,13 @@ async function deskLoadProjects(){
 }
 function deskToggleProjects(){
  if(deskDismissMatching('.desk-project-panel'))return;
- deskProjectFilter='all';deskProjectsLoading=true;
+ deskProjectFilter='all';deskProjectQuery='';deskProjectPage=0;deskProjectsLoading=true;
  cwModal('My Studio','<div class=desk-project-panel>'+deskProjectsHTML()+'</div>');
  return deskLoadProjects()
 }
 function deskFilterProjects(filter){
  if(!['all','draft','published','pending'].includes(filter))return;
- deskProjectFilter=filter;deskRefreshProjects()
+ deskProjectFilter=filter;deskProjectPage=0;deskRefreshProjects()
 }
 async function deskProjectOpen(id){
  deskDismissMatching('.desk-project-panel');await deskSelectProject(id)
@@ -603,7 +613,7 @@ function deskPlusShelfResults(list){
  deskPlusPage=Math.min(deskPlusPage,pages-1);
  const visible=filtered.slice(deskPlusPage*size,(deskPlusPage+1)*size),theme=deskPlusTheme();
  const empty=discoverState.libraryStatus?'':discoverState.query.trim()||discoverState.genre!=='All'||deskPlusFilter!=='all'?'<div class=desk-plus-empty><strong>No matching books</strong><button type=button onclick="deskPlusSetFilter(\'all\');discoverFilter(\'All\');document.getElementById(\'dc-search\').value=\'\';discoverSearch(\'\')">Clear filters</button></div>':'<div class=desk-plus-empty><strong>Your bookshelf is waiting for you</strong><span>Save a book in Discover or start reading one.</span><button type=button onclick="openDiscover()">Browse Discover</button></div>';
- return '<section id=desk-plus-shelf aria-label="My illustrated bookshelf"><div class=desk-plus-toolbar><div class=desk-plus-filters><select id=desk-plus-reading aria-label="Reading status" onchange="deskPlusSetFilter(this.value)">'+deskPlusReadingFilters.map(([key,label])=>'<option value="'+key+'" '+(deskPlusFilter===key?'selected':'')+'>'+cwE(label)+'</option>').join('')+'</select></div><div class=desk-plus-pagination><span role=status>'+filtered.length+' '+(filtered.length===1?'book':'books')+(pages>1?' · '+(deskPlusPage+1)+' / '+pages:'')+'</span>'+(pages>1?'<button type=button aria-label="Previous shelf page" '+(!deskPlusPage?'disabled':'')+' onclick="deskPlusTurnPage(-1)">‹</button><button type=button aria-label="Next shelf page" '+(deskPlusPage>=pages-1?'disabled':'')+' onclick="deskPlusTurnPage(1)">›</button>':'')+'</div></div><div class=desk-plus-stage data-shelf-theme="'+theme+'" style="--shelf-capacity:'+capacity+'"><div class="desk-plus-row desk-plus-top">'+visible.slice(0,capacity).map(deskPlusBook).join('')+'</div><div class="desk-plus-row desk-plus-bottom">'+visible.slice(capacity).map(deskPlusBook).join('')+'</div>'+(!visible.length?empty:'')+'</div></section>'
+ return '<section id=desk-plus-shelf aria-label="My illustrated bookshelf"><div class=desk-plus-toolbar><div class=desk-plus-filters><select id=desk-plus-reading aria-label="Reading status" onchange="deskPlusSetFilter(this.value)">'+deskPlusReadingFilters.map(([key,label])=>'<option value="'+key+'" '+(deskPlusFilter===key?'selected':'')+'>'+cwE(label)+'</option>').join('')+'</select></div><div class=desk-plus-pagination><span role=status>'+filtered.length+' '+(filtered.length===1?'book':'books')+(pages>1?' · '+(deskPlusPage+1)+' / '+pages:'')+'</span>'+'</div></div><div class=desk-plus-stage data-shelf-theme="'+theme+'" style="--shelf-capacity:'+capacity+'"><div class="desk-plus-row desk-plus-top">'+visible.slice(0,capacity).map(deskPlusBook).join('')+'</div><div class="desk-plus-row desk-plus-bottom">'+visible.slice(capacity).map(deskPlusBook).join('')+'</div>'+(pages>1?'<button type=button class="desk-plus-page-arrow desk-plus-prev" aria-label="Previous shelf page" '+(!deskPlusPage?'disabled':'')+' onclick="deskPlusTurnPage(-1)">‹</button><button type=button class="desk-plus-page-arrow desk-plus-next" aria-label="Next shelf page" '+(deskPlusPage>=pages-1?'disabled':'')+' onclick="deskPlusTurnPage(1)">›</button>':'')+(!visible.length?empty:'')+'</div></section>'
 }
 // Uploaded covers can have any portrait (or landscape) proportion. Size the
 // physical book to the image, rather than cropping it to a generic 4:5 cover.
