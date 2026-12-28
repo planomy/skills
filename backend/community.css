@@ -985,3 +985,10 @@ body.desk-enabled #dc-root.dc-browse{max-width:none}
 #dc-root.dc-browse .dc-book{position:relative;min-width:0}
 #dc-root.dc-browse .dc-scroll-shelf .dc-books{width:100%;max-width:100%;min-width:0;contain:inline-size}
 @media(min-width:851px){#dc-root.dc-browse .dc-featured .dc-books{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* Imaginarium clock-tower Discover: keep real controls legible over the room artwork. */
+body.desk-enabled[data-desk-view="discover"]>main{background:#24140f url('/assets/discover-clocktower-v1.webp') center/cover fixed;padding:clamp(12px,2vw,28px)!important}
+body.desk-enabled[data-desk-view="discover"] #dc-root.dc-browse{background:linear-gradient(180deg,rgba(35,19,13,.76),rgba(25,14,11,.88));border:1px solid #b88949;border-radius:16px;padding:clamp(14px,2vw,28px);color:#fff2d5;box-shadow:0 12px 40px #100805aa}
+body.desk-enabled[data-desk-view="discover"] #dc-root.dc-browse h1,body.desk-enabled[data-desk-view="discover"] #dc-root.dc-browse h2{color:#ffe0a0;text-shadow:0 2px 5px #180c08}
+body.desk-enabled[data-desk-view="discover"] #dc-root.dc-browse .dc-book{background:rgba(39,24,18,.94);border-color:#b98a4c;color:#fff0d1}
+body.desk-enabled[data-desk-view="discover"] #dc-root.dc-browse .dc-genres button,body.desk-enabled[data-desk-view="discover"] #dc-root.dc-browse .dc-controls button{border-color:#c08e4a}
