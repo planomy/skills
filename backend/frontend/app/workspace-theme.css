@@ -1,0 +1,33 @@
+/* Teacher workspace: white panels on a soft grey canvas. */
+html:has(.teacher),body:has(.teacher),main:has(.teacher){background:#f2f4f7}
+body:has(.teacher){min-height:100vh}
+body:has(.teacher) header{background:#fff}
+.teacher .box,.teacher details,.teacher .scroll{background:#fff}
+.teacher .box,.teacher details,.teacher .scroll{border:1px solid #e4e7eb;box-shadow:0 3px 12px #20304712,0 1px 3px #20304708}
+.teacher .scroll{border-radius:14px}
+.teacher nav{background:#25354b;box-shadow:0 3px 12px #20304712}
+.teacher nav small{color:#b9c7d8}
+.teacher nav button{color:#e6edf6}
+.teacher nav button:hover{background:#354862;color:#fff}
+.teacher nav .selected,.teacher nav .selected:hover{background:#104ed2;color:#fff}
+.teacher nav button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.teacher .cards .box:first-child{border-color:transparent}
+/* Student dashboard: same neutral canvas, with familiar skill colours. */
+html:has(.dashboard),body:has(.dashboard),main:has(.dashboard){background:#f2f4f7}
+body:has(.dashboard){min-height:100vh}
+body:has(.dashboard) header{background:#fff}
+.dashboard .stat-card:not(.points-card){background:#fff}
+.dashboard .stat-card:not(.points-card),.dashboard .skill-tile:not(.mastered):not(.resuming){border-color:#e0e4e9}
+.dashboard .stat-card,.dashboard .skill-tile{box-shadow:0 3px 12px #20304712,0 1px 3px #20304708}
+.dashboard .skill-tile:hover{border-color:var(--ink)}
+.dashboard .dashboard-tools button,#practice-level{border-color:#dfe3e8}
+.dashboard .dashboard-tools button:hover,#practice-level:hover{border-color:#245a96}
+/* Keep the overview sidebar top-aligned while the filter and statistics use separate rows. */
+@media(min-width:1081px){
+ .teacher-overview{grid-template-rows:auto 1fr;row-gap:12px}
+ .teacher-overview>nav{grid-column:1;grid-row:1 / span 2;align-self:start}
+ .teacher-overview>div{display:contents}
+ .teacher-overview>div>.bar{grid-column:2;grid-row:1;margin:0}
+ .teacher-overview .teacher-content{grid-column:2;grid-row:2;min-width:0}
+ .teacher-overview .teacher-content>.cards:first-child{margin-top:0}
+}

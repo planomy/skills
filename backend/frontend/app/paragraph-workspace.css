@@ -1,0 +1,39 @@
+/* Paragraph practice is visually separate from the 35 isolated skills. */
+.putting-group{--ink:#252b63}
+.putting-group h3{background:#252b63;border-color:#252b63;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:4px}
+.putting-group h3 small{color:#d5dcff;font-size:11px;font-weight:500}
+.genre-tiles{grid-column:2/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.genre-tile,.genre-tile:disabled,.genre-tile:hover{background:#343d78;color:#fff;border:1px solid transparent;border-radius:12px;min-height:62px;padding:9px 12px;text-align:left;opacity:1;font-size:clamp(13px,1.1vw,17px);font-weight:650;box-shadow:0 3px 12px #20304712,0 1px 3px #20304708}
+.genre-tile:disabled{cursor:default}
+@media(max-width:1050px){.genre-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.genre-tiles{grid-column:1/-1}}
+/* Paragraph application workspace */
+.genre-tile:not(:disabled){cursor:pointer;display:flex;flex-direction:column;justify-content:center;gap:6px}
+.genre-tile:not(:disabled):hover{background:#444f93;border-color:#717ec1}
+.genre-tile small{color:#dce2ff;font-size:12px;font-weight:500}
+.genre-tile:focus-visible{outline:3px solid #596bcf;outline-offset:2px}
+.paragraph-layout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(260px,1fr);gap:20px;align-items:start}
+.paragraph-paper{background:#29366c;border-radius:20px;padding:24px;color:#fff;font-size:clamp(17px,1.25vw,21px);line-height:1.95;font-weight:480;box-shadow:0 3px 12px #20304712}
+.paragraph-paper p{margin:0}
+.paragraph-gap,.paragraph-gap:hover{display:inline;white-space:normal;vertical-align:baseline;padding:1px 7px;margin:1px 2px;border:2px solid transparent;border-radius:7px;background:#e7ecff;color:#202a60;line-height:1.5;font:inherit;font-weight:650}
+.paragraph-gap.empty{min-width:56px;text-align:center;color:#47578c;background:#dce4fa}
+.paragraph-gap.active{border-color:#ffd47d;background:#fff2cd;color:#4a350c;box-shadow:0 0 0 2px #ffd47d55}
+.paragraph-gap.wrong{background:#fce2e2;color:#982b2b}
+.paragraph-gap.active.wrong{border-color:#ffd47d}
+.paragraph-gap.correct,.paragraph-gap.correct:hover{background:#d9f5e5;color:#09623e;opacity:1}
+.paragraph-gap:focus-visible{outline:2px solid white;outline-offset:2px}
+.paragraph-bank{background:#fff;border:1px solid #e0e4e9;border-radius:18px;padding:15px;box-shadow:0 3px 12px #20304712;display:grid;gap:7px}
+.paragraph-bank h3{margin:0;color:#29366c;font-size:17px}.paragraph-bank-list{display:grid;gap:7px;min-width:0}.paragraph-target{display:none}
+.paragraph-bank .phrase{display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;width:100%;font-size:clamp(14px,1vw,17px);font-weight:550;padding:10px 12px;border-radius:10px;background:#f5f7fc;border:1px solid #dee4f3}
+.paragraph-bank .phrase:hover{background:#e5ebff;border-color:#8b9cde}
+.paragraph-bank .phrase.used{background:#edf0f7;color:#526078}
+.paragraph-bank .phrase:disabled{opacity:.65;background:#e6f5ec;color:#116340;cursor:default}
+.paragraph-bank .phrase small{white-space:nowrap}
+.paragraph-bank .blue{margin-top:7px}
+.paragraph-status{font-size:14px;color:#52658a;margin:2px 0;min-height:20px}
+.paragraph-work .bar{margin-bottom:14px}
+.paragraph-work .bar h2 small{white-space:nowrap}
+.paragraph-work .paragraph-caption{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px;color:#52658a;font-size:13px}
+@media(max-width:820px){.paragraph-layout{grid-template-columns:1fr;gap:12px}.paragraph-paper{padding:16px}.paragraph-bank{padding:12px}}
+.genre-tile .genre-progress{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%}.genre-progress strong{font-size:14px;letter-spacing:0;margin:0 0 0 auto;color:#fff;font-variant-numeric:tabular-nums;text-align:right}
+.paragraph-audit{margin:12px 0}.paragraph-audit details{margin:9px 0;box-shadow:none}.audit-model{font-size:16px;line-height:1.9;margin:14px 0}.audit-model mark{color:#24376b;background:#e3eaff;font-weight:650;padding:2px 4px}.audit-phrases{columns:2;column-gap:24px;margin:8px 0;padding-left:26px}.audit-phrases li{break-inside:avoid;padding:3px 0}@media(max-width:700px){.audit-phrases{columns:1}}

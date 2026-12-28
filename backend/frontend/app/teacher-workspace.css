@@ -1,0 +1,57 @@
+.teacher{display:grid;grid-template-columns:190px minmax(0,1fr);gap:24px;font-size:14px}
+.teacher nav{background:#f0f6ff;padding:14px 10px;border-radius:20px;align-self:start}
+.teacher nav button{display:flex;align-items:center;gap:11px;width:100%;margin:3px 0;border:0;background:transparent;text-align:left;color:#174581}
+.teacher nav button:hover{background:#dceaff}
+.teacher nav .selected,.teacher nav .selected:hover{background:#104ed2;color:white}
+.teacher nav svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+.teacher nav small{display:block;padding:10px;font-weight:700}
+.teacher h1{font-size:30px;margin:0 auto 0 0;letter-spacing:-1px}
+.teacher h2{font-size:17px;letter-spacing:-.35px}
+.teacher button,.teacher input,.teacher select{font-weight:600;font-family:inherit;font-size:14px;padding:9px 12px;border-radius:10px;max-width:100%}
+.teacher select{color:inherit;border:1px solid #bfd4fb;background:white}
+.teacher .box{padding:17px;border:1px solid #d8e4fa;border-radius:17px;min-width:0;overflow-wrap:anywhere}
+.teacher .cards,.teacher .split{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:16px 0}.teacher .overview-cards{grid-template-columns:repeat(3,minmax(0,1fr))}
+.teacher .split{grid-template-columns:1.22fr 1fr}
+.teacher .cards .box:first-child{background:#104ed2;color:white}
+.teacher .cards .box:first-child small{color:#edf6ff}
+.teacher .cards b{display:block;font-size:clamp(29px,3vw,44px);color:inherit;letter-spacing:-1.6px;line-height:1.4}
+.teacher .cards label{font-weight:700}
+.teacher .cards .online-card{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;text-align:left;font:inherit;padding:17px;border-radius:17px;cursor:pointer}
+.teacher .overview-shortcut .shortcut-link{margin-top:auto;padding-top:8px;text-decoration:underline}.teacher .cards .online-card.overview-shortcut:first-child:hover{background:#1245b7;color:white;border-color:#1245b7}.teacher .overview-shortcut:first-child:focus-visible{outline-offset:3px}.teacher .online-card .online-title{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;font-weight:700}
+.teacher .online-dot{width:9px;height:9px;border-radius:50%;background:#8995a7;flex:none}.teacher .online-dot.active{background:#219b68}
+.teacher .cards .online-card:hover{border-color:#a2bbec;background:#f8faff}.teacher .online-card:hover small{text-decoration:underline}.teacher .online-card:focus-visible{outline:3px solid #1455c5;outline-offset:2px}
+@media(max-width:800px){.teacher .cards .online-card{padding:11px}}
+.teacher .ring{float:right;width:43px;aspect-ratio:1;border-radius:50%;background:radial-gradient(closest-side,white 75%,transparent 77%),conic-gradient(#008379 var(--val),#e6eefb 0);margin-top:7px}
+.teacher .link{background:none;border:0;padding:4px 0;color:#104ab5;text-align:left}
+.teacher .link:hover{text-decoration:underline}
+.teacher .entry{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid #edf2fc}
+.teacher .entry:last-child{border:0}
+.teacher .plot{display:flex;height:175px;gap:4%;align-items:end;margin-top:16px;background:repeating-linear-gradient(to top,#e9eff9 0 1px,transparent 1px 36px)}
+.teacher .plot div{flex:1;text-align:center;min-width:0}
+.teacher .plot i{display:block;background:#79a7ff;margin:4px auto 0;width:75%;max-width:52px;border-radius:6px 6px 0 0}
+.teacher .plot div:last-child i{background:#134ed3}
+.teacher .axis{display:flex;gap:4%;margin-top:6px}
+.teacher .axis small{flex:1;text-align:center;min-width:0;font-size:11px}.report-chart-scroll{overflow-x:auto;min-width:0}.report-chart-inner{min-width:0}.teacher .report-chart-inner .plot div{font-size:clamp(10px,1vw,14px)}
+.teacher .track{width:32%;height:7px;border-radius:5px;overflow:hidden;background:#edf3ff;margin-left:auto}
+.teacher .track i{height:100%;display:block;background:#326de0}
+/* A stable value column keeps all overview accuracy tracks aligned. */
+.teacher .accuracy-entry{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,32%) 5ch;gap:10px;align-items:center}
+.teacher .accuracy-entry>span:first-child{min-width:0;overflow-wrap:anywhere}
+.teacher .accuracy-entry>.track{width:100%;min-width:0;margin-left:0}
+.teacher .accuracy-entry>b{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+
+.teacher .scroll{overflow:auto;margin-top:12px}
+.teacher table{white-space:nowrap;font-size:14px}
+.teacher th{color:#36547e;font-size:13px}
+.teacher .pill{display:inline-block;padding:4px 9px;border-radius:8px;background:#eaf2ff;color:#2257a5;font-size:12px;font-weight:700}
+.teacher .on{color:#006959;background:#dbf6ef}
+.teacher .warn{color:#924908;background:#fff1de}
+.teacher details{margin:12px 0;padding:12px;border:1px solid #d9e6fc;border-radius:12px}
+.teacher summary{cursor:pointer;font-weight:700}
+@media(max-width:1080px){.teacher{grid-template-columns:minmax(0,1fr);gap:12px}.teacher nav{display:flex;flex-wrap:wrap;padding:5px}.teacher nav button{width:auto;gap:6px}.teacher nav small{display:none}}
+@media(max-width:800px){.teacher .cards,.teacher .overview-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.teacher .split{grid-template-columns:minmax(0,1fr)}.teacher .ring{display:none}.teacher .box{padding:11px}.teacher .cards{gap:8px}.teacher nav button{font-size:13px;padding:7px}.teacher nav svg{display:none}.teacher h1{font-size:24px}}
+.choices.stack{flex-direction:column;align-items:stretch}.choices.stack button{padding:10px}
+.choices .word{display:flex;gap:7px;padding:0}.word input{min-width:0;flex:1;cursor:text}.word button{flex:none}
+.teacher li{padding:8px}.meter span{width:clamp(12px,2vw,26px)}
+.set-instruction{margin:12px 0 20px;line-height:1.5;font-size:1rem;color:inherit}
+
