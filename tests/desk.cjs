@@ -106,3 +106,18 @@ assert.equal(run('deskNewsCount()'),3)
 assert.match(run('deskNewsButton()'),/<span class=ss-notice-count aria-hidden=true>3<\/span>/)
 assert.match(run('deskNewsButton()'),/aria-description="3 current items"/)
 console.log('Desk news count reflects current announcements and events; empty news has no badge.')
+
+// A layout change always returns to Classic Home, without abandoning a blocked challenge.
+context.studioState={acting:false,inflight:false,loading:false,work:{id:1},dirty:true}
+context.mode='studio'
+context.openHub=()=>{context.mode='hub'}
+;(async()=>{
+ run('deskOn=true;deskProjectBusy=false;deskCloseChallenge=async()=>false')
+ await run('deskSetEnabled(false)')
+ assert.equal(run('deskEnabled()'),true);assert.equal(context.mode,'studio')
+ run('deskCloseChallenge=async()=>true')
+ await run('deskSetEnabled(false)')
+ assert.equal(run('deskEnabled()'),false);assert.equal(context.mode,'hub')
+ assert.equal(context.studioState.dirty,true);assert.equal(context.studioState.work.id,1)
+ console.log('Classic switching returns Home and respects pending challenges and manuscript state.')
+})().catch(e=>{console.error(e);process.exitCode=1})

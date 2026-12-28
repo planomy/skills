@@ -93,10 +93,10 @@ function deskShowRooms(){
 }
 async function deskSetEnabled(on){
  if(!live||live.admin)return;
- if(!on&&!await deskCloseChallenge())return;
+ if(!on&&!await deskLeave())return;
  deskOn=!!on;try{sessionStorage.setItem('scribblab-desk-preview',on?'1':'0')}catch{}
  // Rendering the current state does not discard a draft or submit anything.
- if(on&&mode==='hub')openHub();else draw(mode)
+ if(!on){deskReaderQueue=null;openHub()}else if(mode==='hub')openHub();else draw(mode)
 }
 // Count the currently visible news items, not unread notifications.
 function deskNewsCount(){return (cw.data?.posts||[]).filter(p=>p.kind==='event'||p.kind==='announcement').length}

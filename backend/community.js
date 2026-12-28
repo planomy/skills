@@ -967,7 +967,7 @@ async function openDiscover(publicationId=null,chapterPosition=null,scope='all',
  const seq=discoverState.seq=(discoverState.seq||0)+1;
  if(publicationId!==null||scope!==discoverState.scope){discoverState.genre='All';discoverState.query=''}
  discoverState.scope=publicationId!==null?'all':['following','bookshelf'].includes(scope)?scope:'all';
- discoverState.book=null;discoverState.gems=[];discoverState.shelfOffsets=[];discoverBooks.splice(discoverSampleCount);discoverState.libraryStatus='Loading student publications…';draw('discover');(typeof deskResetScroll==='function'?deskResetScroll():window.scrollTo(0,0));
+ discoverState.book=null;discoverState.gems=[];discoverState.shelfOffsets=[];discoverBooks.splice(discoverSampleCount);discoverState.libraryStatus='Loading publications…';draw('discover');(typeof deskResetScroll==='function'?deskResetScroll():window.scrollTo(0,0));
  try{
   const result=await studioApi(discoverState.scope==='bookshelf'?'bookshelf':discoverState.scope==='following'?'following':'library');if(seq!==discoverState.seq)return;
   discoverState.gems=Array.isArray(result.hiddenGems)?result.hiddenGems.filter(Number.isSafeInteger):[];
@@ -979,7 +979,7 @@ async function openDiscover(publicationId=null,chapterPosition=null,scope='all',
    if(idx>=0){await discoverRead(idx,chapterPosition)}
    else discoverState.libraryStatus='This publication is no longer available.'
   }
- }catch(e){if(seq===discoverState.seq)discoverState.libraryStatus='Student publications unavailable: '+e.message}
+ }catch(e){if(seq===discoverState.seq)discoverState.libraryStatus='Publications unavailable: '+e.message}
  finally{if(seq===discoverState.seq&&mode==='discover'&&discoverState.book===null){discoverRefreshResults();const status=document.getElementById('dc-library-status');if(status)status.textContent=discoverState.libraryStatus}}
 }
 function openBookshelf(){return openDiscover(null,null,'bookshelf')}
@@ -991,7 +991,7 @@ function discoverIsBook(b){return (b.chapterCount||1)>1||discoverWordCount(b)>=1
 function discoverBookLength(b){return (b.chapterCount||1)>1?b.chapterCount+' chapters':discoverWordCount(b).toLocaleString('en-AU')+' words'}
 function discoverCard(b,featured=false){
  const i=discoverBooks.indexOf(b),r=b.reading,shelf=discoverState.scope==='bookshelf',isBook=discoverIsBook(b);
- const card='<button type=button class=dc-book title="'+cwE(b.title)+'" aria-label="'+cwE('Read '+b.title+' by '+b.author)+'" onclick="discoverRead('+i+')">'+discoverCover(b)+'<span class=dc-card-info><span class=dc-card-title>'+cwE(b.title)+'</span><span class=dc-card-author>'+cwE(b.author)+'</span><small>'+cwE(b.genre)+(!b.real?' · Sample':'')+(isBook?' · '+cwE(discoverBookLength(b)):'')+'</small>'+(featured&&typeof b.body==='string'?'<span class=dc-excerpt>'+cwE(b.body.split('\n\n')[0].slice(0,180))+'</span>':'')+(shelf&&r?.started?'<span class=dc-reading-note>'+cwE(r.finished?'Finished reading':r.newChapter?'New chapter available':'Continue · Chapter '+r.position+' of '+r.latestPosition)+'</span>':'')+'<span class=dc-read>'+(shelf&&r?.started&&!r.finished?'Continue reading →':'Read →')+'</span></span></button>'
+ const card='<button type=button class=dc-book title="'+cwE(b.title)+'" aria-label="'+cwE('Read '+b.title+' by '+b.author)+'" onclick="discoverRead('+i+')">'+discoverCover(b)+'<span class=dc-card-info><span class=dc-card-title>'+cwE(b.title)+'</span><span class=dc-card-author>'+cwE(b.author)+'</span><small>'+cwE(b.genre)+(!b.real?' · Sample':b.staff?' · Staff':'')+(isBook?' · '+cwE(discoverBookLength(b)):'')+'</small>'+(featured&&typeof b.body==='string'?'<span class=dc-excerpt>'+cwE(b.body.split('\n\n')[0].slice(0,180))+'</span>':'')+(shelf&&r?.started?'<span class=dc-reading-note>'+cwE(r.finished?'Finished reading':r.newChapter?'New chapter available':'Continue · Chapter '+r.position+' of '+r.latestPosition)+'</span>':'')+'<span class=dc-read>'+(shelf&&r?.started&&!r.finished?'Continue reading →':'Read →')+'</span></span></button>'
  if(!b.real||!r)return card
  const label=(r.saved?'Remove bookmark for ':'Save to bookshelf: ')+b.title;
  return '<div class=dc-book-wrap>'+card+'<div class=dc-card-actions><button type=button class=dc-save-book aria-pressed="'+!!r.saved+'" aria-label="'+cwE(label)+'" title="'+cwE(label)+'" onclick="discoverChangeReading('+i+',\'reader-bookmark\',{enabled:'+(!r.saved)+'})"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12v17l-6-4-6 4z"/></svg></button>'+(shelf?'<button type=button class=dc-remove-book aria-label="Remove '+cwE(b.title)+' from bookshelf" title="Remove from bookshelf" onclick="discoverRemoveBook('+i+')">×</button>':'')+'</div></div>'
@@ -1029,7 +1029,7 @@ function discoverResults(){
   discoverBrowseShelf('Browse stories',browse.filter(b=>!discoverIsBook(b)),'stories')+
   discoverShelf('Hidden Gems',gems,true)
 }
-function discoverSurprise(){const list=discoverMatches().filter(b=>b.real);if(!list.length){const status=document.getElementById('dc-library-status');if(status)status.textContent='No matching student publications yet.';return}discoverRead(discoverBooks.indexOf(list[Math.floor(Math.random()*list.length)]))}
+function discoverSurprise(){const list=discoverMatches().filter(b=>b.real);if(!list.length){const status=document.getElementById('dc-library-status');if(status)status.textContent='No matching publications yet.';return}discoverRead(discoverBooks.indexOf(list[Math.floor(Math.random()*list.length)]))}
 function discoverFilter(genre){if(!['All',...discoverBooks.map(b=>b.genre)].includes(genre))return;discoverState.genre=genre;document.querySelectorAll('#dc-root [data-dc-genre]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.dcGenre===genre)));discoverRefreshResults()}
 function discoverSearch(value){discoverState.query=value;discoverRefreshResults()}
 function discoverShelfOffsets(){return [...document.querySelectorAll('#dc-root .dc-scroll-shelf .dc-books')].map(track=>[track.id,track.scrollLeft])}
@@ -1101,7 +1101,7 @@ function discoverReader(i){
  const current=b.readerChapters?.[b.readerIndex||0],latest=current&&current.position===b.readerChapters.at(-1).position;
  const bookmark=r&&!b.readerLoading&&!b.readerError?'<button type=button class="dc-save-book dc-reader-bookmark" aria-pressed="'+r.saved+'" onclick="discoverChangeReading('+i+',\'reader-bookmark\',{enabled:'+(!r.saved)+'})">'+(r.saved?'✓ Saved to bookshelf':'Save to bookshelf')+'</button>':'';
  const tools=r?.canInteract&&!b.readerLoading&&!b.readerError&&r.started&&(latest||r.finished)?'<div class=dc-reader-tools><button type=button onclick="discoverChangeReading('+i+',\'reader-finish\',{enabled:'+(!r.finished)+',position:'+Number(current?.position||1)+'})">'+(r.finished?'Mark as reading':'Mark finished reading')+'</button></div>':'';
- return back+'<article class=dc-reader><div class=dc-reader-head>'+discoverCover(b)+'<div><small>'+cwE(b.genre)+' · Student publication</small><h1 id=dc-reader-title tabindex=-1>'+cwE(b.title)+'</h1><p>By '+cwE(b.author)+'</p></div><div class=dc-reader-side><button type=button class=author-meet onclick="discoverAuthor('+i+')" aria-label="Meet the author">'+authorPortrait(b.avatar,b.author)+'<span>Meet the author</span></button>'+bookmark+'</div></div>'+tools+discoverChapterBody(b,i)+(r?.canInteract&&!b.readerLoading&&!b.readerError&&r.started?discoverFeedbackPanel(i,b):b.readerFeedbackStatus?'<p role=status>'+cwE(b.readerFeedbackStatus)+'</p>':'')+'</article>'
+ return back+'<article class=dc-reader><div class=dc-reader-head>'+discoverCover(b)+'<div><small>'+cwE(b.genre)+(b.staff?' · Staff publication':' · Student publication')+'</small><h1 id=dc-reader-title tabindex=-1>'+cwE(b.title)+'</h1><p>By '+cwE(b.author)+'</p></div><div class=dc-reader-side>'+(b.staff?'':'<button type=button class=author-meet onclick="discoverAuthor('+i+')" aria-label="Meet the author">'+authorPortrait(b.avatar,b.author)+'<span>Meet the author</span></button>')+bookmark+'</div></div>'+tools+discoverChapterBody(b,i)+(!b.staff&&r?.canInteract&&!b.readerLoading&&!b.readerError&&r.started?discoverFeedbackPanel(i,b):b.readerFeedbackStatus?'<p role=status>'+cwE(b.readerFeedbackStatus)+'</p>':'')+'</article>'
  }
  return back+'<article class=dc-reader><div class=dc-reader-head>'+discoverCover(b)+'<div><small>'+cwE(b.genre)+' · Sample publication</small><h1 id=dc-reader-title tabindex=-1>'+cwE(b.title)+'</h1><p>By '+cwE(b.author)+'</p></div></div><div class=dc-story>'+b.body.split('\n\n').map(p=>'<p>'+cwE(p)+'</p>').join('')+'</div>'+discoverFeedbackPanel(i,b)+'</article>'
 }
@@ -1689,7 +1689,108 @@ function applyAdminWaiting(waiting){
   const button=el.closest('button');if(button){if(n)button.setAttribute('aria-description',n+' awaiting review');else button.removeAttribute('aria-description')}
  })
 }
-function studioReviewEntry(){return '<section class=cw-card><div class=cw-actions><h3>Student publications</h3>'+btn('Review publications'+adminWaitingBadge('publications'),'studioReviewOpen()','blue')+btn('Review author profiles'+adminWaitingBadge('profiles'),'authorReviewOpen()','')+btn('Review pen names'+adminWaitingBadge('penNames'),'penNameReviewOpen()','')+'</div></section>'}
+const editorialUI={works:[],work:null,dirty:false,busy:false,error:'',image:undefined,part:0}
+function editorialCanLeave(){return !editorialUI.busy&&(!editorialUI.dirty||confirm('Discard unsaved publication changes?'))}
+function editorialClose(){
+ if(!editorialCanLeave())return false;
+ editorialUI.work=null;editorialUI.dirty=false;editorialUI.image=undefined;document.querySelector('dialog')?.close();return true
+}
+async function editorialOpen(){
+ if(!live?.admin||editorialUI.busy)return;
+ studioInstallStyle();Object.assign(editorialUI,{work:null,dirty:false,busy:true,error:'',image:undefined,works:[]});editorialRender();
+ try{editorialUI.works=(await studioApi('editor-list')).works}catch(e){editorialUI.error=e.message}
+ finally{editorialUI.busy=false;editorialRender()}
+}
+async function editorialChoose(id){
+ if(!editorialCanLeave())return;
+ Object.assign(editorialUI,{busy:true,error:'',dirty:false,image:undefined,part:0});
+ try{editorialUI.work=id?(await studioApi('editor-get',{id})).work:{id:0,revision:0,title:'',author:'',genre:'Adventure',theme:'midnight',status:'draft',parts:[{title:'',body:''}]}}
+ catch(e){editorialUI.error=e.message}
+ finally{editorialUI.busy=false;editorialRender()}
+}
+async function editorialBack(){
+ if(editorialCanLeave())await editorialOpen()
+}
+function editorialEdit(key,value){
+ if(editorialUI.busy||!editorialUI.work)return;
+ editorialUI.work[key]=value;editorialUI.dirty=true;editorialStatus('Unsaved changes')
+}
+function editorialPartEdit(key,value){
+ if(editorialUI.busy||!editorialUI.work)return;
+ editorialUI.work.parts[editorialUI.part][key]=value;editorialUI.dirty=true;editorialStatus('Unsaved changes')
+}
+function editorialPart(index){
+ if(editorialUI.busy||!editorialUI.work?.parts[index])return;
+ editorialUI.part=index;editorialRender()
+}
+function editorialAddPart(){
+ const w=editorialUI.work;if(editorialUI.busy||!w||w.parts.length>=30)return;
+ w.parts.push({title:'',body:''});editorialUI.part=w.parts.length-1;editorialUI.dirty=true;editorialRender()
+}
+function editorialRemovePart(){
+ const w=editorialUI.work;if(editorialUI.busy||!w||w.parts.length<=1||editorialUI.part!==w.parts.length-1)return;
+ if(!confirm('Remove the last chapter from this manuscript?'))return;
+ w.parts.pop();editorialUI.part=w.parts.length-1;editorialUI.dirty=true;editorialRender()
+}
+function editorialStatus(message){const el=document.getElementById('editorial-status');if(el)el.textContent=message}
+async function editorialCover(file){
+ if(editorialUI.busy||!editorialUI.work)return;
+ editorialUI.busy=true;editorialRender();
+ try{editorialUI.image=file?await studioPrepareCover(file):null;editorialUI.dirty=true;editorialUI.error=''}
+ catch(e){editorialUI.error=e.message}
+ finally{editorialUI.busy=false;editorialRender()}
+}
+async function editorialSave(publish){
+ const w=editorialUI.work;if(!live?.admin||!w||editorialUI.busy)return;
+ if(!w.title.trim()||!w.author.trim())return editorialStatus('Enter a title and author name.')
+ if(publish&&w.parts.some(c=>!c.body.trim()))return editorialStatus('Complete all chapters before publishing.')
+ if(publish&&!confirm(w.status==='published'?'Publish these edits to all students?':'Publish this writing and cover to signed-in students?'))return;
+ editorialUI.busy=true;editorialUI.error='';editorialRender();
+ try{
+  const result=await studioApi('editor-save',{id:w.id,revision:w.revision,title:w.title,author:w.author,genre:w.genre,theme:w.theme,parts:w.parts,publish,...(editorialUI.image===undefined?{}:{image:editorialUI.image})});
+  Object.assign(editorialUI,{work:result.work,dirty:false,image:undefined});
+ }catch(e){editorialUI.error=e.message}
+ finally{editorialUI.busy=false;editorialRender();if(!editorialUI.error)editorialStatus(publish?'Published in Discover.':'Private draft saved.')}
+}
+async function editorialFeature(){
+ const w=editorialUI.work;if(!live?.admin||!w||editorialUI.busy||w.status!=='published')return;
+ editorialUI.busy=true;editorialUI.error='';
+ try{w.featured=(await studioApi('feature',{id:w.id,enabled:!w.featured})).featured}
+ catch(e){editorialUI.error=e.message}
+ finally{editorialUI.busy=false;editorialRender()}
+}
+async function editorialUnpublish(){
+ const w=editorialUI.work;if(!live?.admin||!w||editorialUI.busy||w.status!=='published')return;
+ if(editorialUI.dirty)return editorialStatus('Save or discard your edits before unpublishing.');
+ if(!confirm('Remove this writing from Discover and Fresh off the press? Your manuscript stays as a private draft.'))return;
+ editorialUI.busy=true;editorialUI.error='';editorialRender();
+ try{editorialUI.work=(await studioApi('editor-unpublish',{id:w.id,revision:w.revision})).work}
+ catch(e){editorialUI.error=e.message}
+ finally{editorialUI.busy=false;editorialRender()}
+}
+function editorialRender(){
+ const {work:w,works,busy,error,part,dirty,image}=editorialUI;
+ let content='';
+ if(!w){
+  content='<div class=cw-actions><button type=button class=blue onclick="editorialChoose(0)" '+(busy?'disabled':'')+'>+ New publication</button></div><p>Publish your own stories and chapter books directly. Featured publications share the four places in Discover.</p>'+(!busy?(works.length?'<div class=st-review-list>'+works.map(x=>'<button type=button onclick="editorialChoose('+x.id+')"><b>'+cwE(x.title)+'</b><small>'+cwE(x.author)+' · '+cwE(x.genre)+' · '+(x.status==='published'?'Published':'Draft')+(x.featured?' · ★ Featured':'')+'</small></button>').join('')+'</div>':'<p>No staff publications yet.</p>'):'')
+ }else{
+  const c=w.parts[part],off=busy?' disabled':'',img=image?('data:image/png;base64,'+image):image===undefined&&w.hasCover?studioCoverUrl(w):'';
+  const field=(label,key,val,max)=>'<label>'+label+'<input style="width:100%" maxlength='+max+' value="'+cwE(val)+'" oninput="editorialEdit(\''+key+'\',this.value)"'+off+'></label>';
+  content='<div class=cw-actions><button type=button onclick="editorialBack()"'+off+'>← My publications</button><strong>'+(w.status==='published'?'Published':'Private draft')+'</strong></div>'+
+   '<div style="display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">'+field('Title','title',w.title,100)+field('Author / pen name','author',w.author,100)+
+   '<label>Genre<select style="width:100%" onchange="editorialEdit(\'genre\',this.value)"'+off+'>'+studioGenres.map(g=>'<option'+(g===w.genre?' selected':'')+'>'+cwE(g)+'</option>').join('')+'</select></label>'+
+   '<label>Cover theme<select style="width:100%" onchange="editorialEdit(\'theme\',this.value)"'+off+'>'+studioThemes.map(t=>'<option value="'+t[0]+'"'+(t[0]===w.theme?' selected':'')+'>'+cwE(t[0])+'</option>').join('')+'</select></label></div>'+
+   '<div class=cw-actions>'+(img?'<img src="'+cwE(img)+'" alt="Publication cover" style="width:72px;max-height:100px;object-fit:contain">':'')+'<label>Cover image<input type=file accept="image/*" onchange="if(this.files[0])editorialCover(this.files[0])"'+off+'></label>'+(img?'<button type=button onclick="editorialCover(null)"'+off+'>Remove cover</button>':'')+'</div>'+
+   '<div class=cw-actions><label>Chapter<select onchange="editorialPart(Number(this.value))"'+off+'>'+w.parts.map((p,i)=>'<option value='+i+(part===i?' selected':'')+'>Chapter '+(i+1)+(p.title?' — '+cwE(p.title):'')+'</option>').join('')+'</select></label><button type=button onclick="editorialAddPart()"'+(busy||w.parts.length>=30?' disabled':'')+'>+ Add chapter</button>'+(w.parts.length>1&&part===w.parts.length-1?'<button type=button onclick="editorialRemovePart()"'+off+'>Remove last chapter</button>':'')+'</div>'+
+   '<label>Chapter title (optional)<input style="width:100%" maxlength=100 value="'+cwE(c.title)+'" oninput="editorialPartEdit(\'title\',this.value)"'+off+'></label><label>Writing<textarea rows=12 maxlength=20000 style="font:17px/1.6 Georgia,serif" oninput="editorialPartEdit(\'body\',this.value)"'+off+'>'+cwE(c.body)+'</textarea></label>'+
+   '<div class=cw-actions>'+(w.status==='draft'?'<button type=button onclick="editorialSave(false)"'+off+'>Save draft</button>':'')+'<button type=button class=blue onclick="editorialSave(true)"'+off+'>'+(w.status==='published'?'Publish changes':'Publish')+'</button>'+(w.status==='published'?'<button type=button onclick="editorialFeature()"'+off+'>'+(w.featured?'★ Unfeature':'☆ Feature in Discover')+'</button><button type=button onclick="editorialUnpublish()"'+(busy||dirty?' disabled':'')+'>Unpublish</button>':'')+'</div>'
+ }
+ const d=cwModal('My publications','<div class="studio-admin editorial-admin">'+(error?'<p role=alert>'+cwE(error)+'</p>':'')+'<p id=editorial-status role=status>'+ (busy?'Working…':dirty?'Unsaved changes':'')+'</p>'+content+'</div>');
+ d.querySelector('.cw-close').onsubmit=e=>{e.preventDefault();editorialClose()};
+ d.oncancel=e=>{if(d.querySelector('.editorial-admin')){e.preventDefault();editorialClose()}};
+}
+
+function studioReviewEntry(){return '<section class=cw-card><div class=cw-actions><h3>Publications</h3>'+btn('My publications','editorialOpen()','')+btn('Review publications'+adminWaitingBadge('publications'),'studioReviewOpen()','blue')+btn('Review author profiles'+adminWaitingBadge('profiles'),'authorReviewOpen()','')+btn('Review pen names'+adminWaitingBadge('penNames'),'penNameReviewOpen()','')+'</div></section>'}
 async function studioReviewOpen(){
  if(!live?.admin||studioReview.busy)return;
  studioInstallStyle();studioReview.error='';studioReview.selected=null;studioReview.busy=true;studioReviewRender(true);

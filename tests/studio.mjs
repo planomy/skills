@@ -738,5 +738,51 @@ resumeDb.close()
 console.log('Continue writing passed: draft ordering, student isolation, published books with draft chapters, pending exclusion, Chapter 1 edits and deletion.')
 }
 
+// Editorial content uses real publications, not student accounts or rewards.
+{
+ const students=db.prepare('SELECT count(*) n FROM students').get().n
+ const before=db.prepare('SELECT count(*) n FROM studio_works').get().n
+ const input={id:0,revision:0,title:'A Staff Tale',author:'Professor Hobbobbl',genre:'Fantasy',theme:'midnight',parts:[{title:'The beginning',body:'Once upon a time.'},{title:'The ending',body:'And so it ended.'}],image:image.toString('base64'),publish:false}
+ fails(()=>user(a,'editor-save',input),400)
+ let w=teacher('editor-save',input).work
+ assert.equal(w.status,'draft');assert.equal(w.parts.length,2)
+ assert.equal(teacher('editor-list').works[0].id,w.id)
+ assert.equal(user(a,'publication',{id:w.id}).works.length,0)
+ fails(()=>user(a,'read-chapters',{id:w.id}),404)
+ fails(()=>studio.coverImage(w.id,a,false),404)
+ assert.equal(PNG.sync.read(studio.coverImage(w.id,null,true)).width,2)
+ fails(()=>teacher('feature',{id:w.id,enabled:true}),409)
+ w=teacher('editor-save',{...input,id:w.id,revision:w.revision,publish:true}).work
+ assert.equal(w.status,'published')
+ const pub=user(b,'publication',{id:w.id}).works[0]
+ assert.equal(pub.staff,true);assert.equal(pub.author,input.author);assert.equal(pub.chapterCount,2)
+ assert.equal(user(b,'latest').works.some(x=>x.id===w.id),true)
+ assert.equal(user(b,'library').works.some(x=>x.id===w.id),true)
+ assert.deepEqual(user(b,'read-chapters',{id:w.id}).chapters.map(x=>x.title),['The beginning','The ending'])
+ assert.equal(PNG.sync.read(studio.coverImage(w.id,b,false)).width,2)
+ assert.equal(user(b,'reader-bookmark',{id:w.id,enabled:true}).reading.saved,true)
+ assert.equal(user(b,'bookshelf').works.some(x=>x.id===w.id),true)
+ assert.equal(user(b,'reader-open',{id:w.id,position:2}).reading.position,2)
+ assert.equal(user(b,'reader-finish',{id:w.id,position:2,enabled:true}).reading.finished,true)
+ fails(()=>user(b,'reader-feedback',{id:w.id,reactions:[0],message:null}),403)
+ // The four feature slots are shared with student publications.
+ db.prepare("UPDATE studio_works SET featured_at=NULL").run()
+ assert.equal(teacher('feature',{id:w.id,enabled:true}).featured,true)
+ assert.equal(user(b,'library').works.find(x=>x.id===w.id).featured,true)
+ const three=db.prepare("SELECT id FROM studio_works WHERE status='published' LIMIT 3").all()
+ for(const x of three)db.prepare('UPDATE studio_works SET featured_at=1 WHERE id=?').run(x.id)
+ if(three.length===3){
+  const another=teacher('editor-save',{...input,title:'Another story',publish:true}).work
+  fails(()=>teacher('feature',{id:another.id,enabled:true}),409)
+ }
+ fails(()=>teacher('editor-save',{...input,id:w.id,revision:w.revision-1,publish:true}),409)
+ w=teacher('editor-unpublish',{id:w.id,revision:w.revision}).work
+ assert.equal(w.status,'draft');assert.equal(w.featured,false)
+ assert.equal(user(b,'bookshelf').works.some(x=>x.id===w.id),false)
+ fails(()=>user(b,'read-chapters',{id:w.id}),404)
+ assert.equal(db.prepare('SELECT count(*) n FROM students').get().n,students)
+ assert.equal(db.prepare('SELECT count(*) n FROM studio_works').get().n,before)
+ console.log('Staff publications: private drafts, direct publication, chapter reading, covers, bookshelf, features and isolation from student records passed.')
+}
 db.close()
 console.log('Studio tests passed: private ownership, revision conflicts, moderation, publishing, withdrawal, alias privacy and paused students.')

@@ -12,7 +12,9 @@ const words=s=>(s.trim().match(/\S+/gu)||[]).length
 const validCoverTemplate=x=>Number.isInteger(x)&&x>=1&&x<=100
 const templateField=r=>validCoverTemplate(r.cover_template)?{coverTemplate:r.cover_template}:{}
 const hasCover=r=>!!(r.has_cover||r.cover||validCoverTemplate(r.cover_template))
-const publicEntry=r=>({...(r.featured_at?{featured:true}:{}),hasCover:hasCover(r),...templateField(r),id:r.id,title:r.title,body:r.body,genre:r.genre,theme:r.theme,author:r.alias,publishedAt:r.published_at})
+const editorialStart=1000000000000
+const editorialId=id=>safeId(id)&&id>=editorialStart
+const publicEntry=r=>({...(r.staff?{staff:true,revision:r.revision}:{}),...(r.featured_at?{featured:true}:{}),hasCover:hasCover(r),...templateField(r),id:r.id,title:r.title,body:r.body,genre:r.genre,theme:r.theme,author:r.alias,publishedAt:r.published_at})
 const privateEntry=r=>({hasCover:hasCover(r),...templateField(r),id:r.id,title:r.title,body:r.body,genre:r.genre,theme:r.theme,status:r.status,revision:r.revision,updatedAt:r.updated_at,publishedAt:r.published_at,note:r.note})
 export const profileFields=['genre','favourite','superpower','inspiration','world','project','threeWords','bio']
 export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
@@ -28,6 +30,13 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
   title TEXT NOT NULL DEFAULT '',body TEXT NOT NULL DEFAULT '',genre TEXT NOT NULL,
   theme TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','pending','published')),
   revision INTEGER NOT NULL DEFAULT 0,updated_at INTEGER NOT NULL,published_at INTEGER,note TEXT NOT NULL DEFAULT ''
+ );
+ -- Admin-authored publications have a distinct ID range and no student/reward identity.
+ CREATE TABLE IF NOT EXISTS studio_editorial_works(
+  id INTEGER PRIMARY KEY CHECK(id>=1000000000000), author TEXT NOT NULL, title TEXT NOT NULL,
+  body TEXT NOT NULL, chapter_title TEXT NOT NULL DEFAULT '', chapters TEXT NOT NULL DEFAULT '[]',
+  genre TEXT NOT NULL, theme TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('draft','published')),
+  revision INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL, published_at INTEGER, featured_at INTEGER, cover BLOB
  );
  CREATE TABLE IF NOT EXISTS studio_chapters(
   id INTEGER PRIMARY KEY AUTOINCREMENT, work INTEGER NOT NULL REFERENCES studio_works(id) ON DELETE CASCADE,
@@ -88,6 +97,40 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
  // Exact word count for finding longer, single-chapter publications.
  db.function('studio_word_count',{deterministic:true},body=>words(body||''))
  const sql=q=>db.prepare(q)
+ const editorialSelect="SELECT e.*,e.author alias,NULL student,1 staff,e.cover IS NOT NULL has_cover FROM studio_editorial_works e"
+ const editorialParts=r=>[{id:0,position:1,title:r.chapter_title,body:r.body,published_at:r.published_at},...JSON.parse(r.chapters).map((c,i)=>({...c,id:i+1,position:i+2,published_at:r.published_at}))]
+ const editorialEntry=r=>({id:r.id,title:r.title,author:r.author,genre:r.genre,theme:r.theme,status:r.status,revision:r.revision,updatedAt:r.updated_at,publishedAt:r.published_at,featured:!!r.featured_at,hasCover:hasCover(r)})
+ const editorialGet=id=>{check(editorialId(id),'Publication not found.',404);const r=sql(editorialSelect+' WHERE e.id=?').get(id);check(r,'Publication not found.',404);return r}
+ const editorialDetail=r=>({...editorialEntry(r),parts:editorialParts(r).map(({title,body})=>({title,body}))})
+ function featuredCount(){return sql("SELECT (SELECT count(*) FROM studio_works WHERE status='published' AND featured_at IS NOT NULL)+(SELECT count(*) FROM studio_editorial_works WHERE status='published' AND featured_at IS NOT NULL) n").get().n}
+ function editorialAction(b){
+  if(b.action==='editor-list')return {works:sql(editorialSelect+' ORDER BY e.updated_at DESC,e.id DESC').all().map(editorialEntry)}
+  if(b.action==='editor-get')return {work:editorialDetail(editorialGet(b.id))}
+  const r=b.id===0&&b.action==='editor-save'?null:editorialGet(b.id)
+  if(r)current(r,b)
+  if(b.action==='editor-unpublish'){
+   check(r.status==='published','This publication is already private.',409)
+   sql("UPDATE studio_editorial_works SET status='draft',published_at=NULL,featured_at=NULL,revision=revision+1,updated_at=? WHERE id=?").run(clock(),r.id)
+   return {work:editorialDetail(editorialGet(r.id))}
+  }
+  check(text(b.title,100)&&b.title.trim()&&text(b.author,100)&&b.author.trim(),'Enter a title and author name (up to 100 characters).')
+  check(studioGenres.includes(b.genre)&&studioThemes.includes(b.theme),'Choose a valid genre and cover theme.')
+  check(typeof b.publish==='boolean'&&Array.isArray(b.parts)&&b.parts.length>=1&&b.parts.length<=30&&b.parts.every(c=>c&&text(c.title,100)&&text(c.body,20000)),'Use up to 30 chapters, each at most 20,000 characters.')
+  check(!b.publish||b.parts.every(c=>c.body.trim()),'Complete all chapters before publishing.')
+  check(r?.status!=='published'||b.publish,'Use Unpublish to make live writing private.',409)
+  const cover=b.image===undefined?r?.cover||null:b.image===null?null:cleanCover(b.image)
+  const at=clock(),status=b.publish?'published':'draft',publishedAt=b.publish?at:null
+  const [first,...rest]=b.parts
+  // Keep part positions stable; editing a published book updates its publication date.
+  const fields=[b.author.trim(),b.title.trim(),first.body,first.title.trim(),JSON.stringify(rest.map(c=>({title:c.title.trim(),body:c.body}))),b.genre,b.theme,status,at,publishedAt,cover]
+  let id=r?.id
+  if(r)sql('UPDATE studio_editorial_works SET author=?,title=?,body=?,chapter_title=?,chapters=?,genre=?,theme=?,status=?,updated_at=?,published_at=?,cover=?,revision=revision+1 WHERE id=?').run(...fields,id)
+  else {
+   id=sql('SELECT COALESCE(MAX(id)+1,?) id FROM studio_editorial_works').get(editorialStart).id
+   sql('INSERT INTO studio_editorial_works(id,author,title,body,chapter_title,chapters,genre,theme,status,updated_at,published_at,cover) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').run(id,...fields)
+  }
+  return {work:editorialDetail(editorialGet(id))}
+ }
  const chapterEntry=r=>({id:r.id,position:r.position,title:r.title,body:r.body,status:r.status,revision:r.revision,updatedAt:r.updated_at,publishedAt:r.published_at,note:r.note})
  const chapters=id=>sql('SELECT * FROM studio_chapters WHERE work=? ORDER BY position').all(id)
  const workEntry=r=>({...privateEntry(r),chapterTitle:r.chapter_title||'',chapters:chapters(r.id).map(chapterEntry)})
@@ -160,6 +203,7 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
   transact(()=>{sql("UPDATE studio_chapters SET status='draft',published_at=NULL,revision=revision+1,updated_at=? WHERE work=? AND position>=? AND status!='draft'").run(clock(),row.id,c.position);sql('UPDATE studio_chapters SET note=? WHERE id=?').run(note,c.id);touch(row.id);if(adminReview)reviewNotice(row.student,'chapter','returned',{work:row.id,chapter:c.id,title:reviewChapterTitle(row,c)})})
  }
  function publicChapters(id){
+  if(editorialId(id)){const r=published(id);return {chapters:editorialParts(r).map(({position,title,body})=>({position,title,body}))}}
   check(safeId(id),'Writing not found.',404)
   const row=sql("SELECT w.* FROM studio_works w JOIN students s ON s.id=w.student WHERE w.id=? AND w.status='published' AND s.verified=1 AND s.paused=0").get(id)
   check(row,'Writing not found.',404)
@@ -231,10 +275,11 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
  const reactionCount=6,messageCount=8
  function published(id){
   check(safeId(id),'Publication not found.',404)
-  const row=sql("SELECT w.* FROM studio_works w JOIN students s ON s.id=w.student WHERE w.id=? AND w.status='published' AND s.verified=1 AND s.paused=0").get(id)
+  const row=editorialId(id)?sql(editorialSelect+" WHERE e.id=? AND e.status='published'").get(id):sql("SELECT w.* FROM studio_works w JOIN students s ON s.id=w.student WHERE w.id=? AND w.status='published' AND s.verified=1 AND s.paused=0").get(id)
   check(row,'Publication not found.',404);return row
  }
  function publishedParts(row){
+  if(row.staff)return editorialParts(row)
   return [{id:0,position:1,published_at:row.published_at},...sql("SELECT id,position,published_at FROM studio_chapters WHERE work=? AND status='published' ORDER BY position").all(row.id)]
  }
  function readerState(uid,row,parts=publishedParts(row)){
@@ -267,6 +312,7 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
    if(b.enabled){check(b.position===latest.position,'Read the latest published chapter first.');const at=clock();sql('UPDATE studio_reader_activity SET listed=1,last_chapter=?,finished_at=?,finished_chapter=?,updated_at=? WHERE reader=? AND work=?').run(latest.id,at,latest.id,at,uid,row.id)}
    else sql('UPDATE studio_reader_activity SET finished_at=NULL,finished_chapter=NULL,updated_at=? WHERE reader=? AND work=?').run(clock(),uid,row.id)
   }else if(b.action==='reader-feedback'){
+   check(!row.staff,'Staff publications do not receive student encouragements.',403)
    check(a?.opened_at!=null,'Open the story first.')
    check(Array.isArray(b.reactions)&&b.reactions.length<=reactionCount&&new Set(b.reactions).size===b.reactions.length&&b.reactions.every(x=>Number.isInteger(x)&&x>=0&&x<reactionCount),'Choose from the approved reactions.')
    check(b.message===null||Number.isInteger(b.message)&&b.message>=0&&b.message<messageCount,'Choose from the approved encouragements.')
@@ -328,11 +374,27 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
     WHERE w.id=? AND w.status='published' AND s.verified=1 AND s.paused=0`)
    for(const gem of hiddenGems)if(!have.has(gem)){const row=extra.get(gem);if(row){rows.push(row);have.add(gem)}}
   }
-  const works=rows.map(r=>{const entry=publicEntry(r);if(latest)delete entry.body;else{entry.avatar=avatar(r.student);entry.chapterCount=1+sql("SELECT count(*) n FROM studio_chapters WHERE work=? AND status='published'").get(r.id).n}return entry})
+  if(follower===null){
+   const filter=id!==null?' AND e.id=?':shelf!==null?' AND EXISTS(SELECT 1 FROM studio_reader_activity x WHERE x.reader=? AND x.work=e.id AND x.listed=1)':''
+   const query=sql(editorialSelect+" WHERE e.status='published'"+filter+" ORDER BY e.published_at DESC,e.id DESC")
+   const editorial=id!==null?query.all(id):shelf!==null?query.all(shelf):query.all()
+   rows.push(...editorial)
+   if(latest){rows.sort((a,b)=>b.published_at-a.published_at||b.id-a.id);rows.splice(limit)}
+   else if(allDiscover){
+    // Features stay at the top; published stories and books each retain their own allowance.
+    rows.sort((a,b)=>(b.featured_at||0)-(a.featured_at||0))
+   }
+  }
+  const works=rows.map(r=>{const entry=publicEntry(r);if(latest)delete entry.body;else{entry.avatar=r.staff?null:avatar(r.student);entry.chapterCount=r.staff?editorialParts(r).length:1+sql("SELECT count(*) n FROM studio_chapters WHERE work=? AND status='published'").get(r.id).n}return entry})
   return {works,...(viewer===null?{}:{reading:Object.fromEntries(rows.map(r=>[r.id,readerState(viewer,r)]))}),...(hiddenGems===null?{}:{hiddenGems})}
  }
  function coverImage(id,user,admin){
   check(safeId(id),'Cover not found.',404)
+  if(editorialId(id)){
+   const r=editorialGet(id)
+   check(r.cover&&(admin||user&&r.status==='published'),'Cover not found.',404)
+   return Buffer.from(r.cover)
+  }
   const row=sql('SELECT w.student,w.status,w.cover,s.verified,s.paused FROM studio_works w JOIN students s ON s.id=w.student WHERE w.id=?').get(id)
   check(row?.cover&&(user?.id===row.student||admin&&row.status!=='draft'||user&&row.status==='published'&&row.verified&&!row.paused),'Cover not found.',404)
   return Buffer.from(row.cover)
@@ -552,15 +614,23 @@ export function createStudio(db,{clock=Date.now,avatar=()=>null}={}){
   }
  }
  function adminAction(b){
+  if(['editor-list','editor-get','editor-save','editor-unpublish'].includes(b.action))return editorialAction(b)
   // Editorial curation is separate from a student's writing revision.
   if(b.action==='feature'){
    check(safeId(b.id)&&typeof b.enabled==='boolean','Choose a published work and a featured state.')
+   if(editorialId(b.id)){
+    const row=editorialGet(b.id)
+    check(row.status==='published','Only published writing may be featured.',409)
+    if(b.enabled)check(row.featured_at||featuredCount()<4,'Up to four publications can be featured. Unfeature another one first.',409)
+    sql('UPDATE studio_editorial_works SET featured_at=? WHERE id=?').run(b.enabled?(row.featured_at||clock()):null,row.id)
+    return {ok:true,featured:b.enabled}
+   }
    const row=sql('SELECT w.*,s.verified,s.paused FROM studio_works w JOIN students s ON s.id=w.student WHERE w.id=?').get(b.id)
    check(row,'Writing not found.',404)
    check(row.status==='published','Only published writing may be featured.',409)
    if(b.enabled){
     check(row.verified&&!row.paused,'Only writing from active students may be featured.',409)
-    check(row.featured_at||sql("SELECT count(*) n FROM studio_works WHERE status='published' AND featured_at IS NOT NULL").get().n<4,'Up to four publications can be featured. Unfeature another one first.',409)
+    check(row.featured_at||featuredCount()<4,'Up to four publications can be featured. Unfeature another one first.',409)
    }
    sql('UPDATE studio_works SET featured_at=? WHERE id=?').run(b.enabled?(row.featured_at||clock()):null,row.id)
    return {ok:true,featured:b.enabled}
