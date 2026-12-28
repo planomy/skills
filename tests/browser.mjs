@@ -483,7 +483,7 @@ try{
  await coverPanel.locator('summary').first().click()
  assert.equal(await coverPanel.getAttribute('open'),'')
  assert.equal(await student.locator('.st-palette button').count(),24)
- const coverBytes=Buffer.from(await evalPage(student,()=>{const c=document.createElement('canvas');c.width=64;c.height=80;const ctx=c.getContext('2d');ctx.fillStyle='#1465b8';ctx.fillRect(0,0,64,80);return c.toDataURL('image/png').split(',')[1]}),'base64')
+ const coverBytes=Buffer.from(await evalPage(student,()=>{const c=document.createElement('canvas');c.width=64;c.height=96;const ctx=c.getContext('2d');ctx.fillStyle='#1465b8';ctx.fillRect(0,0,64,96);return c.toDataURL('image/png').split(',')[1]}),'base64')
  await student.locator('#st-cover-file').setInputFiles({name:'cover.png',mimeType:'image/png',buffer:coverBytes})
  await poll(student,()=>studioState.work?.hasCover&&!studioState.acting)
  assert.equal(await coverPanel.getAttribute('open'),'')
@@ -851,6 +851,19 @@ try{
  await plusReader.getByRole('button',{name:/Read The Lantern by/}).waitFor()
  const bounds=await evalPage(plusReader,()=>{const stage=document.querySelector('.desk-plus-stage').getBoundingClientRect(),book=document.querySelector('.desk-plus-read').getBoundingClientRect(),row=document.querySelector('.desk-plus-top').getBoundingClientRect();return {height:book.height,base:book.bottom,row:row.bottom,top:stage.top,bottom:stage.bottom}})
  assert.ok(bounds.height>75&&Math.abs(bounds.base-bounds.row)<3&&bounds.bottom>bounds.base,'Real cover rests on the first ledge')
+ const checkCoverFit=async()=>{
+  await poll(plusReader,()=>{
+   const img=document.querySelector('.desk-plus-read>.dc-upload img'),v=img?.closest('.desk-plus-volume');
+   return img?.naturalHeight>0&&Math.abs(Number(v.style.getPropertyValue('--shelf-cover-ratio'))-img.naturalWidth/img.naturalHeight)<.001
+  })
+  const fit=await evalPage(plusReader,()=>{
+   const img=document.querySelector('.desk-plus-read>.dc-upload img'),r=img.getBoundingClientRect(),v=img.closest('.desk-plus-volume').getBoundingClientRect(),row=img.closest('.desk-plus-row').getBoundingClientRect();
+   return {source:img.naturalWidth/img.naturalHeight,displayed:r.width/r.height,base:v.bottom,ledge:row.bottom,fit:getComputedStyle(img).objectFit}
+  })
+  assert.equal(fit.fit,'contain');assert.ok(Math.abs(fit.source-fit.displayed)<.025,'Book retains the uploaded cover aspect ratio')
+  assert.ok(Math.abs(fit.base-fit.ledge)<=6,'Book rests on its ledge')
+ }
+ await checkCoverFit()
  // The cabinet is the full-screen scene (not a card above the controls).
  const fullShelf=await evalPage(plusReader,()=>{
   const rect=s=>document.querySelector(s).getBoundingClientRect(),stage=rect('.desk-plus-stage'),
@@ -870,6 +883,7 @@ try{
   await plusReader.locator('.desk-plus-theme').filter({hasText:name}).click()
   await plusReader.locator('.desk-plus-stage[data-shelf-theme="'+theme+'"]').waitFor()
   assert.ok(await evalPage(plusReader,theme=>getComputedStyle(document.querySelector('.desk-plus-stage')).backgroundImage.includes('bookshelf-'+theme+'-v2.webp'),theme))
+  await checkCoverFit()
  }
  await plusReader.getByRole('button',{name:'Finished reading',exact:true}).click()
  await plusReader.getByRole('button',{name:/Read The Lantern by/}).waitFor()

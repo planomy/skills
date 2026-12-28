@@ -605,7 +605,15 @@ function deskPlusShelfResults(list){
  const empty=discoverState.libraryStatus?'':discoverState.query.trim()||discoverState.genre!=='All'||deskPlusFilter!=='all'?'<div class=desk-plus-empty><strong>No matching books</strong><button type=button onclick="deskPlusSetFilter(\'all\');discoverFilter(\'All\');document.getElementById(\'dc-search\').value=\'\';discoverSearch(\'\')">Clear filters</button></div>':'<div class=desk-plus-empty><strong>Your bookshelf is waiting for you</strong><span>Save a book in Discover or start reading one.</span><button type=button onclick="openDiscover()">Browse Discover</button></div>';
  return '<section id=desk-plus-shelf aria-label="My illustrated bookshelf"><div class=desk-plus-toolbar><div class=desk-plus-filters aria-label="Reading status">'+deskPlusReadingFilters.map(([key,label])=>'<button type=button aria-pressed="'+(deskPlusFilter===key)+'" onclick="deskPlusSetFilter(\''+key+'\')">'+cwE(label)+'</button>').join('')+'</div><div class=desk-plus-pagination><span role=status>'+filtered.length+' '+(filtered.length===1?'book':'books')+(pages>1?' · '+(deskPlusPage+1)+' / '+pages:'')+'</span>'+(pages>1?'<button type=button aria-label="Previous shelf page" '+(!deskPlusPage?'disabled':'')+' onclick="deskPlusTurnPage(-1)">‹</button><button type=button aria-label="Next shelf page" '+(deskPlusPage>=pages-1?'disabled':'')+' onclick="deskPlusTurnPage(1)">›</button>':'')+'</div></div><div class=desk-plus-stage data-shelf-theme="'+theme+'" style="--shelf-capacity:'+capacity+'"><div class="desk-plus-row desk-plus-top">'+visible.slice(0,capacity).map(deskPlusBook).join('')+'</div><div class="desk-plus-row desk-plus-bottom">'+visible.slice(capacity).map(deskPlusBook).join('')+'</div>'+(!visible.length?empty:'')+'</div></section>'
 }
+// Uploaded covers can have any portrait (or landscape) proportion. Size the
+// physical book to the image, rather than cropping it to a generic 4:5 cover.
 if(typeof window!=='undefined'){
+ document.addEventListener('load',event=>{
+  const img=event.target;
+  if(img.matches?.('#desk-plus-shelf .desk-plus-read > .dc-upload img')&&img.naturalWidth&&img.naturalHeight){
+   img.closest('.desk-plus-volume')?.style.setProperty('--shelf-cover-ratio',String(img.naturalWidth/img.naturalHeight));
+  }
+ },true);
  let lastShelfCapacity=deskPlusCapacity();
  window.addEventListener('resize',()=>{const capacity=deskPlusCapacity();if(capacity===lastShelfCapacity)return;lastShelfCapacity=capacity;if(document.getElementById('desk-plus-shelf'))discoverRefreshResults()})
 }
