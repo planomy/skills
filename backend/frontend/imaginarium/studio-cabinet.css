@@ -113,15 +113,25 @@ body.desk-enabled .desk-project-panel .desk-cabinet-lock:hover,.desk-cabinet-loc
  body.desk-enabled .desk-project-panel .desk-cabinet-lock::after{content:"🔒 Locked drawer"}
 }
 
-/* A separate project management panel keeps the active manuscript intact. */
-body.desk-enabled dialog:has(.desk-manage-panel){position:fixed;inset:0;margin:auto;z-index:55;width:min(720px,92vw);max-width:none;max-height:min(74dvh,660px);overflow:auto;background:#0b2236;color:#fff6e6;border:1px solid var(--desk-edge);border-radius:16px;box-shadow:0 12px 40px #0009;padding:20px}
-body.desk-enabled dialog:has(.desk-manage-panel)>h2{color:#ffe0a1;font:700 25px Georgia,serif;margin:0 0 14px}
-body.desk-enabled .desk-manage-toolbar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
-body.desk-enabled .desk-manage-panel button{border:1px solid #cfaa66;background:#16314a;color:#fff6e6;border-radius:8px;padding:8px 12px;white-space:nowrap;font-weight:650}
-body.desk-enabled .desk-manage-panel button.blue{background:#f0c777;color:#271b0e}
-body.desk-enabled .desk-manage-group h3{font:700 17px Georgia,serif;color:#ffdb91;margin:15px 0 5px}
-body.desk-enabled .desk-manage-row{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid #ffffff22}
-body.desk-enabled .desk-manage-row>div{flex:1;min-width:0;display:grid;gap:3px;overflow-wrap:anywhere}
-body.desk-enabled .desk-manage-row small{color:#b7c6d4;font-size:12px}
-body.desk-enabled .desk-manage-row .desk-manage-delete{color:#ffb6ab;border-color:#c77d75}
-@media(max-width:600px){body.desk-enabled dialog:has(.desk-manage-panel){padding:14px;max-height:72dvh}body.desk-enabled .desk-manage-panel button{padding:7px 8px;font-size:12px}}
+/* Management and recycling stay on the cabinet shelf. */
+body.desk-enabled .desk-project-panel .desk-project-grid.is-managing{grid-auto-rows:minmax(0,1fr)}
+body.desk-enabled .desk-manage-slot{display:grid;grid-template-rows:minmax(0,1fr) auto;justify-items:center;align-items:end;height:100%;min-width:0;min-height:0;gap:3px}
+body.desk-enabled .desk-project-panel .desk-manage-slot .desk-project-card{width:min(100%,calc(17.2cqw - 20px));height:100%}
+body.desk-enabled .desk-manage-actions{display:flex;justify-content:center;gap:4px;min-width:0}
+body.desk-enabled .desk-manage-actions button,
+body.desk-enabled .desk-cabinet-trash button{border:1px solid #ad874f;background:#21170f;color:#fff1d0;border-radius:12px;padding:4px 9px;font:700 clamp(10px,1.15cqw,14px)/1.1 Georgia,serif;white-space:nowrap}
+body.desk-enabled .desk-manage-actions .desk-manage-delete{color:#ffb6ab;border-color:#c77d75}
+body.desk-enabled .desk-cabinet-trash{position:absolute;left:16%;right:16%;top:27%;height:44.4%;box-sizing:border-box;overflow:auto;padding:12px 16px;border:1px solid #ad874f;border-radius:8px;background:#21170ff5;color:#fff1d0}
+body.desk-enabled .desk-cabinet-trash h3{font:700 clamp(15px,2cqw,24px) Georgia,serif;color:#ffe1a0;margin:0 0 8px}
+body.desk-enabled .desk-cabinet-trash p{font-size:clamp(11px,1.3cqw,15px);margin:0 0 8px}
+body.desk-enabled .desk-trash-row{display:flex;align-items:center;gap:8px;justify-content:space-between;padding:6px 0;border-top:1px solid #ad874f66;font-size:clamp(11px,1.3cqw,15px)}
+body.desk-enabled .desk-trash-row>div{min-width:0;overflow-wrap:anywhere}
+body.desk-enabled .desk-trash-row small{display:block;color:#dfc69f;font-size:11px}
+@media(max-width:760px),(max-height:580px){
+ body.desk-enabled .desk-project-panel .desk-project-grid.is-managing{grid-auto-rows:auto}
+ body.desk-enabled .desk-manage-slot{grid-template-rows:auto auto;height:auto}
+ body.desk-enabled .desk-project-panel .desk-manage-slot .desk-project-card{width:min(100%,clamp(76.67px,20.67vw,130px));height:clamp(115px,31vw,195px)}
+ body.desk-enabled .desk-manage-actions{gap:2px;flex-wrap:wrap}
+ body.desk-enabled .desk-manage-actions button{padding:4px 6px}
+ body.desk-enabled .desk-cabinet-trash{position:static;height:auto;max-height:45dvh}
+}

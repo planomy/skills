@@ -19,17 +19,27 @@ async function deskLoadAuthorActivity(menu){
   pop.innerHTML=studioAuthorActivity()||'<p>No author activity yet.</p>'
  }catch(e){if(menu.isConnected&&menu.open&&live?.uid===owner)pop.innerHTML='<p role=alert>Could not load author activity.</p><button type=button onclick="deskLoadAuthorActivity(this.closest(\'.desk-author-activity\'))">Retry</button>'}
 }
+let deskManagingProjects=false,deskCabinetTrash=null;
+function deskProjectCardHTML(w){
+ const title=cwE(w.title||'Untitled'),card='<button type=button class="desk-project-card'+(studioState.work?.id===w.id?' current':'')+'" title="'+cwE((w.title||'Untitled')+' · '+(w.genre||''))+'" aria-label="'+cwE((w.title||'Untitled')+' · '+studioLabel(w.status))+'" onclick="deskProjectOpen('+w.id+')">'+discoverCover(studioBook(w))+'<span class=desk-project-info><span class="desk-project-status desk-book-'+cwE(w.status)+'">'+cwE(studioLabel(w.status))+(w.chapterCount>1?' · '+w.chapterCount+' chapters':'')+'</span></span></button>';
+ if(!deskManagingProjects)return card;
+ return '<div class=desk-manage-slot>'+card+'<div class=desk-manage-actions><button type=button aria-label="'+(w.status==='draft'?'Edit ':'Open ')+title+'" onclick="deskProjectOpen('+w.id+')">'+(w.status==='draft'?'Edit':'Open')+'</button>'+(w.status==='draft'?'<button type=button class=desk-manage-delete aria-label="Delete '+title+'" onclick="deskManageDelete('+w.id+')">Delete</button>':'')+'</div></div>'
+}
+function deskCabinetTrashHTML(){
+ const t=deskCabinetTrash;
+ return '<section class=desk-cabinet-trash aria-label="Recycle bin"><h3>Recycle bin</h3>'+(t.loading?'<p role=status>Loading…</p>':t.error?'<p role=alert>'+cwE(t.error)+'</p><button type=button onclick="deskManageTrash()">Retry</button>':t.items.length?'<p>Recover deleted writing within 30 days. Restore a deleted book before its chapters.</p>'+t.items.map(item=>'<div class=desk-trash-row><div><strong>'+cwE(item.title)+'</strong><small>Recover until '+new Date(item.expiresAt).toLocaleDateString()+'</small></div><button type=button '+(t.restoring?'disabled ':'')+'onclick="deskCabinetRestore('+item.id+')">Restore</button></div>').join(''):'<p>Your recycle bin is empty.</p>')+'</section>'
+}
 function deskProjectsHTML(){
  const q=deskProjectQuery.trim().toLowerCase(),list=deskProjects.filter(w=>(deskProjectFilter==='all'||w.status===deskProjectFilter)&&(!q||[w.title,w.genre].some(v=>String(v||'').toLowerCase().includes(q))));
  const pages=Math.max(1,Math.ceil(list.length/3));deskProjectPage=Math.min(deskProjectPage,pages-1);
  const shown=list.slice(deskProjectPage*3,deskProjectPage*3+3);
  const controls='<div class=desk-project-controls aria-label="Filter my projects">'+[['all','All projects'],['draft','Drafts'],['pending','Awaiting review'],['published','Published']].map(([key,label])=>'<button type=button onclick="deskFilterProjects(\''+key+'\')" aria-pressed="'+(deskProjectFilter===key)+'">'+label+'</button>').join('')+'</div>';
- const cards=deskProjectsLoading?'<p role=status>Loading your projects…</p>':deskProjectsError?'<p role=alert>'+cwE(deskProjectsError)+'</p><button type=button onclick="deskLoadProjects()">Retry</button>':shown.length?shown.map(w=>'<button type=button class="desk-project-card'+(studioState.work?.id===w.id?' current':'')+'" title="'+cwE((w.title||'Untitled')+' · '+(w.genre||''))+'" aria-label="'+cwE((w.title||'Untitled')+' · '+studioLabel(w.status))+'" onclick="deskProjectOpen('+w.id+')">'+discoverCover(studioBook(w))+'<span class=desk-project-info><span class="desk-project-status desk-book-'+cwE(w.status)+'">'+cwE(studioLabel(w.status))+(w.chapterCount>1?' · '+w.chapterCount+' chapters':'')+'</span></span></button>').join(''):'<p>'+(deskProjectFilter==='all'&&!q?'Your next story starts here.':'No matching projects.')+'</p>';
- const arrows=pages>1?'<button class="desk-cabinet-arrow desk-cabinet-prev" type=button aria-label="Previous projects" '+(!deskProjectPage?'disabled':'')+' onclick="deskProjectTurn(-1)">‹</button><button class="desk-cabinet-arrow desk-cabinet-next" type=button aria-label="Next projects" '+(deskProjectPage>=pages-1?'disabled':'')+' onclick="deskProjectTurn(1)">›</button>':'';
- return '<button type=button class=desk-cabinet-lock aria-label="Try the locked drawer" title="Try the locked drawer" onclick="deskCabinetLock()"></button><div class=desk-project-grid>'+cards+'</div>'+arrows+'<div class=desk-cabinet-footer><div class=desk-cabinet-row>'+controls+'<input id=desk-project-search type=search aria-label="Search projects" placeholder="Search projects…" value="'+cwE(deskProjectQuery)+'" oninput="deskSearchProjects(this.value)">'+(pages>1?'<small role=status>'+(deskProjectPage+1)+' / '+pages+'</small>':'')+'<div class=desk-project-toolbar><button type=button onclick="deskProjectManage()">Manage</button><button type=button class=blue onclick="deskProjectNew()">＋ New project</button></div></div></div>'
+ const cards=deskProjectsLoading?'<p role=status>Loading your projects…</p>':deskProjectsError?'<p role=alert>'+cwE(deskProjectsError)+'</p><button type=button onclick="deskLoadProjects()">Retry</button>':shown.length?shown.map(deskProjectCardHTML).join(''):'<p>'+(deskProjectFilter==='all'&&!q?'Your next story starts here.':'No matching projects.')+'</p>';
+ const arrows=!deskCabinetTrash&&pages>1?'<button class="desk-cabinet-arrow desk-cabinet-prev" type=button aria-label="Previous projects" '+(!deskProjectPage?'disabled':'')+' onclick="deskProjectTurn(-1)">‹</button><button class="desk-cabinet-arrow desk-cabinet-next" type=button aria-label="Next projects" '+(deskProjectPage>=pages-1?'disabled':'')+' onclick="deskProjectTurn(1)">›</button>':'';
+ const toolbar='<div class=desk-project-toolbar>'+(deskManagingProjects?'<button type=button onclick="'+(deskCabinetTrash?'deskCloseCabinetTrash()':'deskManageTrash()')+'">'+(deskCabinetTrash?'← Projects':'Recycle bin')+'</button>':'')+'<button type=button aria-pressed="'+deskManagingProjects+'" onclick="deskProjectManage()">'+(deskManagingProjects?'Done':'Manage')+'</button><button type=button class=blue onclick="deskProjectNew()">＋ New project</button></div>';
+ return '<button type=button class=desk-cabinet-lock aria-label="Try the locked drawer" title="Try the locked drawer" onclick="deskCabinetLock()"></button>'+(deskCabinetTrash?deskCabinetTrashHTML():'<div class="desk-project-grid'+(deskManagingProjects?' is-managing':'')+'">'+cards+'</div>')+arrows+'<div class=desk-cabinet-footer><div class=desk-cabinet-row>'+(deskCabinetTrash?'':controls+'<input id=desk-project-search type=search aria-label="Search projects" placeholder="Search projects…" value="'+cwE(deskProjectQuery)+'" oninput="deskSearchProjects(this.value)">'+(pages>1?'<small role=status>'+(deskProjectPage+1)+' / '+pages+'</small>':''))+toolbar+'</div></div>'
 }
 function deskRefreshProjects(){
- const manage=document.querySelector('dialog[open] .desk-manage-panel');if(manage){manage.innerHTML=deskManageProjectsHTML();return}
  const panel=document.querySelector('dialog[open] .desk-project-panel');if(!panel)return;
  const search=document.getElementById('desk-project-search'),focused=search&&document.activeElement===search,pos=focused?search.selectionStart:null;
  panel.innerHTML=deskProjectsHTML();
@@ -43,9 +53,9 @@ async function deskLoadProjects(){
  catch(e){if(seq===deskProjectsSeq)deskProjectsError=e.message}
  finally{if(seq===deskProjectsSeq){deskProjectsLoading=false;deskRefreshProjects()}}
 }
-function deskToggleProjects(){
+function deskToggleProjects(manage=false){
  if(deskDismissMatching('.desk-project-panel'))return;
- deskProjectFilter='all';deskProjectQuery='';deskProjectPage=0;deskProjectsLoading=true;
+ deskManagingProjects=manage===true;deskCabinetTrash=null;deskProjectFilter='all';deskProjectQuery='';deskProjectPage=0;deskProjectsLoading=true;
  cwModal('My Studio','<div class=desk-project-panel>'+deskProjectsHTML()+'</div>',false);
  return deskLoadProjects()
 }
@@ -59,8 +69,10 @@ async function deskProjectOpen(id){
 async function deskProjectNew(){
  deskDismissMatching('.desk-project-panel,.desk-manage-panel');await deskNewWriting()
 }
-async function deskProjectManage(){
- await deskManageProjects()
+function deskProjectManage(){
+ if(!document.querySelector('dialog[open] .desk-project-panel'))return deskToggleProjects(true);
+ deskManagingProjects=!deskManagingProjects;deskCabinetTrash=null;deskRefreshProjects();
+ document.querySelector('.desk-project-toolbar button[aria-pressed]')?.focus({preventScroll:true})
 }
 async function deskSaveBeforeSwitch(){
  if(studioState.acting||studioState.inflight||studioState.loading||studioState.conflict)return false;
@@ -86,23 +98,7 @@ async function deskNewWriting(){
  if(studioState.work&&!await studioCanLeave())return;
  await studioNew();deskRefreshShelf()
 }
-function deskManageProjectsHTML(){
- const toolbar='<div class=desk-manage-toolbar><button type=button onclick="deskToggleProjects()">← My Studio</button><button type=button onclick="deskManageTrash()">Recycle bin</button><button type=button class=blue onclick="deskProjectNew()">＋ New project</button></div>';
- if(deskProjectsLoading)return toolbar+'<p role=status>Loading projects…</p>';
- if(deskProjectsError)return toolbar+'<p role=alert>'+cwE(deskProjectsError)+'</p><button type=button onclick="deskLoadProjects()">Retry</button>';
- if(!deskProjects.length)return toolbar+'<p>No projects yet.</p>';
- return toolbar+['draft','pending','published'].map(status=>{
-  const works=deskProjects.filter(w=>w.status===status);
-  if(!works.length)return '';
-  return '<section class=desk-manage-group><h3>'+({draft:'Drafts',pending:'Awaiting review',published:'Published'})[status]+'</h3>'+works.map(w=>'<div class=desk-manage-row><div><strong>'+cwE(w.title||'Untitled')+'</strong><small>'+cwE(w.genre||'')+(w.chapterCount>1?' · '+w.chapterCount+' chapters':'')+'</small></div><button type=button onclick="deskProjectOpen('+w.id+')">'+(status==='draft'?'Edit':'Open')+'</button>'+(status==='draft'?'<button type=button class=desk-manage-delete aria-label="Delete '+cwE(w.title||'Untitled')+'" onclick="deskManageDelete('+w.id+')">Delete</button>':'')+'</div>').join('')+'</section>'
- }).join('')
-}
-async function deskManageProjects(){
- if(!await deskLeave())return;
- deskProjectsLoading=true;deskProjectsError='';
- cwModal('Manage projects','<div class=desk-manage-panel>'+deskManageProjectsHTML()+'</div>',false);
- return deskLoadProjects()
-}
+function deskManageProjects(){return deskProjectManage()}
 async function deskManageDelete(id){
  const w=deskProjects.find(w=>w.id===id&&w.status==='draft');
  if(!w||studioState.acting||studioState.inflight||studioState.loading||deskProjectBusy)return;
@@ -117,9 +113,22 @@ async function deskManageDelete(id){
  if(studioState.work?.id===id){await studioCanLeave();if(mode==='studio')await studioNew()}
  deskRefreshShelf();await deskLoadProjects()
 }
+function deskCloseCabinetTrash(){deskCabinetTrash=null;deskRefreshProjects()}
 async function deskManageTrash(){
- if(!await deskLeave()||!await deskSaveBeforeSwitch())return;
- deskDismissMatching('.desk-manage-panel');
- if(mode!=='studio'){await deskOpenHome();if(mode!=='studio')return}
- await studioTrashOpen()
+ const owner=live?.uid,t={loading:true,error:'',items:[],restoring:false};deskCabinetTrash=t;deskRefreshProjects();
+ try{const r=await studioApi('trash-list');if(live?.uid===owner&&deskCabinetTrash===t)t.items=r.items||[]}
+ catch(e){if(live?.uid===owner&&deskCabinetTrash===t)t.error=e.message}
+ finally{if(live?.uid===owner&&deskCabinetTrash===t){t.loading=false;deskRefreshProjects()}}
+}
+async function deskCabinetRestore(id){
+ const t=deskCabinetTrash,owner=live?.uid;
+ if(!t||t.restoring||!t.items.some(item=>item.id===id)||!await deskSaveBeforeSwitch()||deskCabinetTrash!==t||live?.uid!==owner)return;
+ t.restoring=true;studioState.acting=true;studioLock();deskRefreshProjects();
+ try{
+  const r=await studioApi('trash-restore',{trashId:id});
+  if(live?.uid!==owner)return;
+  if(studioState.work?.id===r.work.id){studioState.work=r.work;studioStatus('Restored as a private draft.')}
+  t.items=t.items.filter(item=>item.id!==id)
+ }catch(e){if(live?.uid===owner)alert(e.message)}
+ finally{if(live?.uid===owner){t.restoring=false;studioState.acting=false;studioDraw();deskRefreshShelf();await deskLoadProjects()}}
 }
