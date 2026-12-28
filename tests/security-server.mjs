@@ -41,6 +41,30 @@ try{
  ok(await post('/api/activate',{token}),400)
  // New students can sign in before an owner has opened the new-account alert.
  let student=ok(await post('/api/login',{username,password:join.password})).cookie
+ // Academy and Plus are independent. Only the owner grants them; neither
+ // permits a student to grant themselves privileges or save an invalid theme.
+ const membership=()=>post('/api/studio',{action:'bookshelf'},student)
+ let plan=ok(await membership()).data
+ assert.equal(plan.academy,false);assert.equal(plan.plus,false)
+ ok(await post('/api/plus-shelf',{theme:'midnight'},student),403)
+ ok(await post('/api/manage',{uid:u.id,plus:true},student),403)
+ ok(await post('/api/manage',{uid:u.id,academy:true},admin))
+ plan=ok(await membership()).data;assert.equal(plan.academy,true);assert.equal(plan.plus,false)
+ ok(await post('/api/plus-shelf',{theme:'midnight'},student),403)
+ ok(await post('/api/manage',{uid:u.id,plus:true},admin))
+ for(const theme of ['midnight','treehouse','alchemist','celestial']){
+  const artwork=await fetch(origin+'/assets/bookshelf-'+theme+'-v1.webp')
+  assert.equal(artwork.status,200);assert.equal(artwork.headers.get('content-type'),'image/webp')
+  assert((await artwork.arrayBuffer()).byteLength<350000)
+  assert.equal(ok(await post('/api/plus-shelf',{theme},student)).data.plusShelf,theme)
+ }
+ ok(await post('/api/plus-shelf',{theme:'../bad'},student),400)
+ ok(await post('/api/manage',{uid:u.id,academy:false},admin))
+ plan=ok(await membership()).data;assert.equal(plan.academy,false);assert.equal(plan.plus,true);assert.equal(plan.plusShelf,'celestial')
+ ok(await post('/api/manage',{uid:u.id,plus:false},admin))
+ plan=ok(await membership()).data;assert.equal(plan.plus,false);assert.equal(plan.plusShelf,'celestial')
+ ok(await post('/api/plus-shelf',{theme:'midnight'},student),403)
+ 
  ok(await post('/api/manage',{uid:u.id,approve:true}),403)
  ok(await post('/api/manage',{uid:u.id,approve:true},admin),409)
  ok(await post('/api/manage',{uid:u.id,activationSeen:true},student),403)

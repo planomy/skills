@@ -121,3 +121,26 @@ context.openHub=()=>{context.mode='hub'}
  assert.equal(context.studioState.dirty,true);assert.equal(context.studioState.work.id,1)
  console.log('Classic switching returns Home and respects pending challenges and manuscript state.')
 })().catch(e=>{console.error(e);process.exitCode=1})
+
+// The premium cabinet is presentation-only and cannot be used from Classic
+// or by a free/Academy-only account. Real book indexes remain intact.
+context.live={uid:50,admin:false,academy:true,plus:false,plusShelf:null}
+run('deskOn=true');assert.equal(run('deskPlusAvailable()'),false)
+run('live.plus=true');assert.equal(run('deskPlusAvailable()'),true)
+run('deskOn=false');assert.equal(run('deskPlusAvailable()'),false)
+run('deskOn=true;live.plusShelf="celestial"');assert.equal(run('deskPlusTheme()'),'celestial')
+run('live.plusShelf=null');body.dataset.deskRoom='treehouse';assert.equal(run('deskPlusTheme()'),'treehouse')
+assert.equal(run('deskPlusCapacity(390)'),2);assert.equal(run('deskPlusCapacity(1600)'),6)
+context.discoverState={query:'',genre:'All',libraryStatus:''}
+context.discoverBooks=Array.from({length:13},(_,i)=>({title:'Book '+i,author:'Writer',reading:{listed:true,saved:true,started:i===0,finished:i===1,position:1,latestPosition:2}}))
+context.discoverCover=b=>'<div class=dc-cover>'+b.title+'</div>'
+run('deskPlusReset(true)')
+let cabinet=run('deskPlusShelfResults(discoverBooks)')
+assert.equal((cabinet.match(/class="dc-book desk-plus-read"/g)||[]).length,12)
+assert.match(cabinet,/data-shelf-theme="treehouse"/);assert.match(cabinet,/Next shelf page/)
+run('deskPlusPage=1');cabinet=run('deskPlusShelfResults(discoverBooks)')
+assert.equal((cabinet.match(/class="dc-book desk-plus-read"/g)||[]).length,1)
+run('deskPlusFilter="finished";deskPlusPage=0');cabinet=run('deskPlusShelfResults(discoverBooks)')
+assert.match(cabinet,/Read Book 1 by Writer/);assert.doesNotMatch(cabinet,/Read Book 0 by Writer/)
+run('deskPlusReset(true)');assert.match(run('deskPlusShelfResults([])'),/Browse Discover/)
+console.log('Plus cabinets: independent entitlement, selected and room-matched themes, two-row pagination, reading status and empty shelf passed.')

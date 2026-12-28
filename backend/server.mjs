@@ -24,6 +24,7 @@ import progressDelta from './progress-delta.js'
 import {createGradingBank,verifyPractice} from './grading.mjs'
 import { checkProgressContinuity } from './progress-guard.mjs'
 import {productionOrigins,publicAppUrlFor} from './branding.mjs'
+import {ensureMembership,membershipInfo,shelfThemes} from './membership.mjs'
 const {APP_URL,DB_PATH,ADMIN_PASSWORD,MAIL_FROM,RESEND_API_KEY,PORT=8080}=process.env
 if(!APP_URL || !DB_PATH || !ADMIN_PASSWORD) throw Error('Missing service configuration')
 const local=APP_URL==='http://127.0.0.1:'+PORT
@@ -56,6 +57,7 @@ CREATE TABLE IF NOT EXISTS achievements(
 CREATE INDEX IF NOT EXISTS achievements_student_week ON achievements(student,week_start DESC);
 `)
 const sql=q=>db.prepare(q)
+ensureMembership(db)
 // verified means admitted to bobblab. New accounts are admitted when email is confirmed.
 // Preserve pre-existing admitted and previously held accounts during the migration.
 if(!sql('PRAGMA table_info(students)').all().some(c=>c.name==='email_confirmed')){
@@ -191,6 +193,7 @@ const gradingBank=createGradingBank(app,sets,secondSets)
 const certificateArtwork=readFileSync('backend/certificate-navy-gold-v1.png')
 const brandingAssets=new Map([
  ['/assets/bobblab-brand-v1.png',{type:'image/png',bytes:readFileSync('backend/bobblab-brand-v1.png')}],
+ ...shelfThemes.map(key=>['/assets/bookshelf-'+key+'-v1.webp',{type:'image/webp',bytes:readFileSync('backend/bookshelf-'+key+'-v1.webp')}]),
  ...['midnight','treehouse','observatory','underwater','skyship','conservatory','quill','tea'].map(key=>['/assets/desk-'+key+'-v1.webp',{type:'image/webp',bytes:readFileSync('backend/desk-'+key+'-v1.webp')}]),
  ...['mystery','fantasy','adventure','science','mixed'].map(key=>['/assets/writing-covers-'+key+'-v1.webp',{type:'image/webp',bytes:readFileSync('backend/writing-covers-'+key+'-v1.webp')}]),
  ...['midnight-express','last-guardian','map-of-nowhere','school-without-bells','robot-who-hated-tidying','small-things','seventh-door','postcard-from-mars'].map(key=>['/assets/exemplar-'+key+'-v1.webp',{type:'image/webp',bytes:readFileSync('backend/exemplar-'+key+'-v1.webp')}]),
@@ -346,7 +349,7 @@ function report(summary=false,uid=null,at=now(),mail=false){
    if(x.writer===1)writerCounts.set(x.student,(writerCounts.get(x.student)||0)+1)
   }
  }
- return (uid===null?sql('SELECT id,name,username,year,verified,email_confirmed,activation_notice,paused,state,seen FROM students ORDER BY name').all():sql('SELECT id,name,username,year,verified,email_confirmed,activation_notice,paused,state,seen FROM students WHERE id=?').all(uid)).map((p,id)=>{
+ return (uid===null?sql('SELECT id,name,username,year,verified,email_confirmed,activation_notice,paused,academy_access,plus_access,state,seen FROM students ORDER BY name').all():sql('SELECT id,name,username,year,verified,email_confirmed,activation_notice,paused,academy_access,plus_access,state,seen FROM students WHERE id=?').all(uid)).map((p,id)=>{
   const registered=Math.floor((p.year-3)/2)
   const build=()=>{
   const state=JSON.parse(p.state),log=reportLog(state,registered),rounds=[],daily=new Map()
@@ -384,7 +387,7 @@ function report(summary=false,uid=null,at=now(),mail=false){
   }
   const stats=summary&&!mail?cachedRosterStats(p,registered,brisbaneDay(at),packsKey,build):build()
   const activity=currentPresence(p.id)
-  return {...stats,id,uid:p.id,name:p.name,username:p.username,classId:classIds.get(p.id)||0,band:Math.floor((p.year-3)/2),verified:p.verified,emailConfirmed:!!(p.email_confirmed||p.verified),newlyActivated:!!(p.verified&&p.activation_notice),paused:p.paused,online:!!activity,activity,challengeDays:challengeDays.get(p.id)||[],writerOfWeekCount:writerCounts.get(p.id)||0,publicationDays:publicationDays.get(p.id)||[],pendingPublications:pendingPublications.get(p.id)||0}
+  return {...stats,id,uid:p.id,name:p.name,username:p.username,classId:classIds.get(p.id)||0,band:Math.floor((p.year-3)/2),verified:p.verified,emailConfirmed:!!(p.email_confirmed||p.verified),newlyActivated:!!(p.verified&&p.activation_notice),paused:p.paused,academy:p.academy_access===1,plus:p.plus_access===1,online:!!activity,activity,challengeDays:challengeDays.get(p.id)||[],writerOfWeekCount:writerCounts.get(p.id)||0,publicationDays:publicationDays.get(p.id)||[],pendingPublications:pendingPublications.get(p.id)||0}
  })
 }
 
@@ -554,7 +557,7 @@ const server=http.createServer(async(req,res)=>{
    if(query.get('account')==='1'||!admin&&!active&&(query.has('accounts')||session))return reply(authPage,200,true)
    if(!admin&&!active)return reply(publicLandingPage,200,true)
    if(active)user=getUser(user.id)
-   const info=admin?{admin:true,owner,adminName:teacher?.name||'Admin',adminTeacherId:teacher?.id||0,groups:visibleGroups(),roster:report(true),waiting:adminWaitingCounts(owner),ready:mailReady,...(owner?{backup:backupStatus()}:{})}:{name:user.name,band:Math.floor((user.year-3)/2),uid:user.id,avatar:avatars.get(user.id),state:JSON.parse(user.state),progressDelta:1,grading:1,rev:user.revision,lastSaveId:sql('SELECT save_id FROM save_receipts WHERE student=? AND revision=?').get(user.id,user.revision)?.save_id||null}
+   const info=admin?{admin:true,owner,adminName:teacher?.name||'Admin',adminTeacherId:teacher?.id||0,groups:visibleGroups(),roster:report(true),waiting:adminWaitingCounts(owner),ready:mailReady,...(owner?{backup:backupStatus()}:{})}:{name:user.name,band:Math.floor((user.year-3)/2),uid:user.id,...membershipInfo(db,user.id),avatar:avatars.get(user.id),state:JSON.parse(user.state),progressDelta:1,grading:1,rev:user.revision,lastSaveId:sql('SELECT save_id FROM save_receipts WHERE student=? AND revision=?').get(user.id,user.revision)?.save_id||null}
    if(admin)info.rosterVersion=rosterSync.version(info.roster,info.groups,owner?'owner':'teacher')
    info.packs=JSON.parse(setting('packs')||'[]')
    return reply(applicationPage.replace('<script>',()=>'<script>window.LAB='+safe(info)+';'),200,true)
@@ -584,7 +587,14 @@ const server=http.createServer(async(req,res)=>{
    check(admin||active,'Sign in to bobblab.',403)
    if(admin)return reply({...studio.adminAction(b),waiting:adminWaitingCounts(owner)})
    const result=studio.studentAction(b,user)
-   return reply(b.action==='author-profile'?{...result,...following.profile(user.id,b.id)}:result)
+   return reply(b.action==='author-profile'?{...result,...following.profile(user.id,b.id)}:b.action==='bookshelf'?{...result,...membershipInfo(db,user.id)}:result)
+  }
+  if(path==='/api/plus-shelf'){
+   check(active,'Student access required',403)
+   check(membershipInfo(db,user.id).plus,'Bookshelf styles are available with bobblab Plus.',403)
+   check(b.theme===null||shelfThemes.includes(b.theme),'Choose a valid bookshelf style.')
+   sql('UPDATE students SET plus_shelf=? WHERE id=?').run(b.theme,user.id)
+   return reply(membershipInfo(db,user.id))
   }
   if(path==='/api/following'){
    check(active,'Student access required',403)
@@ -783,6 +793,10 @@ const server=http.createServer(async(req,res)=>{
     check(validNumber(b.uid)&&b.uid>0&&!!getUser(b.uid),'Student not found.',404)
     sql('UPDATE students SET activation_notice=0 WHERE id=?').run(b.uid)
     return reply({waiting:adminWaitingCounts(owner)})
+   }else if(b.plus!==undefined||b.academy!==undefined){
+    check(owner,'Owner access required',403)
+    check(validNumber(b.uid)&&b.uid>0&&!!getUser(b.uid)&&(b.plus===undefined||typeof b.plus==='boolean')&&(b.academy===undefined||typeof b.academy==='boolean'),'Invalid membership change.')
+    sql('UPDATE students SET academy_access=COALESCE(?,academy_access),plus_access=COALESCE(?,plus_access) WHERE id=?').run(b.academy===undefined?null:Number(b.academy),b.plus===undefined?null:Number(b.plus),b.uid)
    }else if(b.approve===true){
     check(owner,'Owner access required',403)
     check(validNumber(b.uid)&&b.uid>0,'Invalid student.')
