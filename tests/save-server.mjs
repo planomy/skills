@@ -1,3 +1,4 @@
+import readFrontendSource from '../backend/frontend-sources.cjs';
 import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
 import {createHash,randomBytes} from 'node:crypto'
@@ -72,7 +73,7 @@ try{
  d=new DatabaseSync(dbPath);row=d.prepare('SELECT revision,state FROM students WHERE id=1').get();assert.equal(row.revision,4);assert.deepEqual(JSON.parse(row.state).levels[0].log,bigNext.levels[0].log);d.close()
  console.log('Large-history HTTP save passed: 60,001 answers, small delta, persisted across restart')
  // Upgrade the existing session with a verified delta on the large history.
- const bank=createGradingBank(readFileSync('index.html','utf8'),readFileSync('backend/sets.js','utf8'),readFileSync('backend/set2.js','utf8'))
+ const bank=createGradingBank(readFrontendSource('index.html','utf8'),readFileSync('backend/sets.js','utf8'),readFileSync('backend/set2.js','utf8'))
  const id=2000000,q=bank.question(0,id),opts=[q.answer,q.wrong[0]],time=Date.now()
  const startRun={i:-1,rows:[{id,opts}]}
  const wrong=structuredClone(bigNext);wrong.levels[0].run={i:-1,rows:[{id,opts,tried:[1]}]};wrong.levels[0].log.push({id,time,ok:false,p:0});wrong.levels[0].miss=[id]

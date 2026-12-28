@@ -1,0 +1,264 @@
+/* Clock-tower console. The artwork has empty panels and one real book ledge. */
+body.student-shell.desk-enabled[data-desk-view="discover"]>main:has(#dc-root.dc-clocktower){
+ margin:0;padding:0;border:0;border-radius:0;background:#22120e;overflow:auto;
+}
+body.desk-enabled #dc-root.dc-clocktower{
+ position:relative;display:block;max-width:none;width:100%;height:100%;min-height:560px;
+ padding:0;margin:0;gap:0;container-type:size;isolation:isolate;color:#fff0cb;
+ background:#29170f url('/assets/discover-clocktower-v1.webp?v=2') center/100% 100% no-repeat;
+ font-family:Georgia,serif;
+}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-heading{
+ position:absolute;top:8%;left:34%;right:34%;height:10%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+}
+body.desk-enabled #dc-root.dc-clocktower h1{
+ color:#ffe5ad;text-shadow:0 2px 3px #100905;font:700 clamp(25px,3.2cqw,48px)/1 Georgia,serif;margin:0;
+}
+body.desk-enabled #dc-root.dc-clocktower button,
+body.desk-enabled #dc-root.dc-clocktower select{font-family:Georgia,serif;cursor:pointer}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-tabs{display:flex;justify-content:center;gap:4px;white-space:nowrap}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-tabs button,
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-shelf-controls select{
+ color:#ffebbd;background:#302017;border:1px solid #bd8b4e;border-radius:7px;font-weight:700;font-size:clamp(11px,1cqw,15px);padding:4px 8px;
+}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-tabs button[aria-pressed=true]{
+ background:#e6b45f;color:#26160c;
+}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-search{
+ position:absolute;top:21%;left:19%;right:17%;height:8%;display:flex;align-items:center;gap:clamp(6px,1cqw,16px);
+}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-search input{
+ flex:1;min-width:0;height:85%;border:2px solid #ca9854;border-radius:13px;background:#f6e6cc;color:#392216;
+ font:600 clamp(14px,1.65cqw,25px)/1.2 Georgia,serif;padding:8px 14px;box-shadow:inset 0 2px 5px #6b45294d;
+}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-search button,
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-read{
+ background:linear-gradient(#ffe3a1,#bc7c2c);border:1px solid #ffe2a1;color:#211309;
+ border-radius:10px;font-weight:700;box-shadow:0 2px 4px #100905;white-space:nowrap;
+}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-search button{height:80%;padding:4px 14px;font-size:clamp(13px,1.4cqw,22px)}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-search .dc-tower-surprise{background:#2d1b12;color:#ffe4ae}
+body.desk-enabled #dc-root.dc-clocktower .dc-genres{
+ position:absolute;top:33%;left:18%;right:17%;height:13.5%;display:flex;flex-wrap:nowrap;align-items:center;justify-content:space-evenly;gap:4px;overflow:visible;
+}
+body.desk-enabled #dc-root.dc-clocktower .dc-genres button{
+ flex:1 1 0;min-width:0;height:100%;padding:0;border:0;background:none;box-shadow:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;color:#ffdda0;
+}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-dial{
+ width:min(78%,9cqh);aspect-ratio:1;display:grid;place-items:center;border-radius:50%;
+ border:3px solid #d89f52;outline:1px solid #4b280f;
+ background:radial-gradient(circle at 40% 35%,#543624,#1c100b 75%);
+ box-shadow:0 0 0 3px #69401d,0 4px 5px #160a05,inset 0 0 9px #090502;
+ color:#ecc27a;font:700 clamp(22px,3.2cqh,54px)/1 Georgia,serif;text-shadow:0 2px #1b0e06;
+}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-label{
+ margin-top:-2px;position:relative;min-width:80%;border:1px solid #f1c37b;border-radius:7px;padding:3px 6px;
+ color:#2a190c;background:linear-gradient(#f0c57f,#af7030);font-weight:700;font-size:clamp(10px,1.03cqw,16px);white-space:nowrap;text-align:center;
+ box-shadow:0 2px 4px #160a05;
+}
+body.desk-enabled #dc-root.dc-clocktower .dc-genres button[aria-pressed=true] .dc-tower-dial{
+ background:radial-gradient(circle,#175e61,#103032 70%);border-color:#93e9da;box-shadow:0 0 15px #40f7dae0,inset 0 0 8px #72eceb65;color:#ffe3a3;
+}
+body.desk-enabled #dc-root.dc-clocktower .dc-genres button[aria-pressed=true] .dc-tower-label{box-shadow:0 0 12px #40f7da;border-color:#85e3d6}
+body.desk-enabled #dc-root.dc-clocktower #dc-results{position:absolute;left:14.9%;right:14.9%;top:49.8%;bottom:8.8%;display:block;min-height:0}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-display{height:100%;display:flex;flex-direction:column;gap:3px;min-height:0;margin:0;padding:0;background:none;border:0}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-shelf-controls{display:flex;align-items:center;justify-content:center;gap:12px;color:#ffefca;font-size:clamp(11px,1.05cqw,16px);min-height:24px;position:relative;text-shadow:0 1px 2px #160b05}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-shelf-controls h2{font:700 clamp(16px,1.6cqw,25px)/1 Georgia,serif;margin:0;color:#ffe1a6}
+body.desk-enabled #dc-root.dc-clocktower .dc-shelf-arrows{margin-left:auto;position:absolute;right:0;display:flex;gap:5px}
+body.desk-enabled #dc-root.dc-clocktower .dc-shelf-arrows[hidden]{display:none}
+body.desk-enabled #dc-root.dc-clocktower .dc-shelf-arrows button{color:#ffe3a2;background:#2e1b11;border:1px solid #b98140;border-radius:50%;font-size:22px;width:32px;height:28px;padding:0;line-height:1}
+body.desk-enabled #dc-root.dc-clocktower .dc-shelf-arrows button:disabled{opacity:.35}
+body.desk-enabled #dc-root.dc-clocktower #dc-shelf-tower{
+ flex:1;min-height:0;display:grid;grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:calc((100% - 3 * clamp(10px,2cqw,28px))/4);grid-template-rows:minmax(0,1fr);
+ gap:clamp(10px,2cqw,28px);overflow-x:auto;overflow-y:hidden;scrollbar-width:none;scroll-snap-type:x mandatory;align-items:stretch;margin:0;padding:3px 2px 7px;
+}
+body.desk-enabled #dc-root.dc-clocktower #dc-shelf-tower::-webkit-scrollbar{display:none}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-book{position:relative;min-width:0;min-height:0;display:flex;scroll-snap-align:start;align-items:stretch}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-book .dc-book{
+ display:flex;flex-direction:column;align-items:center;justify-content:end;flex:1;gap:2px;width:100%;min-width:0;min-height:0;
+ border:0;background:none;box-shadow:none;border-radius:3px;color:#fff3d5;padding:0 2px 3px;
+}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-book .dc-book>:is(.dc-cover,.st-template-cover){
+ flex:1 1 auto;height:0;min-height:0;width:100%;max-width:100%;max-height:none;margin:0 auto;overflow:hidden;border-radius:4px;
+}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-book .dc-book>.dc-upload{
+ background:transparent;box-shadow:none;border:0;padding:0;
+}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-book .dc-upload img{display:block;width:100%;height:100%;object-fit:contain;object-position:center bottom;filter:drop-shadow(3px 3px 2px #080402)}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-book .dc-book>.dc-cover:not(.dc-upload){height:auto;aspect-ratio:4/5;container-type:size}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-book-title,
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-author{width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 1px 2px #120904;font-size:clamp(11px,1.05cqw,16px);line-height:1.1}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-book-title{font-weight:bold}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-author{font-style:italic;color:#ffe3ac;font-size:clamp(10px,.9cqw,14px)}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-read,
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-save{height:26px;display:grid;place-items:center;padding:3px 6px;min-width:0;max-width:100%;font:bold clamp(10px,1cqw,15px)/1 Georgia,serif;border-radius:7px;margin:1px 0 0;width:68%}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-book:has(.dc-tower-save) .dc-tower-read{align-self:flex-start;width:48%}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-save{position:absolute;right:2px;bottom:3px;width:47%;color:#ffedc5;background:#291a13;border:1px solid #d8a158;white-space:nowrap}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-save[aria-pressed=true]{background:#376559;border-color:#9ee3c7}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-empty{margin:auto;text-align:center;color:#fff2d0;background:#29190fe6;padding:16px;border:1px solid #b88946;border-radius:9px}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-status{position:absolute;bottom:2%;left:17%;right:17%;text-align:center;color:#ffe8b9;margin:0;font-size:12px;text-shadow:0 1px 2px #000}
+@media(max-width:850px){
+ body.desk-enabled #dc-root.dc-clocktower{height:auto;min-height:100%;display:flex;flex-direction:column;gap:12px;padding:16px;background-size:cover;container-type:inline-size}
+ body.desk-enabled #dc-root.dc-clocktower .dc-tower-heading,body.desk-enabled #dc-root.dc-clocktower .dc-tower-search,body.desk-enabled #dc-root.dc-clocktower .dc-genres,body.desk-enabled #dc-root.dc-clocktower #dc-results,body.desk-enabled #dc-root.dc-clocktower .dc-tower-status{position:static;height:auto;min-width:0;background:#28170fcb;border-radius:10px;padding:8px}
+ body.desk-enabled #dc-root.dc-clocktower .dc-tower-search{flex-wrap:wrap}
+ body.desk-enabled #dc-root.dc-clocktower .dc-tower-search input{flex:1 1 100%;height:42px}
+ body.desk-enabled #dc-root.dc-clocktower .dc-genres{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+ body.desk-enabled #dc-root.dc-clocktower .dc-tower-dial{width:44px;font-size:24px}
+ body.desk-enabled #dc-root.dc-clocktower #dc-shelf-tower{height:270px;flex:none;grid-auto-columns:calc((100% - 16px)/2);gap:16px}
+ body.desk-enabled #dc-root.dc-clocktower .dc-tower-shelf-controls{justify-content:flex-start;padding-right:70px;flex-wrap:wrap}
+}
+
+/* Discover's brass fittings and display ledge, scoped to the clock tower. */
+body.student-shell.desk-enabled[data-desk-view="discover"]:has(#dc-root.dc-clocktower){
+ --desk-glass:#291a12f2;--desk-edge:#b98d4c88;--desk-accent:#f6d89c;
+ padding:0;gap:0;background:#21130e;
+}
+body.student-shell.desk-enabled[data-desk-view="discover"]:has(#dc-root.dc-clocktower)::before{display:none}
+body.student-shell.desk-enabled[data-desk-view="discover"]:has(#dc-root.dc-clocktower)>header{
+ padding:5px 2vw;background:linear-gradient(#342017,#160c08);border-bottom:2px solid #a87740;box-shadow:0 3px 7px #080402;
+}
+body.student-shell.desk-enabled[data-desk-view="discover"]:has(#dc-root.dc-clocktower) .desk-logo img{max-height:6.4vh}
+#dc-root.dc-clocktower .dc-tower-search-icon{position:absolute;left:13px;display:grid;place-items:center;color:#513522;pointer-events:none;width:clamp(19px,2cqw,30px)}
+#dc-root.dc-clocktower .dc-tower-search-icon svg{width:100%}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-search input{padding-left:clamp(39px,3cqw,55px)}
+#dc-root.dc-clocktower .dc-tower-search button svg{width:1.15em;height:1.15em;vertical-align:-.2em;margin-right:3px}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-dial{
+ position:relative;border:3px solid #e0b574;outline:2px solid #6c441d;
+ background:radial-gradient(circle,#4c3020 0 58%,#976533 59% 63%,transparent 64%),repeating-conic-gradient(#f0ca85 0deg 2deg,#67401d 2deg 9deg);
+ box-shadow:0 0 0 4px #8b5529,0 0 0 5px #d7aa67,0 5px 8px #080402,inset 0 0 6px #160c06;
+}
+#dc-root.dc-clocktower .dc-tower-dial svg{width:54%;height:54%;filter:drop-shadow(0 2px 1px #1a0b05)}
+#dc-root.dc-clocktower .dc-tower-dial::before{
+ content:"";position:absolute;top:-9%;left:50%;transform:translateX(-50%);width:12%;height:19%;
+ background:linear-gradient(90deg,#82602d,#ffe4aa,#ad7638);clip-path:polygon(15% 0,85% 0,50% 100%);z-index:1;
+}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-label{
+ margin-top:-3px;padding:3px 12px;min-width:85%;border:1px solid #ffdb98;border-radius:2px;
+ background:radial-gradient(circle at 5px 50%,#d9b06e 0 1px,#5e3412 1.5px 2.5px,transparent 3px),radial-gradient(circle at calc(100% - 5px) 50%,#d9b06e 0 1px,#5e3412 1.5px 2.5px,transparent 3px),linear-gradient(#e9bb72,#a66a2e 52%,#d7994d);
+ text-shadow:0 1px #f0c77e;clip-path:polygon(6px 0,calc(100% - 6px) 0,100% 6px,100% calc(100% - 6px),calc(100% - 6px) 100%,6px 100%,0 calc(100% - 6px),0 6px);
+}
+body.desk-enabled #dc-root.dc-clocktower .dc-genres button[aria-pressed=true] .dc-tower-dial{
+ background:radial-gradient(circle,#176468 0 58%,#69d5c6 59% 63%,transparent 64%),repeating-conic-gradient(#bcfff0 0deg 2deg,#266359 2deg 9deg);
+ outline-color:#4ff7e6;box-shadow:0 0 0 3px #5be6d7,0 0 17px 5px #3aeacb80,inset 0 0 8px #71f8de60;
+}
+#dc-root.dc-clocktower .dc-genres button[aria-pressed=true] .dc-tower-dial::before{background:#b6fff2}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-book-title{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-author{text-align:center}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-book{width:min(100%,31cqh);justify-self:center;scroll-snap-align:center;padding-bottom:9px}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-book::after{
+ content:"";position:absolute;left:0;right:0;bottom:0;height:9px;border:1px solid #c28a4d;border-radius:1px;
+ background:linear-gradient(#efae64,#7e401e 35%,#2b1309 75%,#995a2b);box-shadow:0 3px 4px #130804;pointer-events:none;
+}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-book .dc-book{padding:0 2px 3px}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-save{bottom:12px}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-book .dc-upload img{filter:drop-shadow(4px 3px 3px #100603)}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-read,body.desk-enabled #dc-root.dc-clocktower .dc-tower-save{height:clamp(24px,3.2cqh,32px);flex-shrink:0}
+@media(min-width:851px){
+ body.desk-enabled #dc-root.dc-clocktower .dc-tower-dial{width:min(76%,10.5cqh)}
+ body.desk-enabled #dc-root.dc-clocktower .dc-genres{top:32%;height:15.5%}
+ #dc-root.dc-clocktower .dc-tower-search::before{
+  content:"";position:absolute;right:102%;width:5.2cqh;aspect-ratio:1;border:4px solid #c99c5a;border-radius:50%;outline:2px solid #68421f;
+  background:radial-gradient(circle,#ecd19e 0 54%,transparent 55%),repeating-conic-gradient(from -120deg,#5f3b20 0 2deg,#edcf95 2deg 14deg);
+  box-shadow:0 2px 5px #0a0502,inset 0 0 5px #341b0b;
+ }
+ #dc-root.dc-clocktower .dc-tower-search::after{content:"";position:absolute;right:calc(102% + 2.6cqh);bottom:50%;height:1.9cqh;width:2px;background:#633817;transform-origin:bottom;transform:rotate(30deg);pointer-events:none}
+ body.desk-enabled #dc-root.dc-clocktower #dc-results{top:50.9%;bottom:8%}
+ body.desk-enabled #dc-root.dc-clocktower .dc-tower-shelf-controls{position:absolute;top:calc(100% + 1.3cqh);left:0;right:0;z-index:2}
+ body.desk-enabled #dc-root.dc-clocktower .dc-tower-shelf-controls h2{font-size:14px}
+ body.desk-enabled #dc-root.dc-clocktower #dc-shelf-tower{padding:4px 2px 3px;align-items:stretch}
+ body.desk-enabled #dc-root.dc-clocktower .dc-shelf-arrows:not([hidden]){position:absolute;top:-23cqh;left:-5.5%;right:-5.5%;margin:0;display:flex;align-items:center;justify-content:space-between;pointer-events:none}
+ body.desk-enabled #dc-root.dc-clocktower .dc-shelf-arrows button{width:clamp(29px,3.1cqw,48px);height:clamp(29px,3.1cqw,48px);font-size:clamp(25px,3cqw,40px);border:2px solid #e5b46a;box-shadow:0 0 0 2px #72491f,0 2px 5px #120702;color:#ffdda0;background:radial-gradient(#5b391d,#201109);pointer-events:auto}
+ body.desk-enabled #dc-root.dc-clocktower .dc-tower-status{bottom:auto;top:47.8%;font-size:11px}
+}
+@media(max-width:850px){
+ #dc-root.dc-clocktower .dc-tower-search-icon{display:none}
+ body.desk-enabled #dc-root.dc-clocktower .dc-tower-search input{padding-left:14px}
+ body.desk-enabled #dc-root.dc-clocktower .dc-tower-book{width:100%}
+}
+
+/* Physical book jackets: live artwork retains its native proportions. */
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-book{
+ width:min(100%,29cqh);padding:6px 8px 15px 12px;border:1px solid #a77b48;border-radius:6px 5px 3px 3px;
+ background:linear-gradient(90deg,#100b08 0,#67452a 2%,#291b14 3%,#201610 4.5%,#42301f 5.1%,#22160e 6%,#18100c 90%,#422a18 98%,#20130c);
+ box-shadow:-5px 3px 0 #352216, -7px 4px 0 #100905,3px 4px 7px #080402,inset 0 0 0 2px #78532c;
+}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-book .dc-book{padding:0;gap:3px}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-book .dc-book>.dc-upload{border-radius:2px;box-shadow:none}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-book .dc-upload img{filter:none;object-position:center bottom}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-book::after{
+ left:-5px;right:-4px;bottom:-1px;height:11px;border:1px solid #b17e4a;border-top:2px solid #e5ad70;
+ background:linear-gradient(#b97b40,#6c371c 22%,#4a2413 58%,#87512c);box-shadow:0 3px 5px #100603;
+}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-book .dc-tower-read{width:90%;margin-top:3px}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-book:has(.dc-tower-save) .dc-tower-read{width:48%}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-save{right:8px;bottom:15px;width:calc(47% - 8px);margin:0}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-author{color:#f8e5c5;font-weight:400}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-search input{font-weight:400}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-search input::placeholder{color:#493728;opacity:1}
+@media(max-width:850px){body.desk-enabled #dc-root.dc-clocktower .dc-tower-book{width:100%}}
+
+/* Illustrated brass atlas. Authentic relief, rivets and engraved icons. */
+body.desk-enabled #dc-root.dc-clocktower .dc-genres button .dc-tower-dial,body.desk-enabled #dc-root.dc-clocktower .dc-genres button[aria-pressed=true] .dc-tower-dial{border:0;outline:0;border-radius:0;box-shadow:none;aspect-ratio:310/326;width:min(84%,11.8cqh);color:inherit;background-color:transparent}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-dial svg,body.desk-enabled #dc-root.dc-clocktower .dc-tower-dial::before{display:none}
+body.desk-enabled #dc-root.dc-clocktower .dc-genres button[data-dc-genre="All"] .dc-tower-dial,body.desk-enabled #dc-root.dc-clocktower .dc-genres button[data-dc-genre="All"][aria-pressed=true] .dc-tower-dial{background-image:url(/assets/discover-fittings-v1.webp);background-size:467.0968% 333.1288%;background-position:3.1634% 3.0263%;background-repeat:no-repeat;background-color:transparent}
+body.desk-enabled #dc-root.dc-clocktower .dc-genres button[data-dc-genre="Mystery"] .dc-tower-dial,body.desk-enabled #dc-root.dc-clocktower .dc-genres button[data-dc-genre="Mystery"][aria-pressed=true] .dc-tower-dial{background-image:url(/assets/discover-fittings-v1.webp);background-size:467.0968% 333.1288%;background-position:34.4464% 3.0263%;background-repeat:no-repeat;background-color:transparent}
+body.desk-enabled #dc-root.dc-clocktower .dc-genres button[data-dc-genre="Fantasy"] .dc-tower-dial,body.desk-enabled #dc-root.dc-clocktower .dc-genres button[data-dc-genre="Fantasy"][aria-pressed=true] .dc-tower-dial{background-image:url(/assets/discover-fittings-v1.webp);background-size:467.0968% 333.1288%;background-position:65.7293% 3.0263%;background-repeat:no-repeat;background-color:transparent}
+body.desk-enabled #dc-root.dc-clocktower .dc-genres button[data-dc-genre="Persuasive"] .dc-tower-dial,body.desk-enabled #dc-root.dc-clocktower .dc-genres button[data-dc-genre="Persuasive"][aria-pressed=true] .dc-tower-dial{background-image:url(/assets/discover-fittings-v1.webp);background-size:467.0968% 333.1288%;background-position:97.0123% 3.0263%;background-repeat:no-repeat;background-color:transparent}
+body.desk-enabled #dc-root.dc-clocktower .dc-genres button[data-dc-genre="Adventure"] .dc-tower-dial,body.desk-enabled #dc-root.dc-clocktower .dc-genres button[data-dc-genre="Adventure"][aria-pressed=true] .dc-tower-dial{background-image:url(/assets/discover-fittings-v1.webp);background-size:467.0968% 333.1288%;background-position:3.1634% 47.7632%;background-repeat:no-repeat;background-color:transparent}
+body.desk-enabled #dc-root.dc-clocktower .dc-genres button[data-dc-genre="Humour"] .dc-tower-dial,body.desk-enabled #dc-root.dc-clocktower .dc-genres button[data-dc-genre="Humour"][aria-pressed=true] .dc-tower-dial{background-image:url(/assets/discover-fittings-v1.webp);background-size:467.0968% 333.1288%;background-position:34.4464% 47.7632%;background-repeat:no-repeat;background-color:transparent}
+body.desk-enabled #dc-root.dc-clocktower .dc-genres button[data-dc-genre="Poetry"] .dc-tower-dial,body.desk-enabled #dc-root.dc-clocktower .dc-genres button[data-dc-genre="Poetry"][aria-pressed=true] .dc-tower-dial{background-image:url(/assets/discover-fittings-v1.webp);background-size:467.0968% 333.1288%;background-position:65.7293% 47.7632%;background-repeat:no-repeat;background-color:transparent}
+body.desk-enabled #dc-root.dc-clocktower .dc-genres button[data-dc-genre="Science fiction"] .dc-tower-dial,body.desk-enabled #dc-root.dc-clocktower .dc-genres button[data-dc-genre="Science fiction"][aria-pressed=true] .dc-tower-dial{background-image:url(/assets/discover-fittings-v1.webp);background-size:467.0968% 333.1288%;background-position:97.0123% 47.7632%;background-repeat:no-repeat;background-color:transparent}
+body.desk-enabled #dc-root.dc-clocktower .dc-genres button[aria-pressed=true] .dc-tower-dial{filter:drop-shadow(0 0 5px #7bfff0) drop-shadow(0 0 8px #19cdb4)}
+body.desk-enabled #dc-root.dc-clocktower .dc-genres button[aria-pressed=true] .dc-tower-dial::after{content:"";position:absolute;inset:22% 16% 12%;border-radius:50%;background:radial-gradient(#12d8c52c,#008d8c36);mix-blend-mode:screen;pointer-events:none}
+body.desk-enabled #dc-root.dc-clocktower .dc-genres button .dc-tower-label,body.desk-enabled #dc-root.dc-clocktower .dc-genres button[aria-pressed=true] .dc-tower-label{background-image:url(/assets/discover-fittings-v1.webp);background-size:416.0920% 835.3846%;background-position:33.4545% 87.0293%;background-repeat:no-repeat;background-color:transparent;border:0;border-radius:0;clip-path:none;box-shadow:none;width:94%;min-width:0;margin-top:-10%;padding:6px 12px;line-height:1;display:grid;place-items:center;height:clamp(23px,3.3cqh,35px);font-size:clamp(10px,1cqw,15px);text-shadow:0 1px #e8bc78}
+body.desk-enabled #dc-root.dc-clocktower .dc-genres button[aria-pressed=true] .dc-tower-label{filter:drop-shadow(0 0 4px #48f8e5)}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-search button:not(.dc-tower-surprise),body.desk-enabled #dc-root.dc-clocktower .dc-tower-read{background-image:url(/assets/discover-fittings-v1.webp);background-size:433.5329% 662.1951%;background-position:65.7989% 87.9610%;background-repeat:no-repeat;background-color:transparent;border:0;box-shadow:none;border-radius:0;color:#1e1208;text-shadow:0 1px #f2d08e;padding-left:14px;padding-right:14px}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-search .dc-tower-surprise,body.desk-enabled #dc-root.dc-clocktower .dc-tower-save,body.desk-enabled #dc-root.dc-clocktower .dc-tower-save[aria-pressed=true]{background-image:url(/assets/discover-fittings-v1.webp);background-size:416.0920% 700.6452%;background-position:98.6364% 87.9699%;background-repeat:no-repeat;background-color:transparent;border:0;box-shadow:none;border-radius:0;color:#ffe7b0}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-save[aria-pressed=true]{color:#b8f6df}
+@media(min-width:851px){
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-search::before{background-image:url(/assets/discover-fittings-v1.webp);background-size:476.3158% 329.0909%;background-position:3.1469% 95.2381%;background-repeat:no-repeat;background-color:transparent;width:7.6cqh;aspect-ratio:304/330;right:101%;border:0;outline:0;border-radius:0;box-shadow:none}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-search::after{display:none}
+body.desk-enabled #dc-root.dc-clocktower .dc-genres{top:31.2%;height:16.3%}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-search .dc-tower-surprise{position:relative;margin-left:8px}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-search .dc-tower-surprise::before{content:"";position:absolute;left:-12px;top:10%;bottom:10%;width:1px;background:#d6a65d}
+}
+@media(max-width:850px){body.desk-enabled #dc-root.dc-clocktower .dc-genres button .dc-tower-dial,body.desk-enabled #dc-root.dc-clocktower .dc-genres button[aria-pressed=true] .dc-tower-dial{width:56px}body.desk-enabled #dc-root.dc-clocktower .dc-genres button .dc-tower-label{height:22px;font-size:10px;padding:4px 5px;margin-top:-5px}}
+
+/* Owner's illustrated clocktower and real display stands. */
+body.desk-enabled #dc-root.dc-clocktower{background-image:url('/assets/discover-clocktower-v2.webp')}
+#dc-tower-clock{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-search::before,
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-search::after{display:none}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-book{
+ background:transparent url('/assets/discover-bookstand-v1.webp') center/100% 100% no-repeat;
+ border:0;box-shadow:none;border-radius:0;padding:0;width:min(100%,28cqh);
+ filter:drop-shadow(2px 3px 2px #17090599);
+}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-book::after{display:none}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-book .dc-book{
+ position:absolute;top:7.6%;bottom:21%;left:14%;right:14%;width:auto;max-width:none;padding:0;margin:0;gap:2px;
+}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-book .dc-book>.dc-upload img{object-fit:contain;object-position:center bottom}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-book .dc-tower-read{
+ position:absolute;bottom:-15%;left:5%;height:10%;width:90%;max-width:none;margin:0;z-index:1;padding:0 6px;
+}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-book:has(.dc-tower-save) .dc-tower-read{left:0;width:48%}
+body.desk-enabled #dc-root.dc-clocktower .dc-tower-book .dc-tower-save{
+ bottom:10.3%;right:14%;width:34.5%;height:7.1%;padding:0 6px;
+}
+@media(min-width:851px){
+ body.desk-enabled #dc-root.dc-clocktower .dc-tower-heading{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;padding:0}
+ body.desk-enabled #dc-root.dc-clocktower .dc-tower-tabs{position:absolute;left:14%;right:54%;bottom:.7%;height:3.7%;align-items:center;justify-content:flex-start;z-index:3}
+ body.desk-enabled #dc-root.dc-clocktower .dc-tower-shelf-controls{top:calc(100% + 1.5cqh);justify-content:flex-end;padding-right:0}
+ body.desk-enabled #dc-root.dc-clocktower .dc-tower-search{top:23.2%;left:21.85%;right:17%;height:5.95%;gap:1.1cqw}
+ body.desk-enabled #dc-root.dc-clocktower .dc-tower-search input{flex:0 0 61.85%;height:100%;background:transparent;border:0;box-shadow:none;border-radius:0;padding-left:clamp(36px,3.1cqw,55px);padding-right:1cqw}
+ body.desk-enabled #dc-root.dc-clocktower .dc-tower-search button:not(.dc-tower-surprise){height:100%;flex:1;min-width:0;padding:0 3px}
+ body.desk-enabled #dc-root.dc-clocktower .dc-tower-search .dc-tower-surprise{height:90%;flex:1.05;min-width:0;padding:0 5px;margin-left:0;font-size:clamp(12px,1.25cqw,20px)}
+ body.desk-enabled #dc-root.dc-clocktower .dc-genres{top:32.5%;left:20%;right:16.5%;height:14.7%}
+ body.desk-enabled #dc-root.dc-clocktower #dc-results{top:51.8%;bottom:6.5%;left:14.8%;right:14.8%}
+ body.desk-enabled #dc-root.dc-clocktower .dc-tower-status{top:47.8%}
+}
+@media(max-width:850px){
+ #dc-tower-clock{display:none}
+ body.desk-enabled #dc-root.dc-clocktower .dc-tower-book{width:min(100%,180px)}
+}

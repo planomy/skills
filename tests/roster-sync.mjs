@@ -1,8 +1,9 @@
+import readFrontendSource from '../backend/frontend-sources.cjs';
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import vm from 'node:vm'
 import {createRosterSync} from '../backend/roster-sync.mjs'
-const html=readFileSync('index.html','utf8')
+const html=readFrontendSource('index.html','utf8')
 const ctx=vm.createContext({})
 vm.runInContext(html.slice(html.indexOf('function mergeRosterDelta('),html.indexOf('async function refreshRoster()')),ctx)
 const serial=v=>JSON.parse(JSON.stringify(v))

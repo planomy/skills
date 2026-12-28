@@ -1,0 +1,92 @@
+/* Keep focus mode a single writing surface on compact displays too. */
+body.student-shell.desk-enabled.desk-writing-view.desk-focus{grid-template-areas:"main main";grid-template-rows:minmax(0,1fr);height:100dvh;overflow:hidden}
+body.student-shell.desk-enabled.desk-writing-view.desk-focus>main{margin:0 auto;overflow:auto;min-height:0}
+body.desk-enabled[data-desk-view="challenge"] main .desk-challenge-top{margin-bottom:5px}
+body.desk-enabled[data-desk-view="challenge"] main>.bar{float:right;margin:0 0 0 6px;padding:0;min-height:0}
+body.desk-enabled[data-desk-view="challenge"] main>.bar button{padding:5px 8px;font-size:11px}
+body.desk-enabled[data-desk-view="challenge"] main .cw-challenge-head{margin:3px 0 6px;font-size:12px}
+body.desk-enabled[data-desk-view="challenge"] main .cw-card h2{margin:3px 0}
+body.desk-enabled[data-desk-view="challenge"] main .cw-card h3{font-size:15px;margin:0 0 4px}
+body.desk-enabled[data-desk-view="challenge"] main .cw-card p{font-size:13px;margin:3px 0;line-height:1.4}
+body.desk-enabled[data-desk-view="challenge"] main .cw-writing-grid{gap:12px;grid-template-columns:minmax(130px,1fr) minmax(0,2.6fr)}
+body.desk-enabled[data-desk-view="challenge"] main .cw-skill{padding:4px;margin:4px 0;font-size:11px;gap:3px;line-height:1.2}
+body.desk-enabled[data-desk-view="challenge"] main .cw-skill i{width:17px;height:17px;margin:0}
+body.desk-enabled[data-desk-view="challenge"] main .cw-editor-mirror,body.desk-enabled[data-desk-view="challenge"] main .cw-editor textarea{min-height:clamp(140px,21vh,230px);padding:10px;font-size:16px;line-height:1.45}
+body.desk-enabled[data-desk-view="challenge"] main .cw-actions{margin:5px 0;gap:5px}
+body.desk-enabled[data-desk-view="challenge"] main .cw-actions button{padding:6px 8px;font-size:11px}
+@media(max-width:650px){body.desk-enabled[data-desk-view="challenge"] main .cw-writing-grid{grid-template-columns:minmax(0,1fr)}body.desk-enabled[data-desk-view="challenge"] main #cw-skill-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}}
+
+/* The two shelves share one footprint; only their contents and controls change. */
+body.desk-enabled #desk-shelf{height:clamp(160px,17.5vh,180px);min-height:160px;padding:8px 16px;gap:12px}
+body.desk-enabled .desk-shelf-title{display:flex;flex:0 0 clamp(142px,13vw,185px);flex-direction:column;justify-content:center;gap:5px;align-self:stretch;min-width:0}
+body.desk-enabled .desk-shelf-title h2{font-size:clamp(16px,1.45vw,23px)}
+body.desk-enabled .desk-shelf-title button{font-size:11px;padding:4px 6px;display:block;text-align:left;white-space:normal;border:0;color:var(--desk-gold);background:none;border-radius:6px}
+body.desk-enabled .desk-shelf-title .desk-shelf-new{background:#ffffff12;border:1px solid #e8cb8b55;align-self:flex-start;font-weight:650}
+body.desk-enabled .desk-shelf-content{display:flex;flex:1;flex-direction:column;justify-content:center;min-width:0;height:100%;gap:4px}
+body.desk-enabled .desk-shelf-row{display:flex;align-items:center;flex:1;gap:7px;min-width:0;min-height:0;overflow:hidden}
+body.desk-enabled .desk-books{display:grid;grid-template-columns:repeat(var(--desk-count),minmax(0,1fr));align-items:center;justify-items:center;gap:clamp(4px,1.05vw,13px);overflow:hidden;height:100%}
+body.desk-enabled .desk-books .desk-book{position:relative;display:grid;place-items:center;width:100%;max-width:105px;min-width:0;min-height:0;box-shadow:none;overflow:visible;padding:3px;border:1px solid transparent}
+body.desk-enabled .desk-books .desk-book-current{border:1px solid var(--desk-gold);border-radius:6px;background:#ffffff12}
+body.desk-enabled .desk-books .dc-cover{display:flex;position:relative;flex-direction:column;justify-content:space-between;width:100%;max-width:100%;height:auto;max-height:none;aspect-ratio:4/5;min-height:0;margin:auto;box-shadow:2px 4px 9px #0007;color:#fff8e7;background:linear-gradient(145deg,#36577b,#0b1c32);padding:5px;overflow:hidden;text-align:center}
+body.desk-enabled .desk-books .dc-cover.dc-upload{padding:0;background:#101e2f}
+body.desk-enabled .desk-books .dc-cover img{display:block;width:100%;height:100%;object-fit:contain}
+body.desk-enabled .desk-books .dc-cover-title{font:700 clamp(9px,.8vw,13px)/1.05 Georgia,serif;overflow-wrap:anywhere}
+body.desk-enabled .desk-books .dc-cover-symbol{font-size:18px}
+body.desk-enabled .desk-books .dc-cover-author{font-size:7px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+body.desk-enabled .desk-books .dc-forest,body.desk-enabled .desk-books .dc-verdant,body.desk-enabled .desk-books .dc-jungle,body.desk-enabled .desk-books .dc-teal{background:linear-gradient(135deg,#4c7864,#102d25)}
+body.desk-enabled .desk-books .dc-sun,body.desk-enabled .desk-books .dc-gold,body.desk-enabled .desk-books .dc-desert,body.desk-enabled .desk-books .dc-copper{background:linear-gradient(135deg,#ad783d,#482a20)}
+body.desk-enabled .desk-books .dc-berry,body.desk-enabled .desk-books .dc-violet,body.desk-enabled .desk-books .dc-space,body.desk-enabled .desk-books .dc-dusk{background:linear-gradient(135deg,#795585,#2b1943)}
+body.desk-enabled .desk-books .dc-ocean,body.desk-enabled .desk-books .dc-glacier{background:linear-gradient(135deg,#296787,#143754)}
+body.desk-enabled #desk-shelf[data-shelf-mode=projects] .dc-cover{max-height:clamp(69px,9.5vh,99px);width:auto;max-width:100%}
+body.desk-enabled .desk-project-controls{display:flex;gap:5px;align-items:center;min-width:0;overflow-x:auto;white-space:nowrap;scrollbar-width:thin}
+body.desk-enabled .desk-project-controls button{background:transparent;border:1px solid transparent;color:#e5edf6;padding:4px 8px;font-size:11px;white-space:nowrap;flex-shrink:0}
+body.desk-enabled .desk-project-controls button[aria-pressed=true]{background:#fff8e5;color:#132b42;border-color:#cfb57e}
+body.desk-enabled .desk-project-controls .desk-project-manage{margin-left:auto;color:var(--desk-gold)}
+body.desk-enabled .desk-book-status{position:absolute;bottom:5px;left:50%;transform:translateX(-50%);max-width:100%;color:#172637;background:#ffe7b1;border-radius:4px;padding:2px 4px;white-space:nowrap;font-size:9px;line-height:1.2;font-weight:700;text-shadow:none}
+body.desk-enabled .desk-book-published{background:#cbebc8}
+body.desk-enabled .desk-book-pending{background:#d8ddff}
+body.desk-enabled .desk-shelf-empty{grid-column:1/-1;justify-self:start;color:#d7e7f4;padding:8px}
+body.desk-enabled .desk-shelf-arrow{flex:0 0 auto;padding:0 4px;font-size:29px;color:var(--desk-gold)}
+body.desk-enabled .desk-shelf-arrow:disabled{opacity:.2;cursor:default}
+
+/* A second sheet sits directly above the manuscript without detaching it. */
+body.desk-enabled #desk-challenge-sheet{position:absolute;inset:5px 6px 5px 5px;z-index:3;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:clamp(12px,1.8vw,24px);border:1px solid #ccb798;border-radius:5px;background:linear-gradient(115deg,#fff4df,#fffaf0 55%,#f4e4cd);box-shadow:2px 3px 0 #d4bd95,0 7px 16px #4e321b55;color:var(--desk-ink)}
+body.desk-enabled #desk-challenge-sheet .desk-challenge-top{display:flex;align-items:center;justify-content:space-between;gap:5px;margin-bottom:5px}
+body.desk-enabled #desk-challenge-sheet .desk-challenge-top span{font:italic 16px Georgia,serif;color:#776346}
+body.desk-enabled #desk-challenge-sheet>.bar{float:right;margin:0 0 0 5px;padding:0}
+body.desk-enabled #desk-challenge-sheet>.bar button{padding:5px 8px;font-size:11px}
+body.desk-enabled #desk-challenge-sheet .cw-card{background:transparent;box-shadow:none;border:0;padding:5px 0;margin:0}
+body.desk-enabled #desk-challenge-sheet .cw-card h2{font:italic clamp(24px,2.8vw,39px) Georgia,serif;color:var(--desk-ink);margin:3px 0}
+body.desk-enabled #desk-challenge-sheet .cw-card h3{font-size:14px;margin:0 0 4px}
+body.desk-enabled #desk-challenge-sheet .cw-card p{font-size:12px;line-height:1.4;margin:3px 0}
+body.desk-enabled #desk-challenge-sheet .cw-challenge-head{margin:3px 0 6px;gap:6px;font-size:12px}
+body.desk-enabled #desk-challenge-sheet .cw-challenge-head select{max-width:100%;font-size:11px}
+body.desk-enabled #desk-challenge-sheet .cw-writing-grid{gap:12px;grid-template-columns:minmax(125px,1fr) minmax(0,2.6fr)}
+body.desk-enabled #desk-challenge-sheet .cw-stimulus{max-height:85px;margin:5px 0;object-fit:contain;object-position:left}
+body.desk-enabled #desk-challenge-sheet .cw-skill{padding:4px;margin:4px 0;font-size:11px;line-height:1.2;gap:3px}
+body.desk-enabled #desk-challenge-sheet .cw-skill i{width:17px;height:17px;margin:0}
+body.desk-enabled #desk-challenge-sheet .cw-editor{background:#fff9ed;border-color:#c2ad8f}
+body.desk-enabled #desk-challenge-sheet .cw-editor-mirror,body.desk-enabled #desk-challenge-sheet .cw-editor textarea{min-height:clamp(120px,17vh,190px);padding:9px;font-size:16px;line-height:1.45}
+body.desk-enabled #desk-challenge-sheet .cw-actions{margin:5px 0;gap:5px}
+body.desk-enabled #desk-challenge-sheet .cw-actions button{padding:6px 8px;font-size:11px}
+body.desk-enabled #desk-challenge-sheet .cw-paper{background:#fff7e8}
+body.desk-enabled.desk-challenge-open #studio-root{opacity:.28;pointer-events:none}
+body.desk-enabled.desk-challenge-open #desk-props{z-index:0}
+body.student-shell.desk-enabled.desk-challenge-open>main{overflow:hidden;min-height:0}
+@media(max-width:999px),(max-height:699px){
+ body.student-shell.desk-enabled.desk-challenge-open>main{min-height:480px}
+}
+@media(max-width:649px){
+ body.desk-enabled #desk-shelf{height:190px;min-height:190px;display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:7px 9px}
+ body.desk-enabled .desk-shelf-title{flex:0 0 auto;flex-direction:row;align-items:center;justify-content:space-between;gap:3px}
+ body.desk-enabled .desk-shelf-title h2{font-size:15px;white-space:nowrap}
+ body.desk-enabled .desk-shelf-title h2 br{display:none}
+ body.desk-enabled .desk-shelf-title h2 br::after{content:" "}
+ body.desk-enabled .desk-shelf-title button{font-size:10px}
+ body.desk-enabled .desk-shelf-content{height:auto;min-height:0}
+ body.desk-enabled .desk-books .desk-book{max-width:93px}
+ body.desk-enabled #desk-challenge-sheet .cw-writing-grid{grid-template-columns:minmax(0,1fr)}
+ body.desk-enabled #desk-challenge-sheet #cw-skill-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+ body.student-shell.desk-enabled.desk-challenge-open>main{min-height:550px}
+}
+

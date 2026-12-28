@@ -1,3 +1,4 @@
+import readFrontendSource from '../backend/frontend-sources.cjs';
 import assert from 'node:assert/strict'
 import vm from 'node:vm'
 import fs from 'node:fs'
@@ -6,7 +7,7 @@ import {DatabaseSync} from 'node:sqlite'
 import {createStudio} from '../backend/studio.mjs'
 import {ensureMembership} from '../backend/membership.mjs'
 import {challengeActivity} from '../backend/community.mjs'
-const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8'),server=fs.readFileSync(new URL('../backend/server.mjs',import.meta.url),'utf8')
+const html=readFrontendSource(new URL('../index.html',import.meta.url),'utf8'),server=fs.readFileSync(new URL('../backend/server.mjs',import.meta.url),'utf8')
 const cut=(src,start,end)=>src.slice(src.indexOf(start),src.indexOf(end,src.indexOf(start)))
 const db=new DatabaseSync(':memory:')
 db.exec("CREATE TABLE students(id INTEGER PRIMARY KEY,name TEXT,username TEXT,year INTEGER,verified INTEGER,paused INTEGER,state TEXT,seen INTEGER,email_confirmed INTEGER DEFAULT 1,activation_notice INTEGER DEFAULT 0); CREATE TABLE challenge_work(student INTEGER,challenge INTEGER,submitted INTEGER,writer INTEGER); CREATE TABLE student_classes(student INTEGER,class_id INTEGER)")

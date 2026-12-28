@@ -1,6 +1,7 @@
+const readFrontendSource=require('../backend/frontend-sources.cjs');
 const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict'),{webcrypto}=require('node:crypto')
 const progressDelta=require('../backend/progress-delta.js')
-const html=fs.readFileSync('index.html','utf8'),code=html.slice(html.indexOf('let saving=null,confirmedState='),html.indexOf('async function manage(data)'))
+const html=readFrontendSource('index.html','utf8'),code=html.slice(html.indexOf('let saving=null,confirmedState='),html.indexOf('async function manage(data)'))
 function storage(){const s={};return new Proxy(s,{get(t,k){if(k==='getItem')return key=>t[key]??null;if(k==='setItem')return(key,v)=>t[key]=String(v);if(k==='removeItem')return key=>delete t[key];return t[k]}})}
 const session=storage(),local=storage(),state=n=>({levels:{0:{log:Array.from({length:n},(_,i)=>({id:i,ok:true,p:10})),miss:[],rounds:{},run:null}},practiceBand:0})
 let serverRev=0,lastId=null,serverState=state(0),drop=false,requests=[],timers=new Map(),seq=0
@@ -41,7 +42,7 @@ async function settle(c){for(let i=0;i<20;i++){const p=c.run('saving');if(!p)bre
  c=setup();assert.equal(c.run('saveError'),'conflict');assert.equal(c.run('saveBaseRev'),4);assert.match(c.status.innerHTML,/^$|changed in another session/)
  // Home opened during a queued paragraph check must not request goals until
  // both saves have settled, even if the first save finishes after navigation.
- const community=fs.readFileSync('backend/community.js','utf8')
+ const community=readFrontendSource('backend/community.js','utf8')
  const loadCode=community.slice(community.indexOf('async function cwLoad(view)'),community.indexOf('const hubLibrary='))
  let finishFirst,finishLast,views=0
  const firstSave=new Promise(resolve=>finishFirst=resolve),lastSave=new Promise(resolve=>finishLast=resolve)

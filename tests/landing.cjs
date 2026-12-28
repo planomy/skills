@@ -1,3 +1,4 @@
+const readFrontendSource=require('../backend/frontend-sources.cjs');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm')
 const {createSimulation,paint,W,H}=require('../backend/landing.js')
 const rng=seed=>()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
@@ -89,7 +90,7 @@ async function checkLogin(){
 checkLogin().catch(error=>{console.error(error);process.exitCode=1})
 // All public/account/dashboard brand surfaces share the same transparent logo.
 for(const name of ['backend/landing.html','backend/login.html','backend/community.js','backend/desk.js','index.html']){
- const source=fs.readFileSync(path.join(root,name),'utf8')
+ const source=readFrontendSource(path.join(root,name),'utf8')
  assert.ok(source.includes('/assets/bobblab-brand-v1.png'),name)
  assert.ok(source.includes('alt="bobblab — Imaginations running wild."'),name)
  assert.ok(!source.includes('/assets/scribblab-brand-v1.png'),name)

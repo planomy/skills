@@ -1,5 +1,6 @@
+const readFrontendSource=require('../backend/frontend-sources.cjs');
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-const s=fs.readFileSync(require('node:path').join(__dirname,'../backend/community.js'),'utf8'),idx=fs.readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');
+const s=readFrontendSource(require('node:path').join(__dirname,'../backend/community.js'),'utf8'),idx=readFrontendSource(require('node:path').join(__dirname,'../index.html'),'utf8');
 const paths=s.slice(s.indexOf('const ssPaths='),s.indexOf('const ssItems='));
 const rewards=s.slice(s.indexOf('const rewardPaths='),s.indexOf('function hubHero(){'));
 const collection=idx.slice(idx.indexOf('const studentAwardTypes='),idx.indexOf('function renderDashboard('));

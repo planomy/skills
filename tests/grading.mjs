@@ -1,8 +1,9 @@
+import readFrontendSource from '../backend/frontend-sources.cjs';
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import vm from 'node:vm'
 import {createGradingBank,verifyPractice} from '../backend/grading.mjs'
-const html=readFileSync('index.html','utf8'),sets=readFileSync('backend/sets.js','utf8'),set2=readFileSync('backend/set2.js','utf8')
+const html=readFrontendSource('index.html','utf8'),sets=readFileSync('backend/sets.js','utf8'),set2=readFileSync('backend/set2.js','utf8')
 const bank=createGradingBank(html,sets,set2)
 const snip=(a,b)=>{const start=html.indexOf(a);assert(start>=0,a);const end=html.indexOf(b,start+a.length);assert(end>start,b);return html.slice(start,end)}
 const counts=JSON.parse(html.includes('const paragraphCounts=')?snip('const paragraphCounts=','\n').split('=')[1]:readFileSync('backend/server.mjs','utf8').match(/const paragraphCounts=(\[.*\])\n/)[1])

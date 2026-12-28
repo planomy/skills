@@ -1,3 +1,4 @@
+import readFrontendSource from '../backend/frontend-sources.cjs';
 import assert from 'node:assert/strict'
 import vm from 'node:vm'
 import {readFileSync} from 'node:fs'
@@ -228,7 +229,7 @@ assert.equal(db.prepare('SELECT count(*) n FROM studio_versions WHERE work=?').g
 console.log('Studio recovery passed: idempotent retry, private history, restore, chapter and complete book recycle, cover retention and expiry.');
 
 // Use the real browser editor state machine with a simulated network and device storage.
-const source=readFileSync(new URL('../backend/community.js',import.meta.url),'utf8')
+const source=readFrontendSource(new URL('../backend/community.js',import.meta.url),'utf8')
 const client=source.slice(source.indexOf('const studioState='),source.indexOf('const authorQuestions='))
 const storage=new Map();let online=true,lostResponse=false,denyStorage=false
 const localStorage={get length(){return storage.size},key:i=>[...storage.keys()][i],getItem:k=>storage.get(k)??null,setItem(k,v){if(denyStorage)throw Error('Quota exceeded');storage.set(k,v)},removeItem:k=>storage.delete(k)}
@@ -241,7 +242,7 @@ const ctx=makeClient();ctx.initial=simulated
 const run=code=>vm.runInContext(code,ctx)
 // The Studio reference pulls the actual master skill names and all seven
 // Author Sentence functions without changing the draft or its revision.
-const masterHtml=readFileSync(new URL('../index.html',import.meta.url),'utf8')
+const masterHtml=readFrontendSource(new URL('../index.html',import.meta.url),'utf8')
 const masterNames=masterHtml.match(/const bank=`([\s\S]*?)`\.split/)[1].split('\n').map(line=>line.split('|')[0])
 ctx.authorDefinitions=JSON.parse(masterHtml.match(/const authorDefinitions=(\{[^\n]+\})/)[1])
 ctx.cwSkill=id=>masterNames[id]

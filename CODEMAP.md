@@ -1,6 +1,6 @@
 # bobblab code map
 
-Start here, search for the named entry point, and read only its nearby code. This is a navigation map of the present architecture, not a claim that the modules below have already been split. Keep it current as files move.
+Start here, search for the named entry point, and read only its nearby code. See the focused source table below for actual extracted paths; the original entry points remain ordered manifests. Keep it current as files move.
 
 ## Entry points and presentation
 
@@ -51,13 +51,32 @@ Run from repository root with the dependencies required by `Dockerfile`. Use the
 
 The Dockerfile is the authoritative release test gate. GitHub `main` deploys to Railway. Do not disable or weaken that gate. No schema, student-data or deployment configuration changes for presentation-only refactors.
 
-## Incremental extraction plan (not yet implemented)
+## Focused frontend source files (implemented)
 
-1. Establish this map and maintenance rules.
-2. Extract the clocktower-only Discover CSS and desk Discover functions into dedicated files, preserving selectors, script order, globals and asset routes. Verify both layouts and the local-time clock.
-3. Extract the shared Discover/reader logic only after mapping dependencies on studio, community and reading state; preserve the Classic view and public entry points.
-4. Extract bookshelf-specific rendering/styles independently; verify all four themes, filtering and paging.
-5. Extract Studio presentation and then shared Studio logic; verify existing manuscripts, saves, publishing and Classic/Imaginarium switching.
-6. Extract Hub/community screens and finally the mixed inline CSS/JS in index.html in small, independently tested packages.
+The five original entry paths (`index.html`, `backend/community.js`, `backend/community.css`, `backend/desk.js`, `backend/desk.css`) are now ordered include manifests. `backend/frontend-sources.cjs` assembles them on the server and in source-reading tests. The delivered HTML, scripts and styles are byte-identical to the previous version at extraction; URLs, global scope, execution order and CSS cascade have not changed. Do not edit the manifests for ordinary UI changes; edit the named source below. Opening raw manifests directly as static pages is not supported; run the existing Node server.
 
-Each package gets its own branch/commit, targeted regression checks and owner acceptance. Do not mix redesigns with structural extraction. Large file sizes alone are not grounds to rewrite working code.
+| Feature | Focused source under `backend/frontend/` |
+|---|---|
+| Imaginarium Discover and clock | `imaginarium/discover.js`, `community/discover-clocktower.css` |
+| Shared Discover, reader, filtering | `community/discover.js`, `community/discover.css`, `imaginarium/reader.js` |
+| Plus bookshelves | `imaginarium/bookshelf.js`, `imaginarium/bookshelf.css` |
+| Studio | `community/studio.js`, `community/studio-reference.js`, `community/studio.css`, `imaginarium/studio-projects.js`, `imaginarium/studio-cabinet.css`, `imaginarium/studio-reader.css` |
+| Hub / Home / Showcase | `community/hub.js`, `community/hub.css`, `community/home.css`, `community/home-art.css` (embedded artwork), `community/responsive.css` |
+| Challenges / admin planner / marking | `community/challenge.js`, `community/admin-planner.js`, `community/review.js`, `community/legacy-base.css`, `imaginarium/challenge.js` |
+| Author profiles, following and editorial | `community/authors.js`, `community/editorial.js`, `community/spotlight-authors.css`, `community/following.css` |
+| Navigation / shared frame | `community/shared.js`, `community/shell.css`, `imaginarium/shell.js`, `imaginarium/shell.css`, `imaginarium/rooms.css` |
+| Writing workspace / shelf / rail | `imaginarium/workspace.js`, `imaginarium/rail-shelf.js`, `imaginarium/writing-tools.css`, `imaginarium/focus-shelves.css` |
+| Practice | `app/practice-tools.js`, `app/practice-run.js` |
+| Paragraphs | `app/paragraphs.js`, `app/paragraph-data.js` (content, not runtime logic) |
+| Student dashboard / awards | `app/dashboard-profile.js`, `app/dashboard-charts.js`, `app/achievements.js`, `community/chapters-achievements.css` |
+| Account / saves | `app/saving-account.js` |
+| Admin | `app/admin-roster.js`, `app/admin-results.js`, `app/weekly-reports.js` |
+| App document / inline styles | `app/shell-start.html`, `app/shell.css`, `app/shell-main.html`, `app/shell-end.html` |
+
+These are ordered source fragments, not independently loaded ES modules. Some legacy styles and shared globals cross feature boundaries; prefer the most specific mapped file for a targeted change. Avoid moving CSS rules across manifest positions without checking cascade effects. New independent logic should use smaller explicit modules where practical.
+
+Run `node tests/frontend-sources.cjs` after changing an include manifest. Source-reading tests must use `readFrontendSource` instead of reading a manifest directly. The existing release gate includes this assembly test.
+
+## Next structural work
+
+The first extraction keeps public interfaces stable; deeper dependency isolation can be done one subsystem at a time when a real feature warrants it. Do not refactor the database or content banks simply because a file is large. Keep source maps and relevant acceptance checks current.

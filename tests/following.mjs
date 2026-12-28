@@ -1,3 +1,4 @@
+import readFrontendSource from '../backend/frontend-sources.cjs';
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import vm from 'node:vm'
@@ -210,7 +211,7 @@ const legacy=new DatabaseSync(':memory:');legacy.exec("CREATE TABLE students(id 
 console.log('Following: real Studio approval, chapter alerts, access isolation, read state, private feed, instant/digest email, retry deduplication and unfollow passed')
 
 // Exercise the actual client inbox renderer and click-to-chapter workflow without a browser.
-const client=readFileSync(new URL('../backend/community.js',import.meta.url),'utf8')
+const client=readFrontendSource(new URL('../backend/community.js',import.meta.url),'utf8')
 const inbox=client.slice(client.indexOf('let publicationUnread=0;'),client.indexOf('function studentShell(v){'))
 const clickData={unread:2,following:['Ink-F00BA1'],emailAvailable:true,emailMode:'none',items:[{kind:'follower',id:9,created:2,read:false},{kind:'publication',id:9,workId:70,created:1,read:false,author:'Ink-F00BA1',title:'Nightfall',chapter:2,chapterTitle:'The door'}]}
 let opened=null,called=null

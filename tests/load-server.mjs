@@ -1,3 +1,4 @@
+import readFrontendSource from '../backend/frontend-sources.cjs';
 import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
 import {createHash,randomBytes} from 'node:crypto'
@@ -7,7 +8,7 @@ import {nextSundayCutoff} from '../backend/weekly.mjs'
 import {readFileSync} from 'node:fs'
 import {createGradingBank} from '../backend/grading.mjs'
 import progressDelta from '../backend/progress-delta.js'
-const gradingBank=createGradingBank(readFileSync('index.html','utf8'),readFileSync('backend/sets.js','utf8'),readFileSync('backend/set2.js','utf8'))
+const gradingBank=createGradingBank(readFrontendSource('index.html','utf8'),readFileSync('backend/sets.js','utf8'),readFileSync('backend/set2.js','utf8'))
 import {isolatedServer} from './isolated-server.mjs'
 const app=await isolatedServer('load')
 const N=200,BASE=500,states=[],cookies=[],revisions=Array(N).fill(0)

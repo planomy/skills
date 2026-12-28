@@ -1,0 +1,77 @@
+/* Private author following and publication inbox. */
+#publication-notifications{display:grid;gap:15px;max-width:950px;margin:0 auto;min-width:0;color:#17365e}
+.publication-notice-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.publication-notice-head h1,.publication-notice-head h2{margin:0;color:#102e60}
+#publication-notifications h1{font-size:clamp(24px,2.6vw,34px);letter-spacing:-.02em}
+.publication-notice-panel{background:#fff;border:1px solid #d6e3f2;border-radius:14px;padding:16px;min-width:0}
+.publication-notice-panel h2{font-size:18px;margin:0 0 10px;color:#18396c}
+.publication-notice-panel .publication-notice-head h2{margin:0}
+.publication-notice-row{display:flex;align-items:center;gap:12px;width:100%;border:0;border-bottom:1px solid #e2eaf4;box-shadow:none;border-radius:0;padding:12px 7px;background:white;text-align:left;color:#17365e;min-width:0}
+.publication-notice-row:last-child{border-bottom:0}
+.publication-notice-row.unread{background:#f0f6fe}
+.publication-notice-row:hover{background:#eaf3ff}
+.publication-notice-icon{display:grid;place-items:center;flex:0 0 42px;height:42px;background:#376ba7;color:white;border-radius:9px}
+.publication-notice-icon svg{width:24px;height:24px}
+.publication-notice-copy{display:grid;gap:4px;flex:1;min-width:0;overflow-wrap:anywhere}
+.publication-notice-copy strong{font-size:14px;font-weight:700}
+.publication-notice-copy span{font-size:13px;color:#435f85}
+.publication-notice-copy small{font-size:11px;color:#597397}
+.publication-unread-dot{flex:0 0 9px;height:9px;border-radius:50%;background:#d6283c}
+.publication-follow-row{display:flex;justify-content:space-between;gap:12px;align-items:center;border-top:1px solid #e2eaf4;padding:9px 0}
+.publication-follow-row span{min-width:0;overflow-wrap:anywhere;font-weight:650}
+.publication-empty{color:#567292;font-size:13px;margin:10px 0 0;line-height:1.5}
+.publication-email-label{display:block;font-size:13px;font-weight:600;margin:8px 0}
+#publication-email-mode{width:min(100%,340px);padding:8px;color:#17365e;border:1px solid #c9d9eb;border-radius:7px;background:white}
+#dc-root .dc-follow-tabs{display:flex;gap:8px;flex-wrap:wrap}
+#dc-root .dc-follow-tabs button{border-radius:8px;padding:9px 15px;font-weight:650}
+#author-follow-toggle{background:#245eaa;color:#fff;border:1px solid #245eaa;border-radius:8px;white-space:nowrap;font-weight:650;padding:8px 13px}
+#author-follow-toggle[aria-pressed=true]{background:#eaf2fc;color:#1c4d8a;border-color:#ccdcef}
+#author-follow-status:empty{display:none}
+@media(max-width:650px){.publication-notice-panel{padding:12px}.publication-notice-row{gap:8px;padding:10px 4px}.publication-notice-icon{flex-basis:34px;height:34px}.publication-notice-icon svg{width:19px;height:19px}.author-heading{flex-wrap:wrap}}
+
+/* Keep the welcome title readable. */
+.hub-welcome h1{max-width:100%;line-height:1.12}
+
+.follower-notice-icon{background:#2e817d;color:#fff}
+
+/* Studio recovery: quiet, readable controls */
+:is(#studio-root,#desk-writing-tools) .st-recovery{background:#fff;border:1px solid #cad8e8;border-radius:12px;padding:16px;margin:16px 0} :is(#studio-root,#desk-writing-tools) .st-recovery h2{margin:0 0 8px} .st-recovery-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 0;border-bottom:1px solid #dce5ef} .st-recovery-row>div{flex:1;min-width:150px} .st-recovery-row small{display:block;color:#617388;margin-top:4px} .st-recovery-tools{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 16px} .st-version-text{white-space:pre-wrap;overflow-wrap:anywhere;max-height:50vh;overflow:auto;padding:14px;background:#f4f7fb;border-radius:8px;margin:10px 0}
+
+/* Non-modal manuscript download reminder; no badge or animation. */
+#studio-root .st-download-reminder{position:fixed;z-index:30;right:20px;bottom:20px;width:min(390px,calc(100vw - 24px));box-sizing:border-box;background:#fff;color:#102447;border:1px solid #c7d6e8;border-left:4px solid #2d63a6;border-radius:12px;padding:16px;box-shadow:0 5px 24px #10244720}#studio-root .st-download-reminder b{font-size:1rem}#studio-root .st-download-reminder p{margin:6px 0 12px;font-size:.9rem;line-height:1.4;color:#405a7d}#studio-root .st-reminder-actions{display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap}#studio-root .st-reminder-actions button{font-size:.9rem;padding:8px 12px} @media(max-width:600px){#studio-root .st-download-reminder{bottom:12px;right:12px}}
+
+/* Bookshelf and author appreciation use the existing restrained bobblab palette. */
+#dc-root .dc-book-wrap{display:flex;flex-direction:column;min-width:0;gap:7px}
+#dc-root .dc-book-wrap .dc-book{width:100%;flex:1}
+#dc-root .dc-card-actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+#dc-root .dc-card-actions button{font-size:12px;padding:7px 9px;border-radius:8px;white-space:normal;line-height:1.3}
+#dc-root .dc-save-book{flex:1;background:#fff;color:#24599c}
+#dc-root .dc-save-book[aria-pressed=true]{background:#e8f1fc;color:#24599c;border-color:#a9c6e9}
+#dc-root .dc-remove-book{color:#6c7890;background:transparent}
+#dc-root .dc-reader-tools{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 0}
+#dc-root .dc-reading-note{font-size:12px;color:#28639c;font-weight:650}
+#dc-root .dc-empty{background:#fff;border:1px solid #dce5f1;border-radius:12px;padding:20px}
+#studio-root .st-author-activity{border:1px solid #d8e4f1;background:#fff;border-radius:16px;padding:18px 22px}
+#studio-root .st-author-activity h2{font-size:20px;margin:0 0 12px}
+#studio-root .st-author-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:10px}
+#studio-root .st-author-stats>div{display:flex;flex-direction:column;gap:4px;min-width:0;border-radius:10px;background:#f0f5fd;padding:12px 14px}
+#studio-root .st-author-stats strong{font-size:clamp(24px,4vw,36px);line-height:1.1;color:#164886}
+#studio-root .st-author-stats span{font-size:13px;font-weight:650;color:#425b7e}
+#studio-root .st-author-activity small{color:#57718e;font-size:12px}
+#studio-root .st-reader-appreciation{border-top:1px solid #e4eaf3;margin-top:12px;padding-top:12px}
+#studio-root .st-reader-appreciation summary{font-weight:650;cursor:pointer;color:#24599c}
+#studio-root .st-reader-reactions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+#studio-root .st-reader-reactions span{background:#eff5fb;padding:8px 10px;border-radius:8px;font-size:13px}
+#studio-root .st-reader-message{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #ecf1f7;font-size:14px}
+@media(max-width:600px){#studio-root .st-author-activity{padding:14px}#studio-root .st-author-stats{gap:6px}#studio-root .st-author-stats>div{padding:10px 8px}#studio-root .st-author-stats span{font-size:12px}#dc-root .dc-card-actions button{font-size:11px;padding:6px}}
+
+/* Pen names are a separate moderation task from the author questionnaire. */
+.pen-name-panel{margin:12px 0 18px;padding:12px 15px;background:#f2f6fc;border:1px solid #d7e3f3;border-radius:12px}
+.pen-name-panel summary{cursor:pointer;font-weight:700;color:#194d94}
+.pen-name-panel p{margin:8px 0}
+.pen-name-panel form{display:grid;gap:8px;margin:10px 0}
+.pen-name-panel input:not([type=checkbox]){width:100%;min-width:0;box-sizing:border-box;font:inherit;padding:10px;border:1px solid #c4d5ec;border-radius:9px;background:white;color:#183454}
+.pen-name-panel form button{justify-self:start}
+.pen-name-panel small{color:#526982}
+.pen-name-panel #pen-name-message:empty{display:none}
+

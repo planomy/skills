@@ -1,0 +1,53 @@
+/* Six collectible retreats: full artwork previews with earned milestone details. */
+body.desk-enabled dialog:has(.desk-room-grid){width:min(930px,94vw);max-width:none;max-height:calc(100dvh - 48px);overflow:auto;text-align:left}
+body.desk-enabled .desk-room-panel{display:grid;gap:12px}
+body.desk-enabled .desk-room-summary{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;color:#294763;font-size:13px}
+body.desk-enabled .desk-room-summary span{color:#5c6870}
+body.desk-enabled .desk-room-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+body.desk-enabled .desk-room-card{grid-template-rows:auto auto auto 1fr auto auto;gap:5px;padding:8px;align-items:start}
+body.desk-enabled .desk-room-card.unlocked{border-color:#c6a55f;background:#fff9ed}
+body.desk-enabled .desk-room-card.locked{background:#f1f2f1;border-color:#c6cdd0}
+body.desk-enabled .desk-room-art{position:relative;overflow:hidden;border-radius:6px}
+body.desk-enabled .desk-room-art img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;max-height:none}
+body.desk-enabled .desk-room-card.locked img{filter:brightness(.75) saturate(.8)}
+body.desk-enabled .desk-room-state{position:absolute;bottom:7px;left:7px;padding:4px 8px;border-radius:12px;background:#071c2cdb;color:#fff;font-size:11px;font-weight:650}
+body.desk-enabled .desk-room-card.unlocked .desk-room-state{background:#f4d995;color:#293c3f}
+body.desk-enabled .desk-room-card h3{font-size:19px;line-height:1.1;color:#18374c}
+body.desk-enabled .desk-room-card .desk-room-achievement{font-weight:700;color:#866022}
+body.desk-enabled .desk-room-progress{height:5px;border-radius:5px;background:#d8dfe1;overflow:hidden;align-self:end}
+body.desk-enabled .desk-room-progress span{display:block;height:100%;background:#b58b3f;border-radius:5px}
+body.desk-enabled .desk-room-card button{grid-row:6;width:100%;align-self:end}
+body.desk-enabled .desk-room-card.locked button{background:#e1e6e7;color:#677780;border:1px solid #c9d1d5;opacity:1}
+@media(max-width:700px){body.desk-enabled .desk-room-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){body.desk-enabled .desk-room-grid{grid-template-columns:1fr}}
+@media(min-width:1440px){body.desk-enabled .desk-books{--desk-gap:8px}}
+
+/* The placeholders already identify these fields; retain their accessible
+   labels, and leave the live word counter visible on the writing desk. */
+body.student-shell.desk-enabled #studio-root .st-paper label[for="st-title"],
+body.student-shell.desk-enabled #studio-root .st-writing-label{
+ position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0
+}
+
+/* Keep the command bar outside the scrolling surface, whether reading,
+   discovering, practising or editing an avatar. The desktop writing desk
+   already has independently scrolling manuscript and rail panes. */
+body.student-shell.desk-enabled:not(.desk-writing-view):not(.desk-focus){
+ height:100dvh;min-height:0;overflow:hidden;align-content:stretch;
+ grid-template-rows:auto minmax(0,1fr);grid-template-areas:"head head" "main main"
+}
+body.student-shell.desk-enabled:not(.desk-writing-view):not(.desk-focus)>main{
+ min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scroll-padding-top:8px
+}
+body.student-shell.desk-enabled[data-desk-view="discover"] .desk-reader-toolbar{
+ position:sticky;top:0;z-index:4;padding:5px 0;background:#fff7e9
+}
+/* A compact display needs to stack the writing surface, rail and bookshelf:
+   preserve page scrolling there while anchoring the header above the stack. */
+@media(max-width:999px),(max-height:699px){
+ body.student-shell.desk-enabled.desk-writing-view:not(.desk-focus)>header{
+  position:sticky;top:0;z-index:20;align-self:start;background:var(--desk-glass);
+  border-radius:10px;padding:5px;backdrop-filter:blur(8px)
+ }
+}
+

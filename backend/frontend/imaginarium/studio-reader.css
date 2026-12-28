@@ -1,0 +1,37 @@
+/* My Studio is an independent, scannable library, not a substitute for the shelf. */
+body.desk-enabled dialog:has(.desk-project-panel),body.desk-enabled dialog:has(.desk-notification-panel){width:min(850px,92vw);max-width:none;max-height:calc(100dvh - 150px);overflow:auto;text-align:left}
+body.desk-enabled .desk-project-panel{display:grid;gap:13px;min-width:0}
+body.desk-enabled .desk-project-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+body.desk-enabled .desk-project-panel .desk-project-controls{gap:5px;flex-wrap:wrap;overflow:visible}
+body.desk-enabled .desk-project-panel .desk-project-controls button{color:#264461;border-color:#d3dce5;padding:7px 11px;border-radius:20px;font-size:12px}
+body.desk-enabled .desk-project-panel .desk-project-controls button[aria-pressed=true]{background:#123857;color:#fff}
+body.desk-enabled .desk-project-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+body.desk-enabled .desk-project-card{display:flex;align-items:center;gap:11px;min-width:0;text-align:left;background:#fffaf1;border:1px solid #d9cfbd;padding:9px;border-radius:9px;color:#17344d}
+body.desk-enabled .desk-project-card:hover,body.desk-enabled .desk-project-card.current{background:#edf6fb;border-color:#91b2cb}
+body.desk-enabled .desk-project-card .dc-cover{flex:0 0 64px;width:64px;height:83px;min-height:0;max-height:83px;aspect-ratio:4/5;overflow:hidden;border-radius:3px;box-shadow:1px 3px 6px #0003}
+body.desk-enabled .desk-project-card .dc-cover img{width:100%;height:100%;object-fit:cover}
+body.desk-enabled .desk-project-card .dc-cover-title{font-size:8px}
+body.desk-enabled .desk-project-card .dc-cover-author{font-size:6px}
+body.desk-enabled .desk-project-card .dc-cover-symbol{font-size:16px}
+body.desk-enabled .desk-project-info{display:grid;gap:5px;min-width:0;overflow-wrap:anywhere;justify-items:start}
+body.desk-enabled .desk-project-info strong{font-size:14px}
+body.desk-enabled .desk-project-info small{font-size:11px;color:#52677a}
+body.desk-enabled .desk-project-status{font-size:10px;background:#ffe7b1;color:#263b4a;border-radius:5px;padding:3px 6px}
+body.desk-enabled .desk-project-status.desk-book-published{background:#cbebc8}
+body.desk-enabled .desk-project-status.desk-book-pending{background:#d8ddff}
+body.desk-enabled .desk-streak-large{display:flex;gap:10px;align-items:center;font:26px Georgia,serif;color:#98661c}
+body.desk-enabled .desk-streak-large svg{width:32px;height:32px}
+
+/* Story controls belong to the reader, separate from chapter navigation. */
+body.desk-enabled .desk-reader-toolbar{display:flex;align-items:center;gap:9px;justify-content:space-between;min-width:0}
+body.desk-enabled .desk-reader-toolbar .dc-back{margin:0}
+body.desk-enabled .desk-reader-arrows{display:flex;align-items:center;gap:9px;margin-left:auto}
+body.desk-enabled .desk-reader-arrows button,body.desk-enabled .desk-reader-close,body.desk-enabled dialog:has(.desk-notification-panel) .cw-close button{display:grid;place-items:center;width:34px;height:34px;padding:0;font:25px/1 system-ui,sans-serif;border-radius:50%}
+body.desk-enabled .desk-reader-arrows span{font-size:12px;white-space:nowrap}
+body.desk-enabled .desk-reader-close{margin-left:3px}
+@media(max-width:650px){
+ body.desk-enabled .desk-project-grid{grid-template-columns:1fr}
+ body.desk-enabled .desk-reader-toolbar{gap:5px}
+ body.desk-enabled .desk-reader-toolbar>button:first-child{font-size:11px;padding:6px}
+}
+

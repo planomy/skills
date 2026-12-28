@@ -1,0 +1,101 @@
+/* Leave the header and desk visible around collection pop-ups. */
+body.desk-enabled dialog:has(.desk-achievement-panel){width:min(1000px,90vw);max-width:none;max-height:calc(100dvh - 170px);overflow:auto;text-align:left}
+
+/* One horizontal command bar on desktop, with a natural wrap on small screens. */
+body.student-shell.desk-enabled{
+ grid-template-rows:auto minmax(0,1fr) auto;
+ grid-template-areas:"head head" "main main" "shelf shelf";
+}
+body.student-shell.desk-enabled.desk-writing-view{grid-template-areas:"head head" "main rail" "shelf shelf"}
+body.student-shell.desk-enabled #student-shell-nav{display:none!important}
+body.student-shell.desk-enabled>header{flex-wrap:nowrap;gap:clamp(7px,.8vw,18px);min-width:0}
+body.desk-enabled .desk-logo{flex:0 0 auto;width:clamp(128px,14vw,238px)}
+body.desk-enabled .desk-logo img{max-height:7.8vh}
+body.desk-enabled #desk-room-button{flex:0 0 auto;padding:8px 10px}
+body.desk-enabled .desk-nav-slot{flex:1;min-width:0}
+body.desk-enabled .desk-nav-slot .desk-nav{display:flex;align-items:stretch;gap:3px;width:100%;max-width:690px;margin:auto;padding:3px;border-radius:40px;position:relative;overflow:visible}
+body.desk-enabled .desk-nav-slot .desk-menu summary{padding:5px 7px;font-size:clamp(12px,1.1vw,16px);min-height:36px}
+body.desk-enabled .desk-account{flex:0 0 auto;gap:clamp(3px,.55vw,9px);padding:5px 7px}
+body.desk-enabled .desk-streak-icon{gap:2px;width:auto;min-width:32px}
+body.desk-enabled .desk-streak-icon small{font:700 11px/1 system-ui,sans-serif;color:var(--desk-gold)}
+body.student-shell.desk-enabled.desk-writing-view>main{margin-top:6px}
+body.desk-enabled #desk-rail{margin-top:6px}
+@media(min-width:1000px) and (min-height:700px){
+ body.student-shell.desk-enabled.desk-writing-view #studio-root:has(.st-layout){display:flex;flex-direction:column;min-height:100%;height:100%}
+ body.student-shell.desk-enabled.desk-writing-view #studio-root .st-layout{flex:1;min-height:210px}
+ body.student-shell.desk-enabled.desk-writing-view #studio-root .st-paper{display:flex;flex-direction:column;min-height:100%;height:100%}
+ body.student-shell.desk-enabled.desk-writing-view #studio-root #st-body{flex:1;min-height:150px;height:auto}
+}
+@media(max-width:1300px){
+ body.desk-enabled #desk-room-button small,body.desk-enabled .desk-account .save-status{display:none}
+}
+@media(max-width:999px),(max-height:699px){
+ body.student-shell.desk-enabled.desk-writing-view{grid-template-rows:auto auto auto auto;grid-template-areas:"head head" "main main" "rail rail" "shelf shelf"}
+ body.desk-enabled #desk-rail{margin-top:0}
+ body.student-shell.desk-enabled.desk-writing-view>main{margin-top:0}
+}
+@media(max-width:850px){
+ body.student-shell.desk-enabled>header{flex-wrap:wrap}
+ body.desk-enabled .desk-nav-slot{order:3;flex:1 0 100%}
+ body.desk-enabled .desk-nav-slot .desk-nav{max-width:650px}
+ body.desk-enabled .desk-account{margin-left:auto}
+}
+@media(max-width:600px){
+ body.desk-enabled .desk-logo{width:clamp(105px,26vw,130px)}
+ body.desk-enabled #desk-room-button{padding:6px}
+ body.desk-enabled #desk-room-button span{display:none}
+ body.desk-enabled .desk-account{gap:2px;padding:3px}
+ body.desk-enabled .desk-account-icon{width:28px;height:28px}
+ body.desk-enabled .desk-streak-icon{width:auto;min-width:28px}
+}
+body.student-shell.desk-enabled.desk-focus,body.student-shell.desk-enabled.desk-writing-view.desk-focus{grid-template-rows:minmax(0,1fr);grid-template-areas:"main main"}
+body.student-shell.desk-enabled.desk-writing-view.desk-focus>main{margin:0 auto}
+
+/* Writing tools float from the manuscript toolbar, never over the news rail. */
+body.desk-enabled #desk-rail{overflow:auto}
+body.desk-enabled .desk-editor-controls{display:flex;align-items:center;margin-left:auto;gap:6px;flex-shrink:0}
+body.desk-enabled #studio-root .desk-editor-controls .desk-focus-button{margin-left:0}
+body.desk-enabled #studio-root #desk-tools-trigger{background:#fff9ee;border:1px solid #c9b99e;color:#193859}
+body.desk-enabled #studio-root #desk-tools-trigger[aria-expanded=true]{background:#193859;border-color:#193859;color:#fff9ee}
+body.desk-enabled #desk-writing-tools{position:fixed;inset:auto;z-index:50;margin:0;width:min(365px,calc(100vw - 24px));max-width:none;padding:0;min-width:0;border:1px solid #b9ab92;border-radius:12px;background:#fbf4e8;color:#1b3858;box-shadow:0 12px 40px #0007;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+body.desk-enabled #desk-writing-tools[popover]:not(:popover-open){display:none}
+body.desk-enabled #desk-writing-tools[hidden]{display:none!important}
+body.desk-enabled #desk-writing-tools:popover-open{display:block}
+body.desk-enabled #desk-writing-tools:not([popover]):not([hidden]){display:block}
+body.desk-enabled #desk-writing-tools .desk-tools-heading{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:10px 12px;background:#17344d;color:#fff8e8}
+body.desk-enabled #desk-writing-tools .desk-tools-heading button{font:22px/1 system-ui,sans-serif;border:0;background:#ffffff19;color:#fff8e8;padding:3px 7px;border-radius:6px}
+body.desk-enabled #desk-writing-tools .desk-tools-content{padding:13px;background:#fbf4e8;color:#1b3858}
+body.desk-enabled #desk-writing-tools .desk-tools-content label{display:block;margin:0 0 4px;font-size:12px;font-weight:650}
+body.desk-enabled #desk-writing-tools .desk-tools-content select{width:100%;margin-bottom:9px}
+body.desk-enabled #desk-writing-tools .st-sidebar{display:grid;gap:8px;position:static;margin:0;padding:0;max-width:none;width:100%;background:transparent;border:0;box-shadow:none;color:#193859;overflow:visible}
+body.desk-enabled #desk-writing-tools .st-recovery-tools,body.desk-enabled #desk-writing-tools .st-actions{display:flex;flex-wrap:wrap;gap:5px;margin:9px 0 0;padding:0}
+body.desk-enabled #desk-writing-tools .st-recovery-tools button,body.desk-enabled #desk-writing-tools .st-actions button{font-size:11px;padding:7px}
+body.desk-enabled #desk-writing-tools .st-cover-body #st-cover-preview{max-width:150px}
+body.desk-enabled #desk-writing-tools .desk-tools-content button:hover{background:#e6edf5;color:#153b68}
+body.desk-enabled.desk-challenge-open #desk-writing-tools{display:none}
+
+/* Each badge goal is a small, actionable completion tile. */
+body.desk-enabled .desk-goal-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:5px}
+body.desk-enabled #desk-rail .desk-goal-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-width:0;min-height:76px;padding:7px 3px;border:1px solid #8c9aa880;border-radius:15px;background:transparent;color:#aab8c4;box-shadow:none;text-align:center}
+body.desk-enabled #desk-rail .desk-goal-tile .desk-goal-check{font:700 16px/1 system-ui,sans-serif;color:#9caab7}
+body.desk-enabled #desk-rail .desk-goal-tile .desk-goal-label{font:650 clamp(10px,.82vw,13px)/1.2 system-ui,sans-serif;overflow-wrap:anywhere}
+body.desk-enabled #desk-rail .desk-goal-tile small{font:650 10px/1.1 system-ui,sans-serif;color:inherit}
+body.desk-enabled #desk-rail .desk-goal-tile.earned{background:linear-gradient(155deg,#fff2c8,#edc26f);border-color:#ffe5a3;color:#1e3241;box-shadow:0 2px 9px #e7b65b26}
+body.desk-enabled #desk-rail .desk-goal-tile.earned .desk-goal-check{color:#1c6b4c}
+body.desk-enabled #desk-rail .desk-goal-tile:not(.earned):hover{background:#ffffff12;border-color:#d3dde6;color:#fff8e8}
+body.desk-enabled #desk-rail .desk-goal-tile.earned:hover{background:#ffe8b0;color:#1e3241}
+body.desk-enabled #desk-rail .desk-badge-section{border-bottom:0}
+@media(max-width:649px){body.desk-enabled .desk-goal-tiles{gap:6px}body.desk-enabled #desk-rail .desk-goal-tile .desk-goal-label{font-size:12px}}
+
+/* A continuous horizontal track with a stable footprint and no opacity flash. */
+body.desk-enabled .desk-books{display:block;flex:1;overflow:hidden;min-width:0;--desk-gap:clamp(4px,1.05vw,13px)}
+body.desk-enabled .desk-book-track{display:flex;align-items:center;gap:var(--desk-gap);width:100%;height:100%;will-change:transform}
+body.desk-enabled .desk-book-slot{flex:0 0 calc((100% - (var(--desk-count) - 1)*var(--desk-gap))/var(--desk-count));min-width:0;height:100%;display:grid;place-items:center}
+body.desk-enabled .desk-books .desk-book{max-width:112px}
+body.desk-enabled .desk-shelf-title{flex-basis:clamp(120px,11vw,165px)}
+body.desk-enabled .desk-shelf-title h2{line-height:1.15}
+@media(max-width:649px){
+ body.desk-enabled #desk-shelf{height:180px;min-height:180px}
+ body.desk-enabled .desk-shelf-title{flex-basis:auto}
+}
+

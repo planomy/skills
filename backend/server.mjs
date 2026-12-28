@@ -1,3 +1,4 @@
+import readFrontendSource from './frontend-sources.cjs';
 import http from 'node:http'
 import {isIP} from 'node:net'
 import {createPublicAssets} from './public-assets.mjs'
@@ -172,10 +173,10 @@ const sets=readFileSync('backend/sets.js','utf8')
 const secondSets=readFileSync('backend/set2.js','utf8')
 const customMailScript=readFileSync('backend/custom-mail.js','utf8')
 const avatarAssets=new Map([['/backend/avatar-options.js','application/javascript'],['/backend/avatar.js','application/javascript'],['/backend/avatar.css','text/css']].map(([path,type])=>[path,{type,body:readFileSync(path.slice(1),'utf8')}]))
-const communityScript=readFileSync('backend/community.js','utf8'),communityStyle=readFileSync('backend/community.css','utf8')
+const communityScript=readFrontendSource('backend/community.js','utf8'),communityStyle=readFrontendSource('backend/community.css','utf8')
 const questionOffset=id=>id>=2000000?2000000:1000000
 const questionSet=id=>id>=2000000?2:1
-const app=readFileSync('index.html','utf8'),progressDeltaScript=readFileSync('backend/progress-delta.js','utf8')
+const app=readFrontendSource('index.html','utf8'),progressDeltaScript=readFileSync('backend/progress-delta.js','utf8')
 const publicAssets=createPublicAssets({
  '/backend/sets.js':{type:'application/javascript',body:sets},
  '/backend/set2.js':{type:'application/javascript',body:secondSets},
@@ -184,8 +185,8 @@ const publicAssets=createPublicAssets({
  '/backend/custom-mail.js':{type:'application/javascript',body:customMailScript},
  '/backend/landing.js':{type:'application/javascript',body:landingScript},
  '/backend/progress-delta.js':{type:'application/javascript',body:progressDeltaScript},
- '/backend/desk.js':{type:'application/javascript',body:readFileSync('backend/desk.js','utf8')},
- '/backend/desk.css':{type:'text/css',body:readFileSync('backend/desk.css','utf8')},
+ '/backend/desk.js':{type:'application/javascript',body:readFrontendSource('backend/desk.js','utf8')},
+ '/backend/desk.css':{type:'text/css',body:readFrontendSource('backend/desk.css','utf8')},
  ...Object.fromEntries(avatarAssets)
 })
 const applicationPage=publicAssets.versionPage(app),publicLandingPage=publicAssets.versionPage(landingPage)

@@ -1,3 +1,4 @@
+const readFrontendSource=require('../backend/frontend-sources.cjs');
 const assert=require('node:assert/strict')
 const vm=require('node:vm')
 const fs=require('node:fs')
@@ -5,7 +6,7 @@ const saved=new Map()
 const storage={getItem:k=>saved.get(k)||null,setItem:(k,v)=>saved.set(k,v)}
 const body={dataset:{},classList:{add(){},remove(){},toggle(){},contains(){return false}}}
 const context=vm.createContext({live:{uid:1,admin:false},location:{search:'?desk=1'},URLSearchParams,sessionStorage:storage,localStorage:storage,document:{body,addEventListener(){},getElementById(){return null},querySelector(){return null}},levels:{0:{rounds:{0:{count:4},1:{count:5}},paragraphs:{a:{locked:[true,true]},b:{locked:[true,false]}}},1:{rounds:{0:{count:1}},paragraphs:{a:{locked:[true]},b:{locked:[true,true]},c:{locked:[false,true]},d:{locked:[true]}}}}})
-vm.runInContext(fs.readFileSync('backend/desk.js','utf8'),context)
+vm.runInContext(readFrontendSource('backend/desk.js','utf8'),context)
 const run=s=>vm.runInContext(s,context)
 assert.equal(run('deskEnabled()'),true)
 assert.deepEqual(Array.from(run('deskProgress()')),[0,10,4,0,0,0])

@@ -1,10 +1,11 @@
+import readFrontendSource from '../backend/frontend-sources.cjs';
 import assert from 'node:assert/strict'
 import vm from 'node:vm'
 import fs from 'node:fs'
 const calls=[]
 const ctx=vm.createContext({page:8,live:{admin:true},teacherView(){},window:{scrollY:140,scrollTo(x,y){ctx.lastScroll=y}},alert:msg=>{throw Error(msg)},escapeStop:String,btn:(label,action)=>label+' '+action,console})
 ctx.request=async(path,b)=>{assert.equal(path,'community');calls.push(b);return b.action==='admin'?ctx.info:ctx.review}
-vm.runInContext(fs.readFileSync(new URL('../backend/community.js',import.meta.url),'utf8'),ctx)
+vm.runInContext(readFrontendSource(new URL('../backend/community.js',import.meta.url),'utf8'),ctx)
 const current={id:1,release:10,close:30,data:{published:true},submissions:0},past={id:2,release:0,close:10,data:{published:true},submissions:3},future={id:3,release:30,close:50,data:{published:true},submissions:0},draft={id:4,release:12,close:30,data:{published:false},submissions:1}
 const run=code=>vm.runInContext(code,ctx)
 const target=(at,tasks)=>run('cwHubReviewTarget('+JSON.stringify({at,tasks})+')')?.id
@@ -13,7 +14,7 @@ ctx.info={at:20,tasks:[past,current,future,draft],terms:[],posts:[]};ctx.review=
 await run('cwLoadSubmissions()');assert.equal(run('cw.review.challenge.id'),1);assert.equal(calls[1].action,'submissions');assert.equal(calls[1].id,1);assert(run('cwSubmissionsView()').includes('Current · 0 submissions'));assert(run('cwSubmissionsView()').includes('Select challenge'));assert(!run('cwSubmissionsView()').includes('← Hub'))
 ctx.review={challenge:{id:2,data:{title:'Past'}},rows:[]};await run('cwOpenReview(2)');assert.equal(calls.at(-1).id,2);assert(run('cwSubmissionsView()').includes('Past · 0 submissions'))
 ctx.info={at:5,tasks:[future],terms:[],posts:[]};await run('cwLoadSubmissions()');assert(run('cwSubmissionsView()').includes('No weekly challenge submissions yet'))
-const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8')
+const html=readFrontendSource(new URL('../index.html',import.meta.url),'utf8')
 assert(html.includes("live?.admin&&live.owner?[0,1,2,3,7,8,6,9,10,4]"));assert(html.includes('engagementView,cwAdminHub,cwSubmissionsView,classGroupsView,teacherAccountsView][page]'));assert(html.includes("'Home Setup','Submissions'"));assert(html.includes("btn('Skill activities'"));assert(html.includes("btn('Paragraph activities'"))
 ctx.info={at:20,posts:[],terms:[{id:10,label:'Term 1',start:10,weeks:2}],tasks:[{...current,term:10,slot:0,data:{...current.data,title:'Haunted building',genre:'Narrative',skills:[1]},locked:false}]}
 ctx.page=7;await run('cwAdminLoad()');const hub=run('cwAdminHub()');assert(hub.indexOf('Announcements')<hub.indexOf('Weekly Challenges'));assert(hub.includes('Haunted building'));assert(hub.includes('cwTermNew()'));assert(hub.includes('cwAddChallenge()'));assert(!hub.includes('cwOpenReview('));assert(!hub.includes('Review submissions'));assert(hub.includes('cwDeleteSelected()'));assert(hub.includes('cwTaskEdit(0)'))

@@ -1,10 +1,11 @@
+import readFrontendSource from '../backend/frontend-sources.cjs';
 import assert from 'node:assert/strict'
 import vm from 'node:vm'
 import fs from 'node:fs'
 import {DatabaseSync} from 'node:sqlite'
 import {createCommunity} from '../backend/community.mjs'
 const ctx=vm.createContext({escapeStop:String,console,localStorage:{getItem:()=>null},live:{uid:1},mode:'challenge'})
-vm.runInContext(fs.readFileSync(new URL('../backend/community.js',import.meta.url),'utf8'),ctx)
+vm.runInContext(readFrontendSource(new URL('../backend/community.js',import.meta.url),'utf8'),ctx)
 const run=code=>vm.runInContext(code,ctx)
 const words=n=>Array.from({length:n},(_,i)=>'word'+i).join(' ')
 const spec={min:80,max:120,skills:[0]}

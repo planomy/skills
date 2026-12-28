@@ -1,9 +1,10 @@
+import readFrontendSource from '../backend/frontend-sources.cjs';
 import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
 import {createHash,randomBytes} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {createGradingBank} from '../backend/grading.mjs'
-const gradingBank=createGradingBank(readFileSync('index.html','utf8'),readFileSync('backend/sets.js','utf8'),readFileSync('backend/set2.js','utf8'))
+const gradingBank=createGradingBank(readFrontendSource('index.html','utf8'),readFileSync('backend/sets.js','utf8'),readFileSync('backend/set2.js','utf8'))
 import {isolatedServer} from './isolated-server.mjs'
 const app=await isolatedServer('accounts')
 const {post,origin,dbPath}=app

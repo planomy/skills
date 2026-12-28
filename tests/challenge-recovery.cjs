@@ -1,5 +1,6 @@
+const readFrontendSource=require('../backend/frontend-sources.cjs');
 const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs')
-const source=fs.readFileSync('backend/community.js','utf8')
+const source=readFrontendSource('backend/community.js','utf8')
 const context=vm.createContext({live:{uid:1},cw:{drafts:new Map(),selected:0},clearTimeout(){},cwRefreshEditor(){},alert(){},confirm:()=>false})
 const storage=new Map()
 context.localStorage={setItem(k,v){storage.set(k,v)},getItem(k){return storage.get(k)||null},removeItem(k){storage.delete(k)}}
