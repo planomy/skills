@@ -96,7 +96,7 @@ function deskShowRooms(){
 async function deskSetEnabled(on){
  if(!live||live.admin)return;
  if(!on&&!await deskLeave())return;
- deskDismissMatching('.desk-project-panel');
+ deskDismissMatching('.desk-project-panel,.desk-manage-panel');
  deskOn=!!on;try{sessionStorage.setItem('scribblab-desk-preview',on?'1':'0')}catch{}
  // Rendering the current state does not discard a draft or submit anything.
  if(!on){deskReaderQueue=null;openHub()}
@@ -117,39 +117,44 @@ function deskShell(v,points,first,notices){
  const side=document.getElementById('student-shell-nav'),key=['home','play','paragraph','paragraphs'].includes(v)?'Practise':v==='discover'?'Read':'Write';
  document.body.classList.add('desk-enabled');
  const portrait=live.avatar?avatarCanvas(live.avatar,'',192):cwE(ssInitials(live.name));
- document.querySelector('header').innerHTML='<button type=button class=desk-logo aria-label="Home" onclick="ssNavigate(\'hub\')"><img class=brand-wordmark src="/assets/bobblab-brand-v1.png" alt="bobblab — Imaginations running wild."></button><button id=desk-room-button type=button onclick="deskShowRooms()" title="My rooms"></button><div class=desk-nav-slot></div><div class=desk-account><span id=save-status class=save-status role=status aria-live=polite></span>'+deskNewsButton()+'<button class=desk-account-icon type=button aria-label="My Achievements" title="My Achievements" onclick="ssNavigate(\'achievements\')">'+ssIcon('achievements')+'</button><button class="desk-account-icon desk-streak-icon" type=button id=desk-streak-icon aria-label="Writing streak" title="Writing streak" onclick="deskShowStreak()">'+rewardIcon('flame')+'<small>'+Number(cw.data?.progress?.streak||0)+'</small></button><button class=desk-account-icon data-publication-nav aria-label="Notifications" title="Notifications" onclick="ssNavigate(\'notifications\')">'+ssMenuIcon('notifications')+(publicationUnread?'<span class=ss-notice-count>'+publicationUnread+'</span>':'')+'</button><div class=desk-name><strong>'+cwE(first)+'</strong><small>★ '+points.toLocaleString('en-AU')+' points</small></div><details class=desk-profile><summary aria-label="My account"><span class=ss-profile-avatar>'+portrait+'</span></summary><div class=desk-dropdown><button onclick="ssNavigate(\'avatar\')">My Avatar</button><button onclick="deskShowRooms()">My rooms</button><button onclick="deskNews()">Announcements and events</button><button onclick="deskSetEnabled(false)">Classic layout</button><button onclick="logout()">Log out</button></div></details></div>';
+ document.querySelector('header').innerHTML='<button type=button class=desk-logo aria-label="Home" onclick="ssNavigate(\'hub\')"><img class=brand-wordmark src="/assets/bobblab-brand-v1.png" alt="bobblab — Imaginations running wild."></button><button id=desk-room-button type=button onclick="deskShowRooms()" title="My rooms"></button><div class=desk-nav-slot></div><div class=desk-account><span id=save-status class=save-status role=status aria-live=polite></span>'+deskNewsButton()+'<button class=desk-account-icon type=button aria-label="My Achievements" title="My Achievements" onclick="ssNavigate(\'achievements\')">'+ssIcon('achievements')+'</button><button class="desk-account-icon desk-streak-icon" type=button id=desk-streak-icon aria-label="Writing streak" title="Writing streak" onclick="deskShowStreak()">'+rewardIcon('flame')+'<small>'+Number(cw.data?.progress?.streak||0)+'</small></button>'+deskAuthorButton()+'<button class=desk-account-icon data-publication-nav aria-label="Notifications" title="Notifications" onclick="ssNavigate(\'notifications\')">'+ssMenuIcon('notifications')+(publicationUnread?'<span class=ss-notice-count>'+publicationUnread+'</span>':'')+'</button><div class=desk-name><strong>'+cwE(first)+'</strong><small>★ '+points.toLocaleString('en-AU')+' points</small></div><details class=desk-profile name=desk-header-menu><summary aria-label="My account"><span class=ss-profile-avatar>'+portrait+'</span></summary><div class=desk-dropdown><button onclick="ssNavigate(\'avatar\')">My Avatar</button><button onclick="deskShowRooms()">My rooms</button><button onclick="deskNews()">Announcements and events</button><button onclick="deskSetEnabled(false)">Classic layout</button><button onclick="logout()">Log out</button></div></details></div>';
  const groups=[['Write','challenge',[['Imaginarium','hub'],['My Studio','studio'],['Weekly Challenge'+(notices?' ('+notices+')':''),'challenge']]],['Read','book',[['Discover','discover'],['My Bookshelf','bookshelf']]],['Practise','skills',[['Skills','skills'],['Paragraphs','paragraphs']]]];
  side.dataset.signature='';
  side.innerHTML='';side.hidden=true;
- document.querySelector('.desk-nav-slot').innerHTML='<nav class=desk-nav aria-label="Student menu">'+groups.map(([name,icon,items])=>'<details class="desk-menu'+(name===key?' is-active':'')+'"><summary>'+ssIcon(icon)+' '+name+' <span aria-hidden=true>⌄</span></summary><div class=desk-dropdown>'+items.map(([label,destination])=>'<button type=button onclick="ssNavigate(\''+destination+'\')">'+cwE(label)+'</button>').join('')+'</div></details>').join('')+'</nav>';
+ document.querySelector('.desk-nav-slot').innerHTML='<nav class=desk-nav aria-label="Student menu">'+groups.map(([name,icon,items])=>'<details class="desk-menu'+(name===key?' is-active':'')+'" name=desk-header-menu><summary>'+ssIcon(icon)+' '+name+' <span aria-hidden=true>⌄</span></summary><div class=desk-dropdown>'+items.map(([label,destination])=>'<button type=button onclick="ssNavigate(\''+destination+'\')">'+cwE(label)+'</button>').join('')+'</div></details>').join('')+'</nav>';
  deskBindHoverMenus(document.querySelector('.desk-nav-slot .desk-nav'));
  deskApplyRoom()
 }
 function deskBindHoverMenus(nav){
  if(!nav)return;
  const menus=[...nav.querySelectorAll('.desk-menu')];
- const openMenu=menu=>{menus.forEach(other=>{if(other!==menu)other.open=false});menu.open=true};
+ const group=[...(nav.closest?.('header')||nav).querySelectorAll('.desk-menu,.desk-profile,.desk-author-activity')];
+ const closeOthers=menu=>group.forEach(other=>{if(other!==menu)other.open=false});
+ const openMenu=menu=>{closeOthers(menu);menu.open=true};
  for(const menu of menus){
   const summary=menu.querySelector('summary');
   let mouseInside=false;
-  menu.addEventListener('pointerenter',e=>{
+  // Only the actual header tab can activate hover; the overlapping dropdown
+  // must never open a neighbouring tab while the pointer is moving across it.
+  summary.addEventListener('pointerenter',e=>{
    if(e.pointerType!=='mouse')return;
    mouseInside=true;openMenu(menu)
   });
   menu.addEventListener('pointerleave',e=>{
    if(e.pointerType!=='mouse')return;
    mouseInside=false;
-   // Keep a keyboard-focused menu usable if a mouse happens to pass over it.
    if(!menu.contains(document.activeElement)||!document.activeElement?.matches(':focus-visible'))menu.open=false
   });
   summary.addEventListener('click',e=>{
-   // Hover already opened the disclosure. Do not let the subsequent mouse
-   // click close it; keyboard activation and touch retain native toggling.
    if(mouseInside&&e.detail>0){e.preventDefault();openMenu(menu)}
   });
-  menu.addEventListener('toggle',()=>{if(menu.open)menus.forEach(other=>{if(other!==menu)other.open=false})});
   menu.addEventListener('click',e=>{if(e.target.closest('.desk-dropdown button'))menu.open=false},true)
  }
+ for(const menu of group)menu.addEventListener('toggle',()=>{
+  if(!menu.open)return;
+  closeOthers(menu);
+  if(menu.matches?.('.desk-author-activity'))deskLoadAuthorActivity(menu)
+ })
 }
 function deskNews(){
  if(deskDismissMatching('.desk-news-panel'))return;
@@ -184,7 +189,7 @@ async function deskNavigate(key){
   return openMyAchievements(true)
  }
  if(!await deskLeave())return;
- if(key!=='studio')deskDismissMatching('.desk-project-panel');
+ if(key!=='studio')deskDismissMatching('.desk-project-panel,.desk-manage-panel');
  deskReaderQueue=null;
  if(key==='hub')return deskOpenHome();
  if(key==='studio')return deskToggleProjects();

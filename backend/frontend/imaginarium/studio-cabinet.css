@@ -2,9 +2,9 @@
 body.desk-enabled:has(dialog[open] .desk-project-panel)>main,
 body.desk-enabled:has(dialog[open] .desk-project-panel)>:is(#desk-rail,#desk-shelf,#desk-props){visibility:hidden}
 body.desk-enabled dialog:has(.desk-project-panel){
- position:fixed;inset:auto 0 112px;margin:0 auto;padding:0;
+ position:fixed;inset:auto 0 76px;margin:0 auto;padding:0;
  /* Explicit height prevents content-sized dialogs collapsing in WebKit when every child is absolute. */
- width:min(76vw,125dvh,calc(172.2158dvh - 365.1px));height:min(44.1307vw,72.5833dvh,calc(100dvh - 212px));aspect-ratio:1500/871;max-width:none;max-height:none;
+ width:min(76vw,125dvh,calc(172.2158dvh - 303.1px));height:min(44.1307vw,72.5833dvh,calc(100dvh - 176px));aspect-ratio:1500/871;max-width:none;max-height:none;
  background:url('/assets/studio-cabinet-v1.webp') center/100% 100% no-repeat;
  border:0;border-radius:0;box-shadow:none;overflow:visible;color:#fff0cf;container-type:inline-size;
 }
@@ -13,14 +13,7 @@ body.desk-enabled dialog:has(.desk-project-panel)>h2{
  position:absolute;top:13%;left:40%;width:20%;height:8%;margin:0;display:grid;place-items:center;
  color:#38200d;text-align:center;font:italic 700 clamp(15px,2.3cqw,32px)/1 Georgia,serif;text-shadow:0 1px #ffe5a7;
 }
-body.desk-enabled dialog:has(.desk-project-panel)>.cw-close{
- position:absolute;top:9%;right:-42px;margin:0;z-index:3;
-}
-body.desk-enabled dialog:has(.desk-project-panel)>.cw-close button{
- width:clamp(24px,3.3cqw,38px);height:clamp(24px,3.3cqw,38px);padding:0;font-size:0;
- border:1px solid #ceaa66;border-radius:7px;background:#271a11;color:#ffe1a5;
-}
-body.desk-enabled dialog:has(.desk-project-panel)>.cw-close button::after{content:"×";font-size:24px;line-height:1}
+body.desk-enabled dialog:has(.desk-project-panel)>.cw-close{display:none}
 body.desk-enabled dialog:has(.desk-project-panel) .desk-project-panel{position:absolute;inset:0;display:block}
 body.desk-enabled .desk-project-panel .desk-project-toolbar{
  display:flex;align-items:center;gap:8px;justify-content:flex-end;
@@ -69,10 +62,10 @@ body.desk-enabled .desk-project-panel .desk-project-status.desk-book-published{c
 body.desk-enabled .desk-project-panel .desk-project-status.desk-book-pending{color:#f4dca6}
 body.desk-enabled .desk-project-panel .desk-cabinet-footer{
  position:absolute;left:50%;top:calc(100% + 7px);transform:translateX(-50%);
- width:min(92vw,max(100%,670px));display:grid;gap:6px;z-index:5;
+ width:min(94vw,max(100%,880px));display:grid;gap:6px;z-index:5;
 }
 body.desk-enabled .desk-project-panel .desk-cabinet-row{display:flex;align-items:center;justify-content:center;gap:8px;min-width:0}
-body.desk-enabled .desk-project-panel .desk-cabinet-row .desk-project-toolbar{margin:0}
+body.desk-enabled .desk-project-panel .desk-cabinet-row .desk-project-toolbar{margin:0;flex-wrap:nowrap}
 body.desk-enabled .desk-project-panel .desk-cabinet-row .desk-project-toolbar button.blue{background:linear-gradient(#f9d996,#d59a42);color:#26190b;border-color:#ffe1a0}
 
 body.desk-enabled .desk-project-panel .desk-project-controls{display:flex;flex-wrap:nowrap;gap:2px;overflow:visible}
@@ -82,7 +75,7 @@ body.desk-enabled .desk-project-panel .desk-cabinet-footer button{
 }
 body.desk-enabled .desk-project-panel .desk-cabinet-footer button[aria-pressed=true]{background:#e9bc68;color:#24160b;border-color:#ffe4a5}
 body.desk-enabled .desk-project-panel #desk-project-search{
- min-width:100px;width:clamp(130px,22cqw,255px);flex:0 1 auto;padding:6px 9px;border:1px solid #af905e;border-radius:18px;
+ min-width:90px;width:clamp(120px,18cqw,235px);flex:0 1 auto;padding:6px 9px;border:1px solid #af905e;border-radius:18px;
  background:#21170fdf;color:#fff1cf;font-size:clamp(11px,1.12cqw,14px);
 }
 body.desk-enabled .desk-project-panel #desk-project-search::placeholder{color:#e6d9be}
@@ -95,9 +88,8 @@ body.desk-enabled .desk-project-panel .desk-cabinet-prev{left:-43px}
 body.desk-enabled .desk-project-panel .desk-cabinet-next{right:-43px}
 body.desk-enabled .desk-project-panel .desk-cabinet-arrow:disabled{opacity:.3}
 @media(max-width:760px),(max-height:580px){
- body.desk-enabled dialog:has(.desk-project-panel){inset:8dvh 0 auto;width:94vw;height:auto;max-height:84dvh;aspect-ratio:auto;overflow:auto;padding:14px;background:#342012;border:1px solid #bd9860;border-radius:12px}
+ body.desk-enabled dialog:has(.desk-project-panel){inset:112px 0 auto;width:94vw;height:auto;max-height:calc(100dvh - 124px);aspect-ratio:auto;overflow:auto;padding:14px;background:#342012;border:1px solid #bd9860;border-radius:12px}
  body.desk-enabled dialog:has(.desk-project-panel)>h2{position:static;width:auto;height:auto;display:block;color:#ffe0a1;font-size:24px;margin:0 0 10px}
- body.desk-enabled dialog:has(.desk-project-panel)>.cw-close{top:13px;right:13px}
  body.desk-enabled dialog:has(.desk-project-panel) .desk-project-panel{position:static;display:grid;gap:10px}
  body.desk-enabled .desk-project-panel .desk-project-toolbar,
  body.desk-enabled .desk-project-panel .desk-project-grid,
@@ -113,21 +105,23 @@ body.desk-enabled .desk-project-panel .desk-cabinet-arrow:disabled{opacity:.3}
  body.desk-enabled .desk-project-panel .desk-cabinet-arrow{position:static;display:inline-block}
 }
 
-/* Author activity is on the desk; the keyhole remains a secret. */
-body.desk-enabled .desk-project-panel .desk-project-activity{position:relative;width:auto;z-index:4;color:#fff0cd;font:700 clamp(11px,1.05cqw,13px)/1.2 Georgia,serif}
-body.desk-enabled .desk-project-panel .desk-project-activity summary{display:flex;gap:5px;justify-content:center;list-style:none;cursor:pointer}
-body.desk-enabled .desk-project-panel .desk-project-activity summary::-webkit-details-marker{display:none}
-body.desk-enabled .desk-project-panel .desk-project-activity summary span{background:#21170fe8;border:1px solid #c69a57;border-radius:7px;text-align:center;padding:3px 5px;white-space:nowrap}
-body.desk-enabled .desk-project-panel .desk-project-activity summary b{display:block;color:#ffd48c}
-body.desk-enabled .desk-project-panel .desk-project-activity-detail{position:absolute;bottom:calc(100% + 6px);left:0;width:min(75vw,330px);background:#27180ff9;border:1px solid #b88946;border-radius:9px;padding:12px;box-shadow:0 5px 20px #0009;font:14px/1.4 Georgia,serif;color:#fff0cd;max-height:45cqw;overflow:auto}
-body.desk-enabled .desk-project-panel .desk-project-activity-detail h2{font-size:17px;color:#ffe1a2;margin:0 0 8px}
-body.desk-enabled .desk-project-panel .desk-project-activity-detail .st-author-stats{display:flex;gap:15px;margin-bottom:8px}
-body.desk-enabled .desk-project-panel .desk-project-activity-detail .st-author-stats strong{display:block;color:#ffd48c;font-size:20px}
+/* The keyhole remains a secret. */
 body.desk-enabled .desk-project-panel .desk-cabinet-lock{position:absolute;left:46.5%;top:87.5%;width:7%;height:6%;border:0;background:transparent;border-radius:50%;z-index:2;padding:0;cursor:pointer}
 body.desk-enabled .desk-project-panel .desk-cabinet-lock:hover,.desk-cabinet-lock:focus-visible{box-shadow:0 0 14px #ffd17b}
 @media(max-width:760px),(max-height:580px){
- body.desk-enabled .desk-project-panel .desk-project-activity{position:relative;top:auto;left:auto;width:auto;font-size:12px}
- body.desk-enabled .desk-project-panel .desk-project-activity-detail{position:static;width:auto;max-height:180px}
  body.desk-enabled .desk-project-panel .desk-cabinet-lock{position:static;width:auto;height:auto;border:1px solid #c69a57;border-radius:8px;color:#ffe2ab;background:#291a12;padding:6px}
  body.desk-enabled .desk-project-panel .desk-cabinet-lock::after{content:"🔒 Locked drawer"}
 }
+
+/* A separate project management panel keeps the active manuscript intact. */
+body.desk-enabled dialog:has(.desk-manage-panel){width:min(720px,92vw);max-width:none;max-height:min(74dvh,660px);overflow:auto;background:#0b2236;color:#fff6e6;border:1px solid var(--desk-edge);border-radius:16px;box-shadow:0 12px 40px #0009;padding:20px}
+body.desk-enabled dialog:has(.desk-manage-panel)>h2{color:#ffe0a1;font:700 25px Georgia,serif;margin:0 0 14px}
+body.desk-enabled .desk-manage-toolbar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+body.desk-enabled .desk-manage-panel button{border:1px solid #cfaa66;background:#16314a;color:#fff6e6;border-radius:8px;padding:8px 12px;white-space:nowrap;font-weight:650}
+body.desk-enabled .desk-manage-panel button.blue{background:#f0c777;color:#271b0e}
+body.desk-enabled .desk-manage-group h3{font:700 17px Georgia,serif;color:#ffdb91;margin:15px 0 5px}
+body.desk-enabled .desk-manage-row{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid #ffffff22}
+body.desk-enabled .desk-manage-row>div{flex:1;min-width:0;display:grid;gap:3px;overflow-wrap:anywhere}
+body.desk-enabled .desk-manage-row small{color:#b7c6d4;font-size:12px}
+body.desk-enabled .desk-manage-row .desk-manage-delete{color:#ffb6ab;border-color:#c77d75}
+@media(max-width:600px){body.desk-enabled dialog:has(.desk-manage-panel){padding:14px;max-height:72dvh}body.desk-enabled .desk-manage-panel button{padding:7px 8px;font-size:12px}}

@@ -78,7 +78,7 @@ function deskAfterDraw(v){
   return
  }
  const previous=document.body.dataset.deskView;
- if(previous!==String(v)){deskDismissMatching('.desk-project-panel');deskResetScroll()}
+ if(previous!==String(v)){deskDismissMatching('.desk-project-panel,.desk-manage-panel');deskResetScroll()}
  if(previous!==v||(v==='studio'&&!studioState.work))deskFocus(false);
  document.body.dataset.deskView=v;
  document.body.classList.remove('desk-writing-active');
@@ -125,7 +125,7 @@ document.addEventListener('pointerdown',e=>{
  deskBackdropDown=deskEnabled()?deskBackdropClick(e):null;
  if(!deskEnabled())return;
  const tools=document.getElementById('desk-writing-tools');if(tools&&deskToolsIsOpen()&&!tools.contains(e.target)&&!document.getElementById('desk-tools-trigger')?.contains(e.target))deskCloseTools();
- document.querySelectorAll('.desk-profile[open],.desk-menu[open]').forEach(menu=>{if(!menu.contains(e.target))menu.open=false})
+ document.querySelectorAll('.desk-profile[open],.desk-menu[open],.desk-author-activity[open]').forEach(menu=>{if(!menu.contains(e.target))menu.open=false})
 });
 document.addEventListener('click',e=>{
  if(deskEnabled()&&deskBackdropDown&&deskBackdropDown===deskBackdropClick(e))deskBackdropDown.close();
@@ -137,6 +137,13 @@ document.addEventListener('focusin',e=>{
 document.addEventListener('input',e=>{if(deskEnabled()&&deskTyping(e.target))document.body.classList.add('desk-writing-active')});
 document.addEventListener('pointerdown',e=>{if(deskEnabled())document.body.classList.toggle('desk-writing-active',!!deskTyping(e.target))});
 document.addEventListener('pointerout',e=>{if(deskEnabled()&&e.pointerType==='mouse'&&m.contains(e.target)&&(!(e.relatedTarget instanceof Node)||!m.contains(e.relatedTarget)))document.body.classList.remove('desk-writing-active')});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&deskEnabled()&&!document.querySelector('dialog[open]')){const menu=document.querySelector('.desk-menu[open],.desk-profile[open]');if(menu){e.preventDefault();menu.open=false;menu.querySelector('summary')?.focus({preventScroll:true});return}if(deskChallengeIsOpen())deskCloseChallenge();else if(mode==='discover'&&discoverState.book!==null)deskCloseReader();else if(deskToolsIsOpen())deskCloseTools();else deskFocus(false)}});
+document.addEventListener('keydown',e=>{
+ if(e.key!=='Escape'||!deskEnabled())return;
+ const menu=document.querySelector('.desk-menu[open],.desk-profile[open],.desk-author-activity[open]');
+ if(menu){e.preventDefault();menu.open=false;menu.querySelector('summary')?.focus({preventScroll:true});return}
+ if(deskDismissMatching('.desk-project-panel,.desk-manage-panel')){e.preventDefault();return}
+ if(document.querySelector('dialog[open]'))return;
+ if(deskChallengeIsOpen())deskCloseChallenge();else if(mode==='discover'&&discoverState.book!==null)deskCloseReader();else if(deskToolsIsOpen())deskCloseTools();else deskFocus(false)
+});
 if(typeof window!=='undefined')window.addEventListener('resize',()=>{if(deskEnabled()){deskRefreshShelf();if(deskToolsIsOpen())deskPositionTools()}});
 
