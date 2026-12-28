@@ -133,7 +133,8 @@ function deskBindHoverMenus(nav){
  const openMenu=menu=>{closeOthers(menu);menu.open=true};
  for(const menu of menus){
   const summary=menu.querySelector('summary');
-  let mouseInside=false;
+  let mouseInside=false,lastPointerType='';
+  summary.addEventListener('pointerdown',e=>{lastPointerType=e.pointerType});
   // Only the actual header tab can activate hover; the overlapping dropdown
   // must never open a neighbouring tab while the pointer is moving across it.
   summary.addEventListener('pointerenter',e=>{
@@ -146,9 +147,13 @@ function deskBindHoverMenus(nav){
    if(!menu.contains(document.activeElement)||!document.activeElement?.matches(':focus-visible'))menu.open=false
   });
   summary.addEventListener('click',e=>{
-   if(mouseInside&&e.detail>0){e.preventDefault();openMenu(menu)}
+   e.preventDefault();
+   if(mouseInside&&e.detail>0&&lastPointerType==='mouse')openMenu(menu);
+   else if(menu.open)menu.open=false;
+   else openMenu(menu)
   });
-  menu.addEventListener('click',e=>{if(e.target.closest('.desk-dropdown button'))menu.open=false},true)
+  // Close only after the selected button receives its click (including touch).
+  menu.addEventListener('click',e=>{if(e.target.closest('.desk-dropdown button'))menu.open=false})
  }
  for(const menu of group)menu.addEventListener('toggle',()=>{
   if(!menu.open)return;
@@ -188,11 +193,13 @@ async function deskNavigate(key){
   if(deskDismissMatching('.desk-achievement-panel'))return;
   return openMyAchievements(true)
  }
+ // Viewing the project cabinet does not leave or modify the current manuscript.
+ // A project switch still runs the editor's save/leave guards.
+ if(key==='studio')return deskToggleProjects();
  if(!await deskLeave())return;
- if(key!=='studio')deskDismissMatching('.desk-project-panel,.desk-manage-panel');
+ deskDismissMatching('.desk-project-panel,.desk-manage-panel');
  deskReaderQueue=null;
  if(key==='hub')return deskOpenHome();
- if(key==='studio')return deskToggleProjects();
  if(key==='challenge')return deskChallenge();
  const destinations={discover:()=>openDiscover(),bookshelf:()=>openBookshelf(),skills:()=>draw(0),paragraphs:()=>draw('paragraphs'),avatar:()=>openAvatar()};
  return destinations[key]?.()

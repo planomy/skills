@@ -58,7 +58,12 @@ menus[1].events.pointerleave({pointerType:'mouse'})
 assert.equal(menus[1].open,false)
 menus[2].summaryEvents.pointerenter({pointerType:'touch'})
 assert.equal(menus[2].open,false)
-console.log('Desk navigation opens and closes on mouse hover without changing touch disclosure.')
+menus[2].summaryEvents.pointerdown({pointerType:'touch'})
+menus[2].summaryEvents.click({detail:1,preventDefault(){}})
+assert.equal(menus[2].open,true)
+menus[2].summaryEvents.click({detail:1,preventDefault(){}})
+assert.equal(menus[2].open,false)
+console.log('Desk navigation opens and closes on mouse hover and explicit touch taps.')
 
 context.live.uid=3;context.deskMediaWidth=1600
 context.matchMedia=q=>({matches:context.deskMediaWidth>=Number(q.match(/min-width:(\d+)px/)[1])})

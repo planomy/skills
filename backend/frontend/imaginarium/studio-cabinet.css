@@ -135,3 +135,27 @@ body.desk-enabled .desk-trash-row small{display:block;color:#dfc69f;font-size:11
  body.desk-enabled .desk-manage-actions button{padding:4px 6px}
  body.desk-enabled .desk-cabinet-trash{position:static;height:auto;max-height:45dvh}
 }
+
+/* Touch layouts: keep the shelf and wrap larger controls below the cabinet. */
+@media(pointer:coarse) and (min-width:761px) and (min-height:581px){
+ body.desk-enabled dialog:has(.desk-project-panel){
+  bottom:110px;
+  width:min(88vw,calc(172.2158dvh - 358.2px));
+  height:min(51.0987vw,calc(100dvh - 208px));
+ }
+ body.desk-enabled .desk-project-panel .desk-cabinet-footer{width:96vw}
+ body.desk-enabled .desk-project-panel .desk-cabinet-row{gap:6px;flex-wrap:wrap}
+ body.desk-enabled .desk-project-panel .desk-project-controls{flex-wrap:wrap;justify-content:center;gap:4px}
+ body.desk-enabled .desk-project-panel .desk-cabinet-footer button{min-height:44px;padding:6px 10px;font-size:13px}
+ body.desk-enabled .desk-project-panel #desk-project-search{min-height:44px;font-size:16px;flex:0 1 155px}
+ body.desk-enabled .desk-project-panel .desk-cabinet-arrow{width:44px;height:44px}
+ body.desk-enabled .desk-project-panel .desk-cabinet-prev{left:-46px}
+ body.desk-enabled .desk-project-panel .desk-cabinet-next{right:-46px}
+ body.desk-enabled .desk-manage-actions button,body.desk-enabled .desk-cabinet-trash button{min-height:32px;font-size:13px}
+ body.desk-enabled .desk-project-panel .desk-manage-slot .desk-project-card{width:min(100%,calc(17.2cqw - 24px))}
+}
+@media(pointer:coarse) and (max-width:760px),(pointer:coarse) and (max-height:580px){
+ body.desk-enabled dialog:has(.desk-project-panel){top:138px;max-height:calc(100dvh - 150px)}
+ body.desk-enabled .desk-project-panel .desk-cabinet-footer button{min-height:44px}
+ body.desk-enabled .desk-project-panel #desk-project-search{min-height:44px;font-size:16px}
+}
