@@ -330,3 +330,84 @@ body.desk-enabled[data-desk-view="paragraphs"] .paragraph-dashboard .putting-gro
  body.desk-enabled:is([data-desk-view="home"],[data-desk-view="paragraphs"]) .dashboard::before{width:min(100%,270px);align-self:center;min-height:65px}
  body.desk-enabled:is([data-desk-view="home"],[data-desk-view="paragraphs"]) .dashboard-kpis .stat-card::before{display:none}
 }
+
+/* The actual exercises and selection dialogs use the same warm room palette.
+   Only Imaginarium practice screens are affected; feedback colours remain meaningful. */
+body.desk-enabled:is([data-desk-view="home"],[data-desk-view="paragraphs"],[data-desk-view="play"],[data-desk-view="paragraph"]) dialog:has(.skill-menu){
+ background:linear-gradient(145deg,#463020,#261a13);color:#fff1d4;border:3px double #c49a5e;border-radius:13px;
+ box-shadow:0 12px 34px #000b,inset 0 0 20px #0005;
+}
+body.desk-enabled dialog:has(.skill-menu)::backdrop{background:#160e09b8}
+body.desk-enabled dialog:has(.skill-menu) .skill-menu-header h2{color:#ffe8bd}
+body.desk-enabled dialog:has(.skill-menu) .skill-menu-header button{background:#49331f;color:#ffebc3;border:1px solid #c49a5e}
+body.desk-enabled dialog:has(.skill-menu) .round-picker button,
+body.desk-enabled dialog:has(.skill-menu) .skill-menu-actions .skill-option:not(:disabled):not(.blue){
+ background:linear-gradient(135deg,#fff1d5,#e9cba1);color:#372519;border:1px solid #c39a65;box-shadow:inset 0 1px 1px #fff8;
+}
+body.desk-enabled dialog:has(.skill-menu) .round-picker button:hover,
+body.desk-enabled dialog:has(.skill-menu) .skill-menu-actions .skill-option:not(:disabled):not(.blue):hover{background:#fff4dd;border-color:#ffe0a1}
+body.desk-enabled dialog:has(.skill-menu) .skill-menu-actions .skill-option small{color:#634c34}
+body.desk-enabled dialog:has(.skill-menu) .skill-menu-actions .skill-option.blue{background:#33432d;border-color:#ba985c;color:#fff2d6}
+body.desk-enabled dialog:has(.skill-menu) .skill-menu-actions .skill-option.blue small{color:#f0dfbf}
+body.desk-enabled dialog:has(.skill-menu) .skill-menu-actions .skill-option:disabled{background:#514238;border-color:#8e7555;color:#d7c9ad}
+body.desk-enabled dialog:has(.skill-menu) .skill-menu-actions .skill-option:disabled small{color:#d7c9ad}
+body.desk-enabled dialog:has(.skill-menu) .skill-panel{border-color:#8e6845}
+body.desk-enabled dialog:has(.skill-menu) .skill-panel h3{color:#f5d7a3}
+body.student-shell.desk-enabled:is([data-desk-view="play"],[data-desk-view="paragraph"])>main{
+ background:linear-gradient(135deg,#38271d,#221711);color:#fff0d5;border:3px double #ab7b43;
+ border-radius:9px;box-shadow:0 10px 25px #0008;
+}
+body.desk-enabled:is([data-desk-view="play"],[data-desk-view="paragraph"]) main .bar :is(h2,b){color:#ffe5b0}
+body.desk-enabled:is([data-desk-view="play"],[data-desk-view="paragraph"]) main .bar :is(small,em){color:#e7c894}
+body.desk-enabled:is([data-desk-view="play"],[data-desk-view="paragraph"]) main .bar button,
+body.desk-enabled[data-desk-view="play"] .completion-actions button{
+ background:#f5e0bc;color:#382619;border:1px solid #bc945e;
+}
+body.desk-enabled:is([data-desk-view="play"],[data-desk-view="paragraph"]) main .bar button:hover{background:#fff0d1}
+body.desk-enabled:is([data-desk-view="play"],[data-desk-view="paragraph"]) main :is(button,h2,input,textarea):focus-visible,
+body.desk-enabled dialog:has(.skill-menu) button:focus-visible{outline:2px solid #e2b86d;outline-offset:2px}
+body.desk-enabled[data-desk-view="paragraph"] .paragraph-work .paragraph-caption{color:#dec4a0}
+body.desk-enabled[data-desk-view="paragraph"] .paragraph-paper{
+ background:linear-gradient(135deg,#fff2d8,#eed6ad);color:#38271d;border:2px solid #b78b54;
+ box-shadow:inset 0 0 22px #9e6b3024,0 4px 12px #0005;
+}
+body.desk-enabled[data-desk-view="paragraph"] .paragraph-gap:not(.active):not(.wrong):not(.correct){
+ color:#654320;background:#e5c89a;border-color:#c3a06d;
+}
+body.desk-enabled[data-desk-view="paragraph"] .paragraph-gap.active{
+ background:#fff4d2;color:#4a350c;border-color:#b98329;box-shadow:0 0 0 2px #e6b85f;
+}
+body.desk-enabled[data-desk-view="paragraph"] .paragraph-gap.active.wrong{background:#fce2e2;color:#982b2b}
+body.desk-enabled[data-desk-view="paragraph"] .paragraph-bank{
+ background:linear-gradient(140deg,#4b3424,#2c2017);border:2px solid #b78b54;color:#fff0d5;box-shadow:0 4px 12px #0005;
+}
+body.desk-enabled[data-desk-view="paragraph"] .paragraph-bank h3{color:#ffe5b0}
+body.desk-enabled[data-desk-view="paragraph"] .paragraph-bank .phrase:not(:disabled):not(.used){
+ background:#f3dfbc;color:#382619;border-color:#c39a65;
+}
+body.desk-enabled[data-desk-view="paragraph"] .paragraph-bank .phrase:not(:disabled):not(.used):hover{background:#fff0d1;border-color:#e7bc80}
+body.desk-enabled[data-desk-view="paragraph"] .paragraph-bank .phrase.used:not(:disabled){background:#d2b58d;color:#573d25;border-color:#bc945e}
+body.desk-enabled[data-desk-view="paragraph"] .paragraph-bank .phrase.used:not(:disabled) small{color:#573d25}
+body.desk-enabled[data-desk-view="paragraph"] .paragraph-status{color:#ead0aa}
+body.desk-enabled[data-desk-view="paragraph"] .paragraph-bank .blue,
+body.desk-enabled[data-desk-view="play"] .line .blue{
+ background:#35472f;color:#fff0d6;border:1px solid #be9b5e;
+}
+body.desk-enabled[data-desk-view="paragraph"] .paragraph-bank .blue:not(:disabled):hover,
+body.desk-enabled[data-desk-view="play"] .line .blue:not(:disabled):hover{background:#48603e}
+body.desk-enabled[data-desk-view="play"] .line{background:#4c3525;border-color:#987143;box-shadow:0 2px 6px #0003}
+body.desk-enabled[data-desk-view="play"] .line .q,
+body.desk-enabled[data-desk-view="play"] .line .q:hover{
+ background:linear-gradient(135deg,#fff2d8,#eed6ad);color:#38271d;border:1px solid #b78b54;
+}
+body.desk-enabled[data-desk-view="play"] .line .q :is(.hint,.hook-term,.stop-stats){color:#63472c}
+body.desk-enabled[data-desk-view="play"] .line mark:not(.solved){background:#d8b77f;color:#392617}
+body.desk-enabled[data-desk-view="play"] .line .choices>button:not(.good):not(.bad):not(.blue),
+body.desk-enabled[data-desk-view="play"] .line :is(input,textarea){
+ background:#f8e7c9;color:#382619;border:1px solid #c39a65;
+}
+body.desk-enabled[data-desk-view="play"] .line .choices>button:not(.good):not(.bad):not(.blue):not(:disabled):hover{background:#fff4dc}
+body.desk-enabled[data-desk-view="play"] .line .choices :is(.vocab-options,.stop-model,.stop-summary){color:#f6e2bf}
+body.desk-enabled[data-desk-view="play"] .line .choices :is(.answer-result,.answer-result .earned){color:#b9e4af}
+body.desk-enabled[data-desk-view="play"] .line .choices :is(.vocab-retry,.stop-message){color:#ffc1b6}
+body.desk-enabled[data-desk-view="play"] .completion{background:#3b3021;color:#ffe9c3;border-color:#b18a51}
