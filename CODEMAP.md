@@ -9,6 +9,7 @@ Start here, search for the named entry point, and read only its nearby code. See
 | Bootstrap, practice, admin | `index.html` | Inline CSS/JS; student shell, dashboard, skills, paragraphs, results, account/admin and weekly reports. Search exact screen label or function before reading. |
 | Classic student shell | `backend/community.js`, `backend/community.css` | Shared student frame, Hub and community UI; `openHub`, `hubLoadPublications`. |
 | Imaginarium shell | `backend/desk.js`, `backend/desk.css` | `deskShell`, `deskApplyRoom`, `deskChooseRoom`, navigation, rooms and workspace. |
+| Imaginarium Skills and Paragraphs rooms | `backend/frontend/imaginarium/practice-rooms.css` | Presentation only; scoped to desk views. Artwork `backend/practice-workshop-v1.webp`, `practice-manuscript-v1.webp`, `practice-books-v1.webp`. Shared practice and paragraph data/controls remain unchanged. |
 | Discover (shared) | `backend/community.js`, `backend/community.css` | `discoverBooks`, `discoverState`, `discoverMatches`, `discoverResults`, `renderDiscover`, `discoverRefreshResults`, `discoverCover`. |
 | Imaginarium Discover | `backend/desk.js`, tail of `backend/community.css` | `deskDiscoverView`, `deskDiscoverResults`, `deskDiscoverCard`, `deskDiscoverClock`; selectors scoped to `.dc-clocktower`. |
 | My Bookshelf | `backend/community.js`, `backend/desk.js`, `backend/desk.css` | `openBookshelf`, `discoverState.scope`; `deskPlusShelfResults`, `deskPlusBook`, `deskPlusTurnPage`; `.dc-plus-browse`. |
