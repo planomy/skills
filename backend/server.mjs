@@ -625,7 +625,7 @@ const server=http.createServer(async(req,res)=>{
    check(validNumber(b.done)&&validNumber(b.total)&&b.done<=b.total&&b.total<=(genre===undefined?10:15))
    if(b.screen==='away')presence.delete(user.id)
    else presence.set(user.id,{screen:b.screen,skill:b.skill,set:b.set===2?2:1,genre,band:validBand(b.band)?b.band:Math.floor((user.year-3)/2),done:b.done,total:b.total,at:now()})
-   return reply({publicationUnread:following.unread(user.id)})
+   return reply(following.unreadCounts(user.id))
   }
   if(path==='/api/backup-status'){
    check(owner,'Owner access required',403)

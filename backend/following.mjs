@@ -111,7 +111,9 @@ export function createFollowing(db,{clock=Date.now,ready=()=>false,send=async()=
  JOIN studio_works w ON w.id=n.work AND w.student=n.author AND w.status='published'
  JOIN students reader ON reader.id=n.reader AND reader.verified=1 AND reader.paused=0
  WHERE 1=1`
- function unread(uid){return sql('SELECT count(*) n '+visible+' AND n.follower=? AND n.read_at IS NULL').get(uid).n+sql('SELECT count(*) n '+visibleFollowers+' WHERE n.author=? AND n.read_at IS NULL').get(uid).n+sql('SELECT count(*) n FROM studio_review_notices WHERE student=? AND read_at IS NULL').get(uid).n+sql('SELECT count(*) n '+visibleFeedback+' AND n.author=? AND n.read_at IS NULL').get(uid).n+sql('SELECT count(*) n '+visibleBookshelf+' AND n.author=? AND n.read_at IS NULL').get(uid).n+sql('SELECT count(*) n FROM challenge_writer_notices WHERE student=? AND active=1 AND read_at IS NULL').get(uid).n}
+ function authorUnread(uid){return sql('SELECT count(*) n '+visibleFollowers+' WHERE n.author=? AND n.read_at IS NULL').get(uid).n+sql('SELECT count(*) n '+visibleFeedback+' AND n.author=? AND n.read_at IS NULL').get(uid).n+sql('SELECT count(*) n '+visibleBookshelf+' AND n.author=? AND n.read_at IS NULL').get(uid).n}
+ function unread(uid,activity=authorUnread(uid)){return activity+sql('SELECT count(*) n '+visible+' AND n.follower=? AND n.read_at IS NULL').get(uid).n+sql('SELECT count(*) n FROM studio_review_notices WHERE student=? AND read_at IS NULL').get(uid).n+sql('SELECT count(*) n FROM challenge_writer_notices WHERE student=? AND active=1 AND read_at IS NULL').get(uid).n}
+ function unreadCounts(uid){const authorActivityUnread=authorUnread(uid);return {publicationUnread:unread(uid,authorActivityUnread),authorActivityUnread}}
  function following(uid){return sql('SELECT a.alias FROM studio_follows f JOIN studio_aliases a ON a.student=f.author JOIN students author ON author.id=f.author AND author.verified=1 AND author.paused=0 WHERE f.follower=? ORDER BY a.alias').all(uid).map(r=>r.alias)}
  function profile(uid,id){
   const w=sql("SELECT w.student,a.alias FROM studio_works w JOIN students s ON s.id=w.student JOIN studio_aliases a ON a.student=w.student WHERE w.id=? AND w.status='published' AND s.verified=1 AND s.paused=0").get(id)
@@ -129,7 +131,8 @@ export function createFollowing(db,{clock=Date.now,ready=()=>false,send=async()=
   all.push(...bookshelf.map(r=>({kind:'bookshelf',id:r.id,workId:r.work,title:r.title,created:r.created,read:r.read_at!==null})))
   const awards=sql('SELECT id,challenge,title,created,read_at FROM challenge_writer_notices WHERE student=? AND active=1 ORDER BY created DESC,id DESC LIMIT 100').all(uid)
   all.push(...awards.map(r=>({kind:'writer-award',id:r.id,challengeId:r.challenge,title:r.title,created:r.created,read:r.read_at!==null})))
-  return {items:all.sort((a,b)=>b.created-a.created||b.id-a.id).slice(0,100),unread:unread(uid),following:following(uid),emailMode:modeFor(uid),emailAvailable:!!ready()}
+  const counts=unreadCounts(uid);
+  return {items:all.sort((a,b)=>b.created-a.created||b.id-a.id).slice(0,100),unread:counts.publicationUnread,authorActivityUnread:counts.authorActivityUnread,following:following(uid),emailMode:modeFor(uid),emailAvailable:!!ready()}
  }
  function remove(uid,author){
   db.exec('BEGIN')
@@ -226,5 +229,5 @@ export function createFollowing(db,{clock=Date.now,ready=()=>false,send=async()=
    }
   }finally{busy=false}
  }
- return {action,list,following,profile,unread,tick}
+ return {action,list,following,profile,unread,unreadCounts,tick}
 }

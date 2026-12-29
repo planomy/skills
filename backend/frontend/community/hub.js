@@ -27,18 +27,25 @@ const ssMenuIcon=k=>'<span class="ss-menu-icon-slot" aria-hidden="true"><svg cla
 const ssInitials=n=>String(n||'').trim().split(/\s+/).slice(0,2).map(s=>s[0]||'').join('').toUpperCase();
 // Private author notifications; sidebar count is refreshed with existing presence responses.
 let publicationUnread=0;
+let authorActivityUnread=0,authorActivityOwner=null;
+function currentAuthorUnread(){return typeof live!=='undefined'&&live?.uid===authorActivityOwner?authorActivityUnread:0}
 const followInbox={data:null,busy:false,error:'',seq:0};
 const followApi=(action,extra={})=>request('following',{action,...extra,schema:2});
-function applyPublicationUnread(n){
- if(!Number.isSafeInteger(n)||n<0)return;
- publicationUnread=n;
- const b=document.querySelector('[data-publication-nav]');if(!b)return;
- b.setAttribute('aria-description',n+' unread notifications');
+function updateNoticeBadge(b,n,label){
+ if(!b)return;
+ b.setAttribute('aria-description',n+' unread '+label);
  let count=b.querySelector('.ss-notice-count');
  if(n&&!count){count=document.createElement('span');count.className='ss-notice-count';count.setAttribute('aria-hidden','true');b.append(count)}
  if(n)count.textContent=n;else count?.remove();
 }
-function followApply(data){followInbox.data=data;applyPublicationUnread(data.unread)}
+function applyPublicationUnread(n,authorCount){
+ if(!Number.isSafeInteger(n)||n<0)return;
+ publicationUnread=n;
+ if(Number.isSafeInteger(authorCount)&&authorCount>=0){authorActivityOwner=live?.uid;authorActivityUnread=authorCount}
+ updateNoticeBadge(document.querySelector('[data-publication-nav]'),n,'notifications');
+ updateNoticeBadge(document.querySelector('[data-author-activity-nav]'),currentAuthorUnread(),'author activity notifications');
+}
+function followApply(data){followInbox.data=data;applyPublicationUnread(data.unread,data.authorActivityUnread)}
 function refreshNotifications(){
  const panel=document.querySelector('dialog[open] .desk-notification-panel');
  if(panel)panel.innerHTML=renderNotifications(true);

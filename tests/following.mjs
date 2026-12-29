@@ -13,7 +13,7 @@ const studio=createStudio(db,{clock:()=>++now})
 const follows=createFollowing(db,{clock:()=>now,ready:()=>true,from:'test@example.invalid',appUrl:'https://scribblab.example',send:async(payload,key)=>{sent.push({payload,key});if(failOnce){failOnce=false;return {ok:false,status:503}}return {ok:true,status:200}}})
 const u=(uid,action,params={})=>studio.studentAction({action,...params},{id:uid})
 const admin=(action,params={})=>studio.adminAction({action,...params})
-const f=(uid,action,params={})=>follows.action(uid,{action,...params})
+const f=(uid,action,params={})=>{const result=follows.action(uid,{action,...params});if(Array.isArray(result.items)){const expected=result.items.filter(n=>!n.read&&['follower','feedback','bookshelf'].includes(n.kind)).length;assert.equal(result.authorActivityUnread,expected);assert.deepEqual(follows.unreadCounts(uid),{publicationUnread:result.unread,authorActivityUnread:expected})}return result}
 const body='The adventurous writer walked through a mysterious forest, heard birds singing overhead, and found a small house beside a rushing river.'
 function pending(title){const w=u(1,'new').work;return u(1,'submit',{id:w.id,revision:w.revision,title,body,genre:'Adventure',theme:'forest',acknowledged:true}).work}
 function publish(w){admin('approve',{id:w.id,revision:w.revision,reviewed:true});return u(1,'get',{id:w.id}).work}
@@ -213,15 +213,17 @@ console.log('Following: real Studio approval, chapter alerts, access isolation, 
 // Exercise the actual client inbox renderer and click-to-chapter workflow without a browser.
 const client=readFrontendSource(new URL('../backend/community.js',import.meta.url),'utf8')
 const inbox=client.slice(client.indexOf('let publicationUnread=0;'),client.indexOf('function studentShell(v){'))
-const clickData={unread:2,following:['Ink-F00BA1'],emailAvailable:true,emailMode:'none',items:[{kind:'follower',id:9,created:2,read:false},{kind:'publication',id:9,workId:70,created:1,read:false,author:'Ink-F00BA1',title:'Nightfall',chapter:2,chapterTitle:'The door'}]}
+const clickData={unread:2,authorActivityUnread:1,following:['Ink-F00BA1'],emailAvailable:true,emailMode:'none',items:[{kind:'follower',id:9,created:2,read:false},{kind:'publication',id:9,workId:70,created:1,read:false,author:'Ink-F00BA1',title:'Nightfall',chapter:2,chapterTitle:'The door'}]}
 let opened=null,called=null
-const ctx=vm.createContext({cwE:v=>String(v),cwDate:()=> 'Today',rewardIcon:()=>'',document:{querySelector:()=>null},mode:'notifications',draw:()=>{},request:async(action,extra)=>{called={action,extra};return {...clickData,unread:0,items:clickData.items.map(n=>({...n,read:true}))}},openDiscover:(id,chapter)=>opened=[id,chapter]})
+const ctx=vm.createContext({live:{uid:1},cwE:v=>String(v),cwDate:()=> 'Today',rewardIcon:()=>'',document:{querySelector:()=>null},mode:'notifications',draw:()=>{},request:async(action,extra)=>{called={action,extra};return {...clickData,unread:0,authorActivityUnread:0,items:clickData.items.map(n=>({...n,read:true}))}},openDiscover:(id,chapter)=>opened=[id,chapter]})
 vm.runInContext(inbox,ctx);ctx.clickData=clickData
 const rendered=vm.runInContext('followApply(clickData);renderNotifications()',ctx)
+assert.equal(vm.runInContext('currentAuthorUnread()',ctx),1)
 assert.match(rendered,/You’ve gained a new follower!/);assert.match(rendered,/Ink-F00BA1 published Chapter 2/);assert.match(rendered,/publication-notice-row unread/);assert.match(rendered,/In-app only/);assert.match(rendered,/Weekly email digest/)
 await vm.runInContext('openPublicationNotice(9)',ctx)
 assert.equal(called.action,'following');assert.equal(called.extra.action,'read');assert.equal(called.extra.id,9);assert.deepEqual(opened,[70,2])
 assert.doesNotMatch(vm.runInContext('renderNotifications()',ctx),/publication-notice-row unread/)
+assert.equal(vm.runInContext('currentAuthorUnread()',ctx),0)
 opened=null;await vm.runInContext('openFollowerNotice(9)',ctx);assert.equal(called.extra.kind,'follower');assert.equal(called.extra.id,9);assert.equal(opened,null)
 ctx.openStudio=async()=>{ctx.mode='studio';opened='studio'}
 ctx.studioState={loading:false,work:null,error:'',works:[{id:70}]}
@@ -255,3 +257,15 @@ await vm.runInContext('openBookshelfNotice(9)',ctx)
 assert.equal(called.extra.kind,'bookshelf');assert.equal(called.extra.schema,2);assert.deepEqual(opened,[70,undefined])
 assert.match(vm.runInContext('renderNoticeRow({kind:"future",title:"Unknown"})',ctx),/Refresh bobblab/)
 console.log('Client notification rendering, kind isolation, publication, feedback, bookshelf and review deep-links passed')
+
+// Author icon shares the red counter styling, but only counts reader engagement notices.
+const badgeSource=readFileSync(new URL('../backend/frontend/imaginarium/studio-projects.js',import.meta.url),'utf8');
+vm.runInContext(badgeSource.slice(badgeSource.indexOf('function deskAuthorButton(){'),badgeSource.indexOf('async function deskLoadAuthorActivity')),ctx);
+let authorBadge=null;const badgeButton={setAttribute(){},querySelector(){return authorBadge},append(node){authorBadge=node}};
+ctx.document={querySelector:s=>s==='[data-author-activity-nav]'?badgeButton:null,createElement:()=>({setAttribute(){},remove(){authorBadge=null}})};
+vm.runInContext('applyPublicationUnread(8,3)',ctx);
+assert.equal(authorBadge.textContent,3);assert.equal(authorBadge.className,'ss-notice-count');
+assert.match(vm.runInContext('deskAuthorButton()',ctx),/ss-notice-count aria-hidden=true>3</);
+vm.runInContext('applyPublicationUnread(5,0)',ctx);assert.equal(authorBadge,null);
+assert.doesNotMatch(vm.runInContext('deskAuthorButton()',ctx),/ss-notice-count/);
+console.log('Author activity header badge updates, clears, and survives header redraws.');

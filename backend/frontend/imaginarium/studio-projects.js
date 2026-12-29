@@ -6,7 +6,8 @@ function deskShowStreak(){
 }
 function deskCabinetLock(){alert('No Bobblewick has ever been able to unlock this drawer! What could be hidden inside?')}
 function deskAuthorButton(){
- return '<details class=desk-author-activity name=desk-header-menu><summary class=desk-account-icon aria-label="Author activity" title="Author activity"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="7" r="3"/><path d="M3 19v-2a6 6 0 0 1 10-4M12 20l1-4 6-6 3 3-6 6-4 1z"/></svg></summary><div class=desk-author-popover aria-live=polite><p role=status>Loading author activity…</p></div></details>'
+ const n=currentAuthorUnread();
+ return '<details class=desk-author-activity name=desk-header-menu><summary class=desk-account-icon data-author-activity-nav aria-label="Author activity" aria-description="'+n+' unread author activity notifications" title="Author activity"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="7" r="3"/><path d="M3 19v-2a6 6 0 0 1 10-4M12 20l1-4 6-6 3 3-6 6-4 1z"/></svg>'+(n?'<span class=ss-notice-count aria-hidden=true>'+n+'</span>':'')+'</summary><div class=desk-author-popover aria-live=polite><p role=status>Loading author activity…</p></div></details>'
 }
 async function deskLoadAuthorActivity(menu){
  const pop=menu.querySelector('.desk-author-popover'),owner=live?.uid;
@@ -16,7 +17,7 @@ async function deskLoadAuthorActivity(menu){
   const r=await studioApi('author-activity');
   if(!menu.isConnected||!menu.open||live?.uid!==owner)return;
   studioState.activity=r.activity||null;
-  pop.innerHTML=studioAuthorActivity()||'<p>No author activity yet.</p>'
+  pop.innerHTML=(studioAuthorActivity()||'<p>No author activity yet.</p>')+'<button type=button onclick="this.closest(\'.desk-author-activity\').open=false;ssNavigate(\'notifications\')">View notifications'+(currentAuthorUnread()?' ('+currentAuthorUnread()+')':'')+' →</button>'
  }catch(e){if(menu.isConnected&&menu.open&&live?.uid===owner)pop.innerHTML='<p role=alert>Could not load author activity.</p><button type=button onclick="deskLoadAuthorActivity(this.closest(\'.desk-author-activity\'))">Retry</button>'}
 }
 let deskManagingProjects=false,deskCabinetTrash=null;

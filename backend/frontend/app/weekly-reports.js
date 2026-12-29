@@ -172,8 +172,8 @@ async function sendPresence(){
  const run=d.run,playing=mode==='play'&&run,paragraph=mode==='paragraph'?paragraphRecord():null
  const screen=document.hidden?'away':(mode==='challenge'||(typeof deskChallengeIsOpen==='function'&&deskChallengeIsOpen()))?'challenge':mode==='paragraphs'?'paragraphs':paragraph?(paragraph.locked.every(Boolean)?'complete':'play'):playing?(run.rows.every(r=>r.done)?'complete':'play'):'home'
  const skill=playing?(run.i>=35?group(run.i):run.i):-1
- presenceBusy=true
- try{const data=await request('presence',{screen,band:bandNumber,skill:skill>=-2&&skill<35?skill:-1,set:playing?practiceSet(run):undefined,genre:paragraph?paragraphGenre:undefined,done:paragraph?paragraph.locked.filter(Boolean).length:playing?run.rows.filter(r=>r.done).length:0,total:paragraph?paragraph.locked.length:playing?run.rows.length:0});applyPublicationUnread(data.publicationUnread)}catch{}finally{presenceBusy=false}
+ presenceBusy=true;const owner=live.uid;
+ try{const data=await request('presence',{screen,band:bandNumber,skill:skill>=-2&&skill<35?skill:-1,set:playing?practiceSet(run):undefined,genre:paragraph?paragraphGenre:undefined,done:paragraph?paragraph.locked.filter(Boolean).length:playing?run.rows.filter(r=>r.done).length:0,total:paragraph?paragraph.locked.length:playing?run.rows.length:0});if(live?.uid===owner)applyPublicationUnread(data.publicationUnread,data.authorActivityUnread)}catch{}finally{presenceBusy=false}
 }
 // Apply the server's version-bound roster change atomically. Never modify the
 // current roster until the whole patch is validated; a missed version prompts
