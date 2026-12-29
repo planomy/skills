@@ -193,6 +193,7 @@ const applicationPage=publicAssets.versionPage(app),publicLandingPage=publicAsse
 const gradingBank=createGradingBank(app,sets,secondSets)
 const certificateArtwork=readFileSync('backend/certificate-navy-gold-v1.png')
 const brandingAssets=new Map([
+ ['/assets/badge-enamel-v1.webp',{type:'image/webp',bytes:readFileSync('backend/badge-enamel-v1.webp')}],
  ['/assets/bobblab-brand-v1.png',{type:'image/png',bytes:readFileSync('backend/bobblab-brand-v1.png')}],
  ...shelfThemes.flatMap(key=>[1,2].map(v=>['/assets/bookshelf-'+key+'-v'+v+'.webp',{type:'image/webp',bytes:readFileSync('backend/bookshelf-'+key+'-v'+v+'.webp')}])),
  ['/assets/studio-cabinet-v1.webp',{type:'image/webp',bytes:readFileSync('backend/studio-cabinet-v1.webp')}],

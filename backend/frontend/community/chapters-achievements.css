@@ -120,3 +120,32 @@
 .reward-milestones .reward-earned-count{margin-top:auto}
 @media(max-width:650px){.reward-track{padding:12px}.reward-milestones{grid-template-columns:repeat(2,minmax(0,1fr))}.reward-track-head h3{font-size:16px}}
 
+
+/* Original bobblab hard-enamel pins: one transparent 4 × 5 atlas. */
+.reward-badge:is(.reward-badge-flame,.reward-badge-practice,.reward-badge-paragraph,.reward-badge-book,.reward-badge-precision,.reward-badge-improved,.reward-badge-weekly){border:0!important;background:transparent!important;padding:0!important;box-shadow:none}
+.reward-badge:is(.reward-badge-flame,.reward-badge-practice,.reward-badge-paragraph,.reward-badge-book,.reward-badge-precision,.reward-badge-improved,.reward-badge-weekly) .reward-badge-face{display:block;border:0;border-radius:0;box-shadow:none;background:transparent url('/assets/badge-enamel-v1.webp') no-repeat var(--badge-pos)/400% 500%}
+.reward-badge:is(.reward-badge-flame,.reward-badge-practice,.reward-badge-paragraph,.reward-badge-book,.reward-badge-precision,.reward-badge-improved,.reward-badge-weekly) .reward-badge-face svg{display:none}
+.reward-badge:is(.reward-badge-flame,.reward-badge-practice,.reward-badge-paragraph,.reward-badge-book,.reward-badge-precision,.reward-badge-improved,.reward-badge-weekly):not(.is-earned) .reward-badge-face{filter:grayscale(1) brightness(1.15);opacity:.46}
+.reward-badge.is-earned .reward-badge-face{transition:filter .2s ease}
+.reward-collection-item:hover .reward-badge.is-earned .reward-badge-face{filter:brightness(1.12)}
+.reward-badge-practice{--badge-pos:100% 25%}
+.reward-badge-paragraph{--badge-pos:100% 50%}
+.reward-badge-book{--badge-pos:0% 75%}
+.reward-badge-precision{--badge-pos:100% 75%}
+.reward-badge-improved{--badge-pos:0% 100%}
+.reward-badge-weekly{--badge-pos:33.333333% 100%}
+.reward-badge-flame.reward-tier-bronze{--badge-pos:0% 0%}
+.reward-badge-flame.reward-tier-silver{--badge-pos:33.333333% 0%}
+.reward-badge-flame.reward-tier-gold{--badge-pos:66.666667% 0%}
+.reward-badge-flame.reward-tier-special{--badge-pos:100% 0%}
+.reward-badge-practice.reward-tier-bronze{--badge-pos:0% 25%}
+.reward-badge-practice.reward-tier-silver{--badge-pos:33.333333% 25%}
+.reward-badge-practice.reward-tier-gold{--badge-pos:66.666667% 25%}
+.reward-badge-paragraph.reward-tier-bronze{--badge-pos:0% 50%}
+.reward-badge-paragraph.reward-tier-silver{--badge-pos:33.333333% 50%}
+.reward-badge-paragraph.reward-tier-gold{--badge-pos:66.666667% 50%}
+.reward-badge-book.reward-tier-bronze{--badge-pos:0% 75%}
+.reward-badge-book.reward-tier-silver{--badge-pos:33.333333% 75%}
+.reward-badge-book.reward-tier-gold{--badge-pos:66.666667% 75%}
+@media(min-width:651px){.reward-collection-item .reward-badge,.reward-milestones .reward-badge{width:86px;height:86px;flex-basis:86px}}
+@media(prefers-reduced-motion:reduce){.reward-badge.is-earned .reward-badge-face{transition:none}}
