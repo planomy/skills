@@ -290,3 +290,43 @@ body.desk-enabled[data-desk-view="paragraphs"] .paragraph-dashboard .genre-tile:
  body.desk-enabled[data-desk-view="paragraphs"] .paragraph-dashboard .genre-progress{font-size:11px}
  body.desk-enabled[data-desk-view="home"] .dashboard-tools button{max-width:none}
 }
+/* Raster fittings from the approved mockup: preserve bevelled corners at any panel width. */
+body.desk-enabled:is([data-desk-view="home"],[data-desk-view="paragraphs"]) .dashboard .stat-card,
+body.desk-enabled[data-desk-view="home"] .dashboard-tools,
+body.desk-enabled[data-desk-view="home"] .dashboard-groups .skill-group h3,
+body.desk-enabled[data-desk-view="paragraphs"] .paragraph-dashboard .putting-group h3{
+ background:transparent;border:8px solid transparent;border-image:url('/assets/practice-frame-v1.webp') 42 fill stretch;
+ border-radius:0;box-shadow:none;
+}
+body.desk-enabled:is([data-desk-view="home"],[data-desk-view="paragraphs"]) .dashboard::before{
+ background:url('/assets/practice-plaque-v1.webp') center/100% 100% no-repeat;
+ border:0;border-radius:0;box-shadow:none;display:grid;place-items:center;padding:12px 8px 12px clamp(20px,2vw,30px);
+}
+body.desk-enabled:is([data-desk-view="home"],[data-desk-view="paragraphs"]) .dashboard::after{content:none}
+body.desk-enabled:is([data-desk-view="home"],[data-desk-view="paragraphs"]) .dashboard-kpis .stat-card{
+ padding-top:4px;padding-bottom:4px;padding-right:7px;
+}
+body.desk-enabled:is([data-desk-view="home"],[data-desk-view="paragraphs"]) .dashboard-kpis .stat-card::before{
+ content:""!important;display:block;position:absolute;left:clamp(3px,.4vw,6px);top:50%;transform:translateY(-50%);
+ width:clamp(25px,2.6vw,38px);height:clamp(25px,2.6vw,38px);
+ background:url('/assets/practice-icons-v1.webp') var(--practice-icon-x,0%) center/400% 100% no-repeat;
+}
+body.desk-enabled:is([data-desk-view="home"],[data-desk-view="paragraphs"]) .dashboard-kpis .stat-card:nth-child(2){--practice-icon-x:33.3333%}
+body.desk-enabled[data-desk-view="home"] .dashboard-kpis .stat-card:nth-child(3){--practice-icon-x:66.6667%}
+body.desk-enabled[data-desk-view="paragraphs"] .dashboard-kpis .stat-card:first-child{--practice-icon-x:100%}
+body.desk-enabled[data-desk-view="home"] .dashboard-tools{padding:2px 8px}
+body.desk-enabled[data-desk-view="home"] .dashboard-groups .skill-group{grid-template-rows:44px repeat(7,minmax(42px,1fr))}
+body.desk-enabled[data-desk-view="home"] .dashboard-groups .skill-group h3{
+ border-width:6px;padding:0 4px;font-size:clamp(12px,1.1vw,16px);line-height:1.05;
+}
+body.desk-enabled[data-desk-view="paragraphs"] .paragraph-dashboard .putting-group h3 small::before{
+ content:"";display:inline-block;vertical-align:middle;margin-right:4px;width:18px;height:18px;
+ background:url('/assets/practice-icons-v1.webp') left center/400% 100% no-repeat;
+}
+@media(min-width:801px){
+ body.desk-enabled:is([data-desk-view="home"],[data-desk-view="paragraphs"]) .dashboard::before{aspect-ratio:2.3;min-height:65px}
+}
+@media(max-width:800px){
+ body.desk-enabled:is([data-desk-view="home"],[data-desk-view="paragraphs"]) .dashboard::before{width:min(100%,270px);align-self:center;min-height:65px}
+ body.desk-enabled:is([data-desk-view="home"],[data-desk-view="paragraphs"]) .dashboard-kpis .stat-card::before{display:none}
+}
