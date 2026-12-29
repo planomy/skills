@@ -129,11 +129,23 @@ function deskNoticeHTML(){
  const label=tip?'Writing tip':event?'Upcoming event':'Announcement';
  const content=tip?'<p class=desk-notice-tip>'+cwE(item.body)+'</p>':'<b>'+cwE(item.title)+'</b>'+(event?'<small>'+hubEventWhen(item)+'</small>':'')+(item.body?'<p>'+cwE(hubWriterExcerpt(item.body))+'</p>':'')+'<button type=button class=desk-small-link onclick="'+(event?'hubOpenEvent':'deskOpenAnnouncement')+'('+Number(item.id)+')">Read more →</button>';
  const dots=n<=8?items.map((_,i)=>'<button type=button class="desk-notice-dot'+(i===deskNoticeIndex?' active':'')+'" aria-label="Notice '+(i+1)+' of '+n+'" aria-current="'+(i===deskNoticeIndex?'true':'false')+'" onclick="deskNoticeGo('+i+')"></button>').join(''):'<small>'+(deskNoticeIndex+1)+' / '+n+'</small>';
- return '<div class=desk-notice-slide><small class=desk-notice-kind>'+label+'</small>'+content+'</div><div class=desk-notice-nav><button type=button aria-label="Previous notice" onclick="deskNoticeGo(deskNoticeIndex-1)">‹</button><div class=desk-notice-dots>'+dots+'</div><button type=button aria-label="Next notice" onclick="deskNoticeGo(deskNoticeIndex+1)">›</button></div>';
+ return '<div class=desk-notice-window><div class=desk-notice-slide><small class=desk-notice-kind>'+label+'</small>'+content+'</div></div><div class=desk-notice-nav><button type=button aria-label="Previous notice" onclick="deskNoticeGo(deskNoticeIndex-1)">‹</button><div class=desk-notice-dots>'+dots+'</div><button type=button aria-label="Next notice" onclick="deskNoticeGo(deskNoticeIndex+1)">›</button></div>';
 }
 function deskNoticeGo(index){
  const el=document.getElementById('desk-notice-content');if(!el)return;
- deskNoticeIndex=index;deskNoticeAt=Date.now();el.innerHTML=deskNoticeHTML();
+ const n=deskNoticeItems().length,target=((index%n)+n)%n;
+ deskNoticeAt=Date.now();if(target===deskNoticeIndex)return;
+ const previous=el.querySelector('.desk-notice-slide:not(.desk-notice-exit)');
+ const outgoing=previous?.cloneNode(true),focusLabel=el.querySelector('.desk-notice-nav')?.contains(document.activeElement)?document.activeElement.getAttribute('aria-label'):null;
+ deskNoticeIndex=target;el.innerHTML=deskNoticeHTML();
+ if(focusLabel)[...el.querySelectorAll('.desk-notice-nav button')].find(b=>b.getAttribute('aria-label')===focusLabel)?.focus({preventScroll:true});
+ const viewport=el.querySelector('.desk-notice-window'),incoming=viewport?.querySelector('.desk-notice-slide');
+ if(!outgoing||!incoming||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ outgoing.classList.remove('desk-notice-enter');outgoing.classList.add('desk-notice-exit');
+ outgoing.setAttribute('aria-hidden','true');outgoing.inert=true;
+ incoming.classList.add('desk-notice-enter');viewport.prepend(outgoing);
+ const finish=()=>{outgoing.remove();incoming.classList.remove('desk-notice-enter')};
+ incoming.addEventListener('animationend',finish,{once:true});setTimeout(finish,2600);
 }
 function deskNoticeTick(){
  const el=document.getElementById('desk-notice-content'),rail=document.getElementById('desk-rail');
