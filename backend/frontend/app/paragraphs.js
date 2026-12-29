@@ -10,7 +10,8 @@ function paragraphMenu(){
  const row=genreNames.map((name,i)=>{
   const records=paragraphResults(bandNumber,i),complete=records.filter(r=>r?.locked.every(Boolean)).length,checked=records.filter(r=>r?.tries.some(n=>n>0)),attempted=checked.reduce((sum,r)=>sum+r.tries.length,0),correct=checked.reduce((sum,r)=>sum+r.locked.filter((x,j)=>x&&r.tries[j]===1).length,0)
   const status=records.length>1?complete+'/'+records.length+' complete':complete?'✓ Complete':records.some(Boolean)?'In progress':'Not attempted'
-  return '<button type=button class=genre-tile onclick="chooseParagraph('+i+')">'+name+'<small class=genre-progress><span>'+status+'</span><strong title="First-attempt accuracy across checked paragraphs">'+(attempted?Math.round(100*correct/attempted)+'%':'—')+'</strong></small></button>'
+  const desk=typeof deskEnabled==='function'&&deskEnabled(),displayStatus=desk?'Completed: '+complete+'/'+records.length:status
+  return '<button type=button class=genre-tile onclick="chooseParagraph('+i+')">'+name+'<small class=genre-progress><span>'+displayStatus+'</span><strong title="First-attempt accuracy across checked paragraphs">'+(desk?'Accuracy: ':'')+(attempted?Math.round(100*correct/attempted)+'%':'—')+'</strong></small></button>'
  }).join('')
  return '<section class="skill-group putting-group" aria-label="Choose a genre"><h3>Choose a genre <small>Double points</small></h3><div class=genre-tiles>'+row+'</div></section>'
 }

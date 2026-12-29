@@ -42,7 +42,7 @@ function dashboardCharts(summary, points, accuracy, now = new Date()) {
     '</small></div><div class="coverage-track skill-count-track" aria-hidden=true style="--fill:' +
     (tried / baseCount * 100) + '%"><span></span></div></section></div>' +
     '<div class=dashboard-charts><section class=stat-card><div class=chart-heading><h2>Practice activity · all levels</h2><small>' +
-    weeklyTotal + (weeklyTotal === 1 ? ' attempt' : ' attempts') + ' in the last 7 days</small></div><ul class=daily-chart>' +
+    weeklyTotal + (weeklyTotal === 1 ? ' attempt' : ' attempts') + ' in the last 7 days</small></div><ul class=daily-chart data-peak="' + peak + '" data-mid="' + (peak/2) + '">' +
     daily + '</ul></section><section class=stat-card><div class=chart-heading><h2>Skills completed by group</h2></div><ul class=coverage-list>' +
     coverage + '</ul></section></div>'
 }
