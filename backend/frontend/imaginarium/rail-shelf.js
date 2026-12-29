@@ -138,8 +138,8 @@ function deskNoticeGo(index){
 function deskNoticeTick(){
  const el=document.getElementById('desk-notice-content'),rail=document.getElementById('desk-rail');
  if(!el||!rail||rail.hidden||document.hidden||rail.matches(':hover,:focus-within')||deskTyping(document.activeElement)||document.body.classList.contains('desk-focus')||document.querySelector('dialog[open]')||matchMedia('(prefers-reduced-motion: reduce)').matches){deskNoticeAt=Date.now();return}
- if(!deskNoticeAt)deskNoticeAt=Date.now();
- if(Date.now()-deskNoticeAt>=15000)deskNoticeGo(deskNoticeIndex+1);
+ // The shared desk timer ticks every 5 seconds. Allow minor timer jitter.
+ if(!deskNoticeAt||Date.now()-deskNoticeAt>=4900)deskNoticeGo(deskNoticeIndex+1);
 }
 function deskRailHTML(){
  const current=cw.data?.tasks?.find(t=>t.current),submitted=!!current?.work?.submitted,
